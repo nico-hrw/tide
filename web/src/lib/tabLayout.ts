@@ -207,6 +207,9 @@ export function resolveDrop(rows: RowBox[], dragId: string, x: number, y: number
     }
     const next = tabs[i + 1];
     if (next && x > t.right && x < next.left) {
+      // In the gap the pointer picks the nearer tab, like on a tab's own halves: no need to pass the anchor.
+      const middle = (t.right + next.left) / 2;
+      if (x < middle) return t.group === next.group ? { kind: 'after', ref: t.id } : { kind: 'groupAfter', ref: t.id };
       return t.group === next.group ? { kind: 'before', ref: next.id } : { kind: 'groupBefore', ref: next.id };
     }
   }

@@ -11,7 +11,6 @@ import {
     Users, 
     GraduationCap, 
     Trash2, 
-    Plus, 
     Lock, 
     Settings, 
     LogOut,
@@ -31,7 +30,6 @@ import { useDataStore } from '@/store/useDataStore';
 import DT from '@/lib/designTokens';
 import TabHoverPreview, { type TabPreviewTarget } from './TabHoverPreview';
 import PluginsMenu from './PluginsMenu';
-import TabOverflow, { type FoldedTab } from './TabOverflow';
 import { tabsToFold } from '@/lib/tabCollapse';
 
 /** Delay before the hover preview of a tab appears. */
@@ -119,7 +117,6 @@ export default function TabList({
     onTabSelect, 
     onTabClose, 
     onTabsReorder, 
-    onNewTab,
     onToggleTodos,
     onOpenFolders,
     isSidebarOpen,
@@ -151,6 +148,19 @@ export default function TabList({
         observer.observe(el);
         return () => observer.disconnect();
     }, []);
+    // Folded tabs lie over each other as a stack; hovering the stack brings them back to full width.
+    const [stackOpen, setStackOpen] = useState(false);
+    const stackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const openStack = () => {
+        if (stackTimer.current) clearTimeout(stackTimer.current);
+        stackTimer.current = null;
+        setStackOpen(true);
+    };
+    const closeStack = () => {
+        if (stackTimer.current) clearTimeout(stackTimer.current);
+        stackTimer.current = setTimeout(() => setStackOpen(false), 220);
+    };
+    useEffect(() => () => { if (stackTimer.current) clearTimeout(stackTimer.current); }, []);
     // Each time another tab is shown, it counts once more (the active tab itself never folds).
     useEffect(() => {
         if (activeTabId) bumpTabUsage(activeTabId);
@@ -248,7 +258,7 @@ export default function TabList({
     const tabsById = new Map(tabs.map((t) => [t.id, t] as const));
     const tabIds = ['todos', ...tabs.filter((t) => t.id !== 'todos' && t.type !== 'todos').map((t) => t.id)];
     const [storedRows, setStoredRows] = useState<TabRows>(() => loadTabRows());
-    // Note tabs that do not fit at a readable width fold into one icon group (see lib/tabCollapse.ts).
+    // Note tabs that do not fit at the planned width fold into a stack (see lib/tabCollapse.ts).
     // Before the row is measured nothing folds, so the first frame does not hide everything.
     const foldable = new Set(tabs.filter((t) => t.type === 'file' && t.id !== 'todos').map((t) => t.id));
     const folded = tabsToFold({
@@ -258,22 +268,15 @@ export default function TabList({
         activeId: activeTabId,
         available: rowWidth > 0 ? rowWidth : Number.MAX_SAFE_INTEGER,
     });
-    const foldedSet = new Set(folded);
-    // The stored layout keeps every tab, folded ones included; only the drawn rows leave them out.
-    const rows = reconcileRows(storedRows, tabIds)
-        .map((row) => row.map((group) => group.filter((id) => !foldedSet.has(id))).filter((group) => group.length > 0))
-        .filter((row) => row.length > 0);
+    // While the stack is hovered its tabs are full width again (and can be dragged); otherwise they are edges.
+    const compactSet = new Set(stackOpen ? [] : folded);
+    const rows = reconcileRows(storedRows, tabIds);
     const applyRows = (next: TabRows) => {
         const full = reconcileRows(next, tabIds);
         setStoredRows(full);
         saveTabRows(full);
         onTabsReorder?.(flatten(full).map((id) => tabsById.get(id)).filter((t): t is Tab => Boolean(t)));
     };
-    const foldedTabs: FoldedTab[] = tabIds
-        .filter((id) => foldedSet.has(id))
-        .map((id) => tabsById.get(id))
-        .filter((t): t is Tab => Boolean(t))
-        .map((t) => ({ id: t.id, label: getTabLabel(t), icon: getTabIcon(t.type), active: t.id === activeTabId }));
 
     const renderTab = (id: string) => {
         if (id === 'todos') {
@@ -299,6 +302,28 @@ export default function TabList({
         const tab = tabsById.get(id);
         if (!tab) return null;
         const isActive = activeTabId === tab.id;
+        if (compactSet.has(tab.id)) {
+            // A folded tab: only its icon, as the edge of the stack. Hovering it brings the whole stack back.
+            return (
+                <div
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={getTabLabel(tab)}
+                    onClick={() => onTabSelect(tab.id, tab.type)}
+                    onMouseEnter={(e) => { openStack(); schedulePreview(tab, e.currentTarget); }}
+                    onMouseLeave={hidePreview}
+                    onPointerDown={hidePreview}
+                    style={{ borderRadius: DT.radius }}
+                    className={`flex h-8 w-8 shrink-0 items-center justify-start pl-1.5 border cursor-pointer transition-colors ${
+                        isActive
+                            ? 'bg-t2-surface text-t2-ink shadow-sm border-t2-line'
+                            : 'bg-t2-surface text-t2-ink-3 border-t2-line-soft hover:text-t2-ink'
+                    }`}
+                >
+                    {getTabIcon(tab.type)}
+                </div>
+            );
+        }
         return (
                 <div
                     role="tab"
@@ -386,21 +411,14 @@ export default function TabList({
                 className={`flex items-center min-w-0 py-1 overflow-x-auto no-scrollbar ${navigationMode === 'folders' ? 'flex-1 justify-start' : 'flex-[4_1_0%]'}`}
             >
                 <div className="flex w-full items-center gap-1.5">
-                    <TabLayoutView rows={rows} renderTab={renderTab} onMove={(id, target) => applyRows(moveTab(rows, id, target))} />
-                    <TabOverflow tabs={foldedTabs} onSelect={(id) => { const t = tabsById.get(id); if (t) onTabSelect(t.id, t.type); }} />
-
-                    {/* "+" New Note Tab Button */}
-                    {onNewTab && (
-                        <button
-                            onClick={onNewTab}
-                            style={{ borderRadius: DT.radius }}
-                            className="flex items-center justify-center w-7 h-7 text-t2-ink-2 hover:text-t2-ink   hover:bg-t2-stage  transition-colors shrink-0 cursor-pointer"
-                            title="Neue Notiz (Neuer Tab)"
-                        >
-                            <Plus size={15} />
-                        </button>
-                    )}
-
+                    <div className="flex min-w-0 flex-1" onMouseLeave={closeStack}>
+                        <TabLayoutView
+                            rows={rows}
+                            renderTab={renderTab}
+                            onMove={(id, target) => applyRows(moveTab(rows, id, target))}
+                            isFolded={(id) => compactSet.has(id)}
+                        />
+                    </div>
                 </div>
             </div>
 

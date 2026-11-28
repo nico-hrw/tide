@@ -8,6 +8,8 @@ interface TabLayoutViewProps {
   /** Renders one tab (the element itself, without drag handling). */
   renderTab: (id: string) => React.ReactNode;
   onMove: (id: string, target: DropTarget) => void;
+  /** Folded tabs: drawn as narrow edges that lie over each other (see lib/tabCollapse.ts). */
+  isFolded?: (id: string) => boolean;
 }
 
 /** Pointer distance before a press turns into a drag (a plain click must still click). */
@@ -53,7 +55,7 @@ function currentTranslate(el: HTMLElement): { x: number; y: number } {
  * new group or row appears. The result is shown live and the tabs slide to their new places. Empty groups
  * and rows are removed by moveTab.
  */
-export function TabLayoutView({ rows, renderTab, onMove }: TabLayoutViewProps) {
+export function TabLayoutView({ rows, renderTab, onMove, isFolded }: TabLayoutViewProps) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [preview, setPreview] = useState<TabRows | null>(null);
   const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
@@ -190,17 +192,23 @@ export function TabLayoutView({ rows, renderTab, onMove }: TabLayoutViewProps) {
               {/* Tabs of one group sit close together; groups keep room between them (12 to 128 px). */}
               {g > 0 && <div className="h-px min-w-3 max-w-32 flex-1" aria-hidden="true" />}
               <div className="flex min-w-0 items-center gap-1">
-                {group.map((id) => (
-                  <div
-                    key={id}
-                    data-tab-id={id}
-                    onPointerDown={(e) => startDrag(e, id)}
-                    onDragStart={(e) => e.preventDefault()}
-                    className={`relative flex min-w-0 items-center ${dragId === id ? 'opacity-40' : ''}`}
-                  >
-                    {renderTab(id)}
-                  </div>
-                ))}
+                {group.map((id, idx) => {
+                  // A folded tab overlaps the folded one before it: the stack shows the edge of each
+                  const folded = isFolded?.(id) ?? false;
+                  const stacked = folded && idx > 0 && (isFolded?.(group[idx - 1]) ?? false);
+                  return (
+                    <div
+                      key={id}
+                      data-tab-id={id}
+                      onPointerDown={(e) => startDrag(e, id)}
+                      onDragStart={(e) => e.preventDefault()}
+                      style={folded ? { zIndex: idx + 1 } : undefined}
+                      className={`relative flex min-w-0 items-center ${stacked ? '-ml-5' : ''} ${dragId === id ? 'opacity-40' : ''}`}
+                    >
+                      {renderTab(id)}
+                    </div>
+                  );
+                })}
               </div>
             </React.Fragment>
           ))}
