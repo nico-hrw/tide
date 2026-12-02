@@ -150,7 +150,8 @@ export function useWorkspaceTabs({
     useEffect(() => {
         const onUnlocked = (e: Event) => {
             const d = (e as CustomEvent<{ id?: string; title?: string }>).detail;
-            if (d?.id) void loadRef.current(d.id, d.title || "");
+            // Only while that note is still the open one: after a tab switch its text must not land in another tab.
+            if (d?.id && useDataStore.getState().activeNoteId === d.id) void loadRef.current(d.id, d.title || "");
         };
         const onCancelled = (e: Event) => {
             const id = (e as CustomEvent<{ id?: string }>).detail?.id;
