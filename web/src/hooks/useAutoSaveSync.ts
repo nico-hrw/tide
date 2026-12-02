@@ -656,8 +656,8 @@ export function useAutoSaveSync(options: UseAutoSaveSyncOptions = {}) {
                 target, fileId, effectivePrivKey: effPrivKey as CryptoKey, effectiveMyId: effMyId, onNotFound: () => handleFileNotFound(fileId)
             });
 
-            // A newer load (another note) has started meanwhile: this result must not set key, title or content.
-            if (lastLoadIdRef.current !== loadId) return;
+            // A newer load has started or another note is open meanwhile: this result must not set key, title or content.
+            if (lastLoadIdRef.current !== loadId || useDataStore.getState().activeNoteId !== fileId) return;
 
             if (fileKeyToUse) {
                 setActiveFileKey(fileKeyToUse);
