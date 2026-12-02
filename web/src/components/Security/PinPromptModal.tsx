@@ -2,39 +2,40 @@
 
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Lock, Eye, EyeOff, X, AlertCircle, ArrowRight, Mail, RefreshCw } from 'lucide-react';
+import { Lock, Eye, EyeOff, AlertCircle, Mail, RefreshCw, ArrowLeft } from 'lucide-react';
 import { ItemSecuritySettings, verifyPin, recordItemUnlock } from '@/lib/pinSecurity';
 import { apiFetch } from '@/lib/api';
+import type { PinDialogItem } from '@/lib/dialogHost';
 
 interface PinPromptModalProps {
     isOpen: boolean;
     onClose: () => void;
-    item: {
-        id: string;
-        title: string;
-        type: 'file' | 'folder' | 'canvas' | 'note';
-        metadata?: {
-            security_settings?: ItemSecuritySettings;
-            has_custom_password?: boolean;
-            pwd_salt?: string;
-            pin_hash?: string;
-            frequency?: ItemSecuritySettings['frequency'];
-            [key: string]: unknown;
-        };
-    };
+    item: PinDialogItem;
     userEmail?: string;
     onUnlock: (pin: string) => void;
     onOpenSecuritySettings?: () => void;
 }
 
-export default function PinPromptModal({
-    isOpen,
-    onClose,
-    item,
-    userEmail,
-    onUnlock,
-    onOpenSecuritySettings
-}: PinPromptModalProps) {
+interface PinUnlockCardProps {
+    item: PinDialogItem;
+    userEmail?: string;
+    /** Called with the verified password. */
+    onUnlock: (pin: string) => void;
+    onCancel: () => void;
+    onOpenSecuritySettings?: () => void;
+    /** `panel`: sits in the note area (no frame of its own). `card`: a framed dialog. */
+    layout?: 'card' | 'panel';
+}
+
+const INPUT_CLASS =
+    'w-full h-[44px] rounded-[10px] border border-t2-line bg-t2-surface text-t2-ink placeholder:text-t2-ink-3 text-sm transition-colors focus:outline-none focus:border-t2-ink-3 focus:ring-2 focus:ring-t2-line';
+const PRIMARY_CLASS =
+    'w-full h-[44px] rounded-[10px] bg-t2-accent text-t2-accent-ink font-semibold text-[14px] transition-opacity hover:opacity-90 disabled:opacity-40 flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-t2-line focus:ring-offset-2';
+const GHOST_CLASS =
+    'w-full h-[40px] rounded-[10px] text-t2-ink-2 hover:text-t2-ink hover:bg-t2-sub font-medium text-[13px] transition-colors flex items-center justify-center cursor-pointer focus:outline-none';
+
+/** Password entry for a protected note or folder, with e-mail recovery. Used by the popup and by the note area. */
+export function PinUnlockCard({ item, userEmail, onUnlock, onCancel, onOpenSecuritySettings, layout = 'card' }: PinUnlockCardProps) {
     const [pin, setPin] = useState('');
     const [showPin, setShowPin] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -46,29 +47,8 @@ export default function PinPromptModal({
     const [recoveryOtp, setRecoveryOtp] = useState('');
     const [recoveryMessage, setRecoveryMessage] = useState<string | null>(null);
 
-    useEffect(() => {
-        if (!isOpen) return;
-
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                onClose();
-            }
-        };
-
-        const originalOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        window.addEventListener('keydown', handleKeyDown);
-
-        return () => {
-            document.body.style.overflow = originalOverflow;
-            window.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [isOpen, onClose]);
-
-    if (!isOpen || typeof document === 'undefined') return null;
-
-    const securitySettings: ItemSecuritySettings | null = 
-        item.metadata?.security_settings || 
+    const securitySettings: ItemSecuritySettings | null =
+        item.metadata?.security_settings ||
         (item.metadata?.has_custom_password ? {
             has_custom_password: true,
             pwd_salt: item.metadata.pwd_salt || '',
@@ -81,7 +61,7 @@ export default function PinPromptModal({
         setError(null);
 
         if (!pin) {
-            setError('Bitte gib deine PIN ein.');
+            setError('Bitte gib dein Passwort ein.');
             return;
         }
 
@@ -90,8 +70,7 @@ export default function PinPromptModal({
             if (securitySettings?.pwd_salt && securitySettings?.pin_hash) {
                 const isValid = await verifyPin(pin, securitySettings.pwd_salt, securitySettings.pin_hash);
                 if (!isValid) {
-                    setError('Falsche PIN. Bitte versuche es erneut.');
-                    setIsVerifying(false);
+                    setError('Falsches Passwort. Bitte versuche es erneut.');
                     return;
                 }
             }
@@ -99,16 +78,15 @@ export default function PinPromptModal({
             if (securitySettings) {
                 recordItemUnlock(item.id, securitySettings, pin);
             }
-            
             onUnlock(pin);
-            onClose();
         } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : 'Fehler beim Überprüfen der PIN.';
-            setError(message);
+            setError(err instanceof Error ? err.message : 'Fehler beim Überprüfen des Passworts.');
         } finally {
             setIsVerifying(false);
         }
     };
+
+    const targetEmail = () => userEmail || localStorage.getItem('tide_user_email') || '';
 
     const handleRequestRecoveryEmail = async () => {
         setRecoveryStep('sending');
@@ -116,11 +94,11 @@ export default function PinPromptModal({
         setError(null);
 
         try {
-            const targetEmail = userEmail || localStorage.getItem('tide_user_email') || '';
+            const email = targetEmail();
             const res = await apiFetch('/api/v1/request-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: targetEmail, purpose: 'pin_reset', file_id: item.id })
+                body: JSON.stringify({ email, purpose: 'pin_reset', file_id: item.id })
             });
 
             if (!res.ok) {
@@ -129,11 +107,10 @@ export default function PinPromptModal({
             }
 
             setRecoveryStep('code_sent');
-            setRecoveryMessage(`Wiederherstellungscode an ${targetEmail || 'deine E-Mail'} gesendet.`);
+            setRecoveryMessage(`Wiederherstellungscode an ${email || 'deine E-Mail'} gesendet.`);
         } catch (e: unknown) {
             setRecoveryStep('idle');
-            const message = e instanceof Error ? e.message : 'E-Mail-Versand fehlgeschlagen.';
-            setError(message);
+            setError(e instanceof Error ? e.message : 'E-Mail-Versand fehlgeschlagen.');
         }
     };
 
@@ -147,11 +124,10 @@ export default function PinPromptModal({
         setError(null);
 
         try {
-            const targetEmail = userEmail || localStorage.getItem('tide_user_email') || '';
             const res = await apiFetch('/api/v1/verify-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: targetEmail, code: recoveryOtp.trim(), purpose: 'pin_reset' })
+                body: JSON.stringify({ email: targetEmail(), code: recoveryOtp.trim(), purpose: 'pin_reset' })
             });
 
             if (!res.ok) {
@@ -165,158 +141,173 @@ export default function PinPromptModal({
                 recordItemUnlock(item.id, securitySettings);
             }
             onUnlock('');
-            onClose();
-            if (onOpenSecuritySettings) {
-                onOpenSecuritySettings();
-            }
+            onOpenSecuritySettings?.();
         } catch (e: unknown) {
             setRecoveryStep('code_sent');
-            const message = e instanceof Error ? e.message : 'Ungültiger Code.';
-            setError(message);
+            setError(e instanceof Error ? e.message : 'Ungültiger Code.');
         }
     };
 
-    return createPortal(
-        <div 
-            className="fixed inset-0 z-[10000] flex items-center justify-center p-4 overflow-y-auto bg-[color-mix(in_srgb,var(--t2-ink)_30%,transparent)] backdrop-blur-xs animate-in fade-in duration-200"
-            onClick={onClose}
-        >
-            <div 
-                className="w-full max-w-sm rounded-[24px] shadow-[0px_24px_64px_rgba(17,24,39,0.16)] border border-t2-line  bg-t2-surface  overflow-hidden p-6 animate-in zoom-in-95 duration-150 my-auto max-h-[calc(100dvh-2rem)] overflow-y-auto"
-                onClick={e => e.stopPropagation()}
-            >
-                <div className="flex justify-between items-start mb-4">
-                    <div className="p-3 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                        <Lock size={24} />
-                    </div>
-                    <button 
-                        type="button"
-                        onClick={onClose}
-                        className="h-[44px] w-[44px] rounded-[12px] bg-t2-sub hover:bg-t2-hover   border border-t2-line  flex items-center justify-center text-t2-ink  cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-t2-accent focus:ring-offset-2"
-                        aria-label="Schließen"
-                    >
-                        <X size={18} />
-                    </button>
+    const kindLabel = item.type === 'folder' ? 'Ordner' : 'Notiz';
+
+    return (
+        <div className={`flex w-full flex-col items-center text-center ${layout === 'panel' ? 'max-w-[340px]' : ''}`}>
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-t2-line bg-t2-sub text-t2-ink">
+                <Lock size={24} strokeWidth={1.75} />
+            </div>
+
+            <h3 className="text-[17px] font-semibold tracking-tight text-t2-ink">{kindLabel} entsperren</h3>
+            <p className="mt-1 mb-5 max-w-full truncate text-[13px] text-t2-ink-2">
+                „{item.title}“ ist mit einem Passwort geschützt.
+            </p>
+
+            {error && (
+                <div className="mb-3 flex w-full items-center gap-2 rounded-[10px] border border-red-500/20 bg-red-500/10 p-2.5 text-left text-xs text-red-600 dark:text-red-400">
+                    <AlertCircle size={14} className="shrink-0" />
+                    <span>{error}</span>
                 </div>
+            )}
 
-                <h3 className="text-base font-bold text-t2-ink ">
-                    {item.type === 'folder' ? 'Ordner ist geschützt' : 'Notiz ist geschützt'}
-                </h3>
-                <p className="text-xs text-t2-ink-2  mt-1 mb-5">
-                    Bitte gib die PIN für <span className="font-semibold text-t2-ink ">„{item.title}“</span> ein.
-                </p>
-
-                {error && (
-                    <div className="mb-4 p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
-                        <AlertCircle size={14} className="flex-shrink-0" />
-                        <span>{error}</span>
-                    </div>
-                )}
-
-                {!showRecovery ? (
-                    <form onSubmit={handleUnlock} className="space-y-4">
-                        <div className="relative">
-                            <input
-                                type={showPin ? 'text' : 'password'}
-                                autoFocus
-                                value={pin}
-                                onChange={e => setPin(e.target.value)}
-                                placeholder="PIN / Passwort eingeben..."
-                                className="w-full pl-3.5 pr-10 h-[44px] rounded-[8px] border border-t2-line  bg-t2-surface  text-t2-ink  placeholder:text-t2-ink-3  focus:outline-none focus:ring-2 focus:ring-t2-accent focus:ring-offset-2 text-sm transition-all"
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setShowPin(!showPin)}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-t2-ink-3 hover:text-t2-ink  transition-colors"
-                            >
-                                {showPin ? <EyeOff size={16} /> : <Eye size={16} />}
-                            </button>
-                        </div>
-
-                        <div className="flex items-center justify-between pt-1">
-                            <button
-                                type="button"
-                                onClick={() => setShowRecovery(true)}
-                                className="text-xs text-t2-ink-2 hover:text-t2-ink   hover:underline font-medium focus:outline-none"
-                            >
-                                PIN vergessen?
-                            </button>
-
-                            <button
-                                type="submit"
-                                disabled={isVerifying || !pin}
-                                className="bg-t2-accent hover:opacity-90 text-t2-accent-ink rounded-[8px] h-[44px] px-4 font-semibold text-[14px] disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-t2-accent focus:ring-offset-2 cursor-pointer"
-                            >
-                                <span>{isVerifying ? 'Prüfe...' : 'Entsperren'}</span>
-                                <ArrowRight size={14} />
-                            </button>
-                        </div>
-                    </form>
-                ) : (
-                    /* Recovery Flow */
-                    <div className="space-y-4 pt-1">
-                        <div className="p-3.5 rounded-[12px] bg-t2-sub  border border-t2-line  text-xs">
-                            <div className="font-semibold text-t2-ink  flex items-center gap-1.5 mb-1">
-                                <Mail size={14} />
-                                <span>Wiederherstellung per E-Mail</span>
-                            </div>
-                            <p className="text-t2-ink-2 ">
-                                Wir senden einen Bestätigungscode an deine hinterlegte E-Mail-Adresse.
-                            </p>
-                        </div>
-
-                        {recoveryStep === 'idle' && (
-                            <button
-                                type="button"
-                                onClick={handleRequestRecoveryEmail}
-                                className="w-full bg-t2-accent hover:opacity-90 text-t2-accent-ink rounded-[8px] h-[44px] px-4 font-semibold text-[14px] transition-colors flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-t2-accent focus:ring-offset-2 cursor-pointer"
-                            >
-                                Bestätigungscode anfordern
-                            </button>
-                        )}
-
-                        {recoveryStep === 'sending' && (
-                            <div className="flex items-center justify-center gap-2 py-3 text-xs text-t2-ink ">
-                                <RefreshCw size={14} className="animate-spin" />
-                                <span>Sende E-Mail...</span>
-                            </div>
-                        )}
-
-                        {(recoveryStep === 'code_sent' || recoveryStep === 'verifying') && (
-                            <div className="space-y-3">
-                                {recoveryMessage && (
-                                    <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">{recoveryMessage}</p>
-                                )}
-                                <div className="flex gap-2">
-                                    <input
-                                        type="text"
-                                        maxLength={6}
-                                        value={recoveryOtp}
-                                        onChange={e => setRecoveryOtp(e.target.value)}
-                                        placeholder="6-stelliger Code..."
-                                        className="flex-1 px-3 h-[44px] rounded-[8px] border border-t2-line  bg-t2-surface  text-t2-ink  text-sm font-mono tracking-widest text-center focus:outline-none focus:ring-2 focus:ring-t2-accent focus:ring-offset-2"
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={handleVerifyRecoveryOtp}
-                                        disabled={recoveryStep === 'verifying'}
-                                        className="bg-t2-accent hover:opacity-90 text-t2-accent-ink rounded-[8px] h-[44px] px-4 font-semibold text-[14px] transition-colors focus:outline-none focus:ring-2 focus:ring-t2-accent focus:ring-offset-2 cursor-pointer disabled:opacity-50 flex items-center justify-center"
-                                    >
-                                        {recoveryStep === 'verifying' ? '...' : 'OK'}
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-
+            {!showRecovery ? (
+                <form onSubmit={handleUnlock} className="flex w-full flex-col gap-2.5">
+                    <div className="relative">
+                        <input
+                            type={showPin ? 'text' : 'password'}
+                            autoFocus
+                            autoComplete="off"
+                            value={pin}
+                            onChange={e => setPin(e.target.value)}
+                            placeholder="Passwort"
+                            aria-label="Passwort"
+                            className={`${INPUT_CLASS} pl-3.5 pr-11`}
+                        />
                         <button
                             type="button"
-                            onClick={() => { setShowRecovery(false); setError(null); }}
-                            className="w-full rounded-[8px] h-[44px] border border-t2-line  bg-t2-surface  text-t2-ink  hover:bg-t2-sub  font-semibold text-[14px] transition-colors flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-t2-accent focus:ring-offset-2 cursor-pointer"
+                            onClick={() => setShowPin(!showPin)}
+                            aria-label={showPin ? 'Passwort verbergen' : 'Passwort anzeigen'}
+                            className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-t2-ink-3 transition-colors hover:text-t2-ink"
                         >
-                            ← Zurück zur PIN-Eingabe
+                            {showPin ? <EyeOff size={16} /> : <Eye size={16} />}
                         </button>
                     </div>
-                )}
+
+                    <button type="submit" disabled={isVerifying || !pin} className={PRIMARY_CLASS}>
+                        {isVerifying ? 'Prüfe…' : 'Entsperren'}
+                    </button>
+                    <button type="button" onClick={onCancel} className={GHOST_CLASS}>Abbrechen</button>
+                    <button
+                        type="button"
+                        onClick={() => setShowRecovery(true)}
+                        className="mt-0.5 text-xs font-medium text-t2-ink-3 transition-colors hover:text-t2-ink hover:underline focus:outline-none"
+                    >
+                        Passwort vergessen?
+                    </button>
+                </form>
+            ) : (
+                <div className="flex w-full flex-col gap-3 text-left">
+                    <div className="rounded-[12px] border border-t2-line bg-t2-sub p-3.5 text-xs">
+                        <div className="mb-1 flex items-center gap-1.5 font-semibold text-t2-ink">
+                            <Mail size={14} />
+                            <span>Wiederherstellung per E-Mail</span>
+                        </div>
+                        <p className="text-t2-ink-2">Wir senden einen Bestätigungscode an deine hinterlegte E-Mail-Adresse.</p>
+                    </div>
+
+                    {recoveryStep === 'idle' && (
+                        <button type="button" onClick={handleRequestRecoveryEmail} className={PRIMARY_CLASS}>
+                            Bestätigungscode anfordern
+                        </button>
+                    )}
+
+                    {recoveryStep === 'sending' && (
+                        <div className="flex items-center justify-center gap-2 py-3 text-xs text-t2-ink">
+                            <RefreshCw size={14} className="animate-spin" />
+                            <span>Sende E-Mail…</span>
+                        </div>
+                    )}
+
+                    {(recoveryStep === 'code_sent' || recoveryStep === 'verifying') && (
+                        <div className="flex flex-col gap-2.5">
+                            {recoveryMessage && (
+                                <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">{recoveryMessage}</p>
+                            )}
+                            <div className="flex gap-2">
+                                <input
+                                    type="text"
+                                    maxLength={6}
+                                    value={recoveryOtp}
+                                    onChange={e => setRecoveryOtp(e.target.value)}
+                                    placeholder="6-stelliger Code"
+                                    className={`${INPUT_CLASS} flex-1 px-3 text-center font-mono tracking-widest`}
+                                />
+                                <button
+                                    type="button"
+                                    onClick={handleVerifyRecoveryOtp}
+                                    disabled={recoveryStep === 'verifying'}
+                                    className={`${PRIMARY_CLASS} !w-auto px-5`}
+                                >
+                                    {recoveryStep === 'verifying' ? '…' : 'OK'}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={() => { setShowRecovery(false); setError(null); }}
+                        className={GHOST_CLASS}
+                    >
+                        <ArrowLeft size={14} className="mr-1.5" /> Zurück zur Passwort-Eingabe
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+/** The password question as a popup (shown by `DialogHost`). */
+export default function PinPromptModal({
+    isOpen,
+    onClose,
+    item,
+    userEmail,
+    onUnlock,
+    onOpenSecuritySettings
+}: PinPromptModalProps) {
+    useEffect(() => {
+        if (!isOpen) return;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        const originalOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        window.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.body.style.overflow = originalOverflow;
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOpen, onClose]);
+
+    if (!isOpen || typeof document === 'undefined') return null;
+
+    return createPortal(
+        <div
+            className="fixed inset-0 z-[10000] flex items-center justify-center overflow-y-auto bg-[color-mix(in_srgb,var(--t2-ink)_30%,transparent)] p-4 backdrop-blur-xs animate-in fade-in duration-200"
+            onClick={onClose}
+        >
+            <div
+                role="dialog"
+                aria-modal="true"
+                className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-[340px] overflow-y-auto rounded-[22px] border border-t2-line bg-t2-surface p-6 shadow-[0px_24px_64px_rgba(17,24,39,0.16)] animate-in zoom-in-95 duration-150"
+                onClick={e => e.stopPropagation()}
+            >
+                <PinUnlockCard
+                    item={item}
+                    userEmail={userEmail}
+                    onUnlock={onUnlock}
+                    onCancel={onClose}
+                    onOpenSecuritySettings={onOpenSecuritySettings}
+                />
             </div>
         </div>,
         document.body

@@ -28,7 +28,8 @@ import MobileLayout from "@/components/Layout/MobileLayout";
 import { filterFilesBySafe } from "@/components/Layout/sidebar/SidebarFiles";
 import { DashboardDesktopContent, type DashboardCollaborator, type DashboardDesktopContentProps } from "@/components/Dashboard/DashboardDesktopContent";
 import { DashboardModals } from "@/components/Dashboard/DashboardModals";
-import { RecurrenceScopeDialog } from "@/components/Calendar/RecurrenceScopeDialog";
+import { DialogHost } from "@/components/Dialogs/DialogHost";
+import { NoteLockPanel, useNoteIsLocked } from "@/components/Security/NoteLockPanel";
 import type {
     CalendarEvent, CalendarViewMode, DecryptedFile, DeleteConfirmState, DeleteErrorState,
     NoteSecurityModalItem, SaveStatus, ShareModalFile, Tab,
@@ -253,6 +254,7 @@ export default function Dashboard() {
         onOpenProfileOverlay: isMobile ? (userId) => setMobileProfileId(userId) : undefined,
     });
 
+    const noteIsLocked = useNoteIsLocked(activeNoteId);
     useRealtimeSync({ myId, activeNoteId, fileName, isLoadingContent, editorContent, privateKey });
     useMobileConnectionSync(events);
     useTextCollector({ enabledExtensions, setOpenTabs, setActiveTabId });
@@ -387,7 +389,7 @@ export default function Dashboard() {
             <span className="font-medium text-sm">Lade...</span>
         </div>
     );
-    const mobileEditorElement = activeFile?.type === "canvas" ? (
+    const mobileEditorElement = activeFile?.type === "canvas" && !noteIsLocked ? (
         canvasNoteData === null ? loadingBox : (
             <div className="flex-1 h-full overflow-hidden">
                 <CanvasNoteEditor key={activeNoteId || ""} noteId={activeNoteId || ""} initialData={canvasNoteData}
@@ -395,6 +397,8 @@ export default function Dashboard() {
                     onChange={(data) => { setCanvasNoteData(data); setSaveStatus("unsaved"); }} />
             </div>
         )
+    ) : noteIsLocked ? (
+        <NoteLockPanel noteId={activeNoteId} userEmail={userProfile?.email} />
     ) : editorContent === null ? loadingBox : (
         <Editor key={activeTabId} isShared={isSharedMobileNote} initialContent={editorContent} dek={activeFileKey}
             keyEpoch={useActiveNoteStore.getState().keyEpoch || 1} editable={activeFile?.permission !== "view"}
@@ -531,7 +535,7 @@ export default function Dashboard() {
                 </div>
             )}
 
-            <RecurrenceScopeDialog />
+            <DialogHost />
             <DashboardModals
                 shareModalFile={shareModalFile} setShareModalFile={setShareModalFile} onShare={performShare} myId={myId}
                 noteSecurityModalItem={noteSecurityModalItem} setNoteSecurityModalItem={setNoteSecurityModalItem}

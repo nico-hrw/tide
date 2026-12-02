@@ -94,6 +94,21 @@ export function isProtectedFile(f: Record<string, unknown>): boolean {
   );
 }
 
+/**
+ * Merkt sich den Text einer Notiz, die gerade geöffnet oder geladen wurde (geschützte Notizen nie).
+ * So hat eine geöffnete Notiz sofort eine Vorschau, auch wenn das Vorab-Entschlüsseln sie nicht erreicht hat.
+ */
+export function rememberNotePreview(f: Record<string, unknown>, content: unknown): void {
+  const id = typeof f.id === 'string' ? f.id : '';
+  if (!id || isProtectedFile(f)) return;
+  const raw = typeof content === 'string' ? content : JSON.stringify(content ?? '');
+  const text = docToPlainText(raw || '');
+  if (!text) return;
+  previews.set(id, text.slice(0, MAX_CHARS));
+  seenStamp.set(id, String(f.updated_at ?? f.updatedAt ?? ''));
+  listeners.forEach((cb) => cb());
+}
+
 /** Leert alle Vorschauen, z. B. beim Abmelden. */
 export function clearNotePreviews(): void {
   previews.clear();

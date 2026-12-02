@@ -16,6 +16,7 @@ import {
   CheckSquare,
   Eye,
   EyeOff,
+  Ban,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -72,6 +73,8 @@ export interface EventSheetProps {
   onEdit?: () => void;
   onDismiss: () => void;
   onToggleComplete?: () => void;
+  /** Cancels this entry (or, on a repeating one, this day), or takes the cancellation back. */
+  onToggleCancel?: () => void;
   onTaskComplete?: (id: string, completed: boolean) => void;
 }
 
@@ -82,8 +85,10 @@ export const EventSheet = ({
   onEdit,
   onDismiss,
   onToggleComplete,
+  onToggleCancel,
   onTaskComplete,
 }: EventSheetProps) => {
+  const isCancelled = !!event.is_cancelled;
   const start = new Date(event.start);
   const end = event.end ? new Date(event.end) : start;
   const isPast = end < now;
@@ -146,7 +151,7 @@ export const EventSheet = ({
             style={{ background: event.color || T.accent }}
           />
           <div>
-            <p className={`text-base font-bold ${isCompleted ? 'line-through opacity-60' : ''}`} style={{ color: T.pri }}>
+            <p className={`text-base font-bold ${isCompleted || isCancelled ? 'line-through opacity-60' : ''}`} style={{ color: T.pri }}>
               {event.title}
             </p>
             <p className="text-sm mt-0.5" style={{ color: T.sec }}>
@@ -169,7 +174,7 @@ export const EventSheet = ({
             color: event.color || T.accent,
           }}
         >
-          {isActive ? 'Läuft gerade' : isPast ? 'Beendet' : `Startet ${format(start, 'HH:mm')}`}
+          {isCancelled ? 'Abgesagt' : isActive ? 'Läuft gerade' : isPast ? 'Beendet' : `Startet ${format(start, 'HH:mm')}`}
         </div>
         {event.description && (
           <p className="text-sm mb-4" style={{ color: T.sec }}>
@@ -199,6 +204,15 @@ export const EventSheet = ({
           >
             <PenLine size={15} /> Bearbeiten
           </button>
+          {onToggleCancel && (
+            <button
+              onClick={onToggleCancel}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold"
+              style={{ background: T.hov, color: T.sec }}
+            >
+              <Ban size={15} /> {isCancelled ? 'Absage aufheben' : 'Absagen'}
+            </button>
+          )}
           {isExternal && (
             <button
               onClick={() => {

@@ -6,9 +6,7 @@ import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft } from 'lucide-react';
 import { useDataStore } from '@/store/useDataStore';
-import PinPromptModal from '@/components/Security/PinPromptModal';
 import { T } from './mobileTheme';
-import type { PinPromptTarget } from './MobileNoteListItems';
 import {
   OverlayShell,
   EventSheet,
@@ -128,9 +126,6 @@ export interface MobileOverlaysAndModalsProps {
   isNewEventSheetOpen: boolean;
   onCloseNewEventSheet: () => void;
   onNewEvent?: (date: Date, endDate?: Date, meta?: NewEventMeta) => void;
-  pinPromptItem: PinPromptTarget | null;
-  userEmail?: string;
-  onClosePinPrompt: () => void;
 }
 
 export const MobileOverlaysAndModals: React.FC<MobileOverlaysAndModalsProps> = (props) => {
@@ -147,7 +142,6 @@ export const MobileOverlaysAndModals: React.FC<MobileOverlaysAndModalsProps> = (
     renamingId, renameValue, onRenameValueChange, onCloseRename,
     isCreateModalOpen, createModalMode, newEventDefaultDate, activeDate, onCloseCreateModal,
     isNewEventSheetOpen, onCloseNewEventSheet, onNewEvent,
-    pinPromptItem, userEmail, onClosePinPrompt,
   } = props;
 
   // Latest open sheet; the closing sheet keeps an old `onSave` closure during its exit animation.
@@ -257,6 +251,11 @@ export const MobileOverlaysAndModals: React.FC<MobileOverlaysAndModalsProps> = (
             onDelete={() => { onEventDelete?.(selectedEvent.id); onSelectEvent(null); }}
             onEdit={() => { onEditEvent(selectedEvent); onSelectEvent(null); }}
             onTaskComplete={onTaskComplete}
+            onToggleCancel={onEventSave ? () => {
+              const next = !selectedEvent.is_cancelled;
+              onEventSave(selectedEvent.id, { is_cancelled: next });
+              onSelectEvent({ ...selectedEvent, is_cancelled: next });
+            } : undefined}
             onToggleComplete={() => {
               const nextCompleted = !selectedEvent.is_completed;
               if (selectedEvent.linkedTaskId) {
@@ -277,6 +276,7 @@ export const MobileOverlaysAndModals: React.FC<MobileOverlaysAndModalsProps> = (
             onDelete={isDraftEvent(editingEvent) ? undefined : (id) => onEventDelete?.(id)}
             onSave={handleSaveEditedEvent}
             onSetPrivate={onSetEventPrivate}
+            onToggleCancel={onEventSave && !isDraftEvent(editingEvent) ? (id, next) => onEventSave(id, { is_cancelled: next }) : undefined}
             onDismiss={() => onEditEvent(null)}
           />
         )}
@@ -391,16 +391,6 @@ export const MobileOverlaysAndModals: React.FC<MobileOverlaysAndModalsProps> = (
           />
         )}
       </AnimatePresence>
-
-      {pinPromptItem && (
-        <PinPromptModal
-          isOpen={!!pinPromptItem}
-          onClose={onClosePinPrompt}
-          item={pinPromptItem}
-          userEmail={userEmail}
-          onUnlock={() => { pinPromptItem.onUnlocked?.(); onClosePinPrompt(); }}
-        />
-      )}
     </>
   );
 };

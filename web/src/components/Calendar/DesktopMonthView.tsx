@@ -245,7 +245,7 @@ export default function DesktopMonthView({
                                             }}
                                             style={{ background: colors.bg, color: colors.ink }}
                                             className={`flex shrink-0 items-center gap-1 px-1.5 py-[3px] min-h-[20px] rounded-md text-[11px] leading-tight font-semibold truncate cursor-pointer transition-[filter] hover:brightness-[0.93] ${
-                                                isCancelled ? "opacity-50 line-through" : ""
+                                                isCancelled ? "tide-cancelled relative opacity-50 line-through" : ""
                                             } ${isCompleted ? "opacity-60" : ""}`}
                                             title={`${ev.title}${isTimed ? ` (${format(new Date(ev.start), "HH:mm")})` : ""}`}
                                         >

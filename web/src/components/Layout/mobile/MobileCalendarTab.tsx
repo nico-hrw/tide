@@ -228,7 +228,7 @@ export const MobileCalendarTab: React.FC<MobileCalendarTabProps> = ({
   return (
     <div
       className="relative z-0 isolate flex flex-col"
-      style={{ flex: 1, overflow: 'hidden', paddingBottom: 'calc(76px + env(safe-area-inset-bottom))' }}
+      style={{ flex: 1, overflow: 'hidden' }}
       onTouchStart={swipeOn ? onSwipeStart : undefined}
       onTouchMove={swipeOn ? onSwipeMove : undefined}
       onTouchEnd={swipeOn ? onSwipeEnd : undefined}
@@ -372,7 +372,7 @@ export const MobileCalendarTab: React.FC<MobileCalendarTabProps> = ({
               hideVisibleRangeHighlight={true}
             />
           </div>
-          <div className="flex-1 overflow-y-auto px-4 pb-4">
+          <div className="flex-1 overflow-y-auto px-4" style={{ paddingBottom: 'calc(84px + env(safe-area-inset-bottom))' }}>
             <div className="flex items-center py-2.5">
               <span className="text-[11px] font-bold uppercase tracking-widest" style={{ color: T.pri }}>
                 {format(activeDate, 'EEEE d. MMM', { locale: de }).toUpperCase()}
@@ -395,7 +395,7 @@ export const MobileCalendarTab: React.FC<MobileCalendarTabProps> = ({
         </div>
       ) : calViewMode === 'day' ? (
         <div className="isolate" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          <div className="flex-1 overflow-y-auto pb-4 px-4 pt-2">
+          <div className="flex-1 overflow-y-auto px-4 pt-2" style={{ paddingBottom: 'calc(84px + env(safe-area-inset-bottom))' }}>
             <DbTimelineDay
               day={activeDate}
               dayEvs={dayEvs}

@@ -25,6 +25,7 @@ import NoteHeaderActions from '@/components/Workspaces/NoteHeaderActions';
 import { usePresence } from '@/hooks/usePresence';
 import NoteHistoryTimeline, { timelineShiftClasses } from '@/components/Editor/NoteHistoryTimeline';
 import NoteBreadcrumb from '@/components/Editor/NoteBreadcrumb';
+import { NoteLockPanel, useNoteIsLocked } from '@/components/Security/NoteLockPanel';
 import NoteVersionDiffView from '@/components/Editor/NoteVersionDiffView';
 import NoteSettingsMenuComponent from './NoteSettingsMenu';
 import { useVarSheetBindings } from '@/components/VarSheet/useVarSheetBindings';
@@ -119,6 +120,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
         showBackups, onRestoreBackup,
     } = props;
 
+    const noteIsLocked = useNoteIsLocked(activeNoteId);
     const enabledExtensions = useDataStore((s) => s.enabledExtensions);
     const isVarSheetEnabled = enabledExtensions.includes('varsheet');
 
@@ -378,10 +380,12 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
             {/* Note and VarSheet sit side by side: the sheet takes its own column, so it can never cover the page. */}
             <div className="flex-1 min-h-0 relative flex">
             <div className={`flex-1 min-w-0 min-h-0 relative overflow-y-auto`}>
-                {!isHidden && !isLoadingContent && <NoteOutline editor={editorInstance} />}
-            {!isHidden && !isLoadingContent && timeline}
+                {!isHidden && !isLoadingContent && !noteIsLocked && <NoteOutline editor={editorInstance} />}
+            {!isHidden && !isLoadingContent && !noteIsLocked && timeline}
             {isLoadingContent ? (
                 <div className="flex items-center justify-center h-full text-t2-ink-3">Loading content...</div>
+            ) : noteIsLocked ? (
+                <NoteLockPanel noteId={activeNoteId} />
             ) : (
                 <div className={`mx-auto min-h-[500px] py-12 px-8 lg:px-24 transition-[max-width,transform] duration-300 ease-out ${noteLayout === 'extra-wide' || noteLayout === 'a4' ? '' : timelineShiftClasses({ open: isHistoryMode })} ${
                     noteLayout === 'thin' ? 'max-w-2xl' : noteLayout === 'normal' ? 'max-w-4xl' : noteLayout === 'wide' ? 'max-w-6xl' : 'max-w-full'

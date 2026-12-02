@@ -4,6 +4,8 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { isSameDay, format, startOfWeek, addDays } from 'date-fns';
 import { useDataStore, useWeekStartsOn } from '@/store/useDataStore';
 import { isItemUnlocked, ItemSecuritySettings } from '@/lib/pinSecurity';
+import { askPin } from '@/lib/dialogHost';
+import { NOTE_UNLOCK_CANCELLED_EVENT } from '@/lib/noteLockState';
 import MobileTodoView from '../Todo/MobileTodoView';
 import { MobileTodoStyleProvider } from '../Todo/MobileTodoStyle';
 import { T } from './mobile/mobileTheme';
@@ -115,6 +117,24 @@ export default function MobileLayout({
     window.addEventListener('tide:todo-editing-end', onEnd);
     return () => { window.removeEventListener('tide:todo-editing-start', onStart); window.removeEventListener('tide:todo-editing-end', onEnd); };
   }, [activeTab]);
+
+  // Cancelling the unlock panel of a note leaves the note editor.
+  useEffect(() => {
+    const onCancelled = () => setUi((p) => ({ ...p, editingNote: false }));
+    window.addEventListener(NOTE_UNLOCK_CANCELLED_EVENT, onCancelled);
+    return () => window.removeEventListener(NOTE_UNLOCK_CANCELLED_EVENT, onCancelled);
+  }, []);
+
+  // The password question runs through the central dialog queue (lib/dialogHost.ts).
+  const pinEmail = userProfile?.email;
+  useEffect(() => {
+    if (!pinPromptItem) return;
+    const item = pinPromptItem;
+    void askPin(item, { userEmail: pinEmail }).then((pin) => {
+      setPinPromptItem((cur) => (cur === item ? null : cur));
+      if (pin !== null) item.onUnlocked?.();
+    });
+  }, [pinPromptItem, pinEmail]);
 
   useEffect(() => {
     const onPromptPin = (e: Event) => {
@@ -401,7 +421,6 @@ export default function MobileLayout({
         createModalMode={createModal.mode} newEventDefaultDate={createModal.date} activeDate={activeDate}
         onCloseCreateModal={() => setCreateModal((p) => ({ ...p, open: false }))} isNewEventSheetOpen={ui.newEventSheet}
         onCloseNewEventSheet={() => setUi((p) => ({ ...p, newEventSheet: false }))} onNewEvent={onNewEvent}
-        pinPromptItem={pinPromptItem} userEmail={userProfile?.email} onClosePinPrompt={() => setPinPromptItem(null)}
       />
     </div>
   );

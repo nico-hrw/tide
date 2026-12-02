@@ -616,7 +616,7 @@ const DayColumnBase: React.FC<DayColumnProps> = ({
                                     group flex items-center justify-between relative overflow-hidden
                                     w-full text-xs font-semibold px-2 py-1 rounded cursor-pointer transition-all
                                     ${isHighlightedEvent ? 'ring-2 ring-t2-accent ring-offset-1 dark:ring-offset-[#1A1A1A]' : 'opacity-90 hover:opacity-100'}
-                                    ${event.is_cancelled ? 'opacity-40 line-through grayscale font-normal' : ''}
+                                    ${event.is_cancelled ? 'tide-cancelled opacity-40 line-through grayscale font-normal' : ''}
                                 `}
                                     style={{ 
                                         backgroundColor: event.is_cancelled ? '#94a3b8' : theme.bg, 
@@ -714,7 +714,7 @@ const DayColumnBase: React.FC<DayColumnProps> = ({
                                                     text-xs font-semibold px-2 py-1 rounded cursor-pointer transition-all
                                                     ${depth >= 2 ? 'pl-4 ml-4 border-l-2 border-t2-accent w-[calc(100%-16px)]' : depth === 1 ? 'pl-4 ml-2 border-l-2 border-t2-accent  w-[calc(100%-8px)]' : 'w-full'}
                                                     ${isHighlightedEvent ? 'ring-2 ring-t2-accent ring-offset-1 dark:ring-offset-[#1A1A1A]' : 'opacity-90 hover:opacity-100'}
-                                                    ${event.is_cancelled ? 'opacity-40 line-through grayscale font-normal' : ''}
+                                                    ${event.is_cancelled ? 'tide-cancelled opacity-40 line-through grayscale font-normal' : ''}
                                                     ${isCompleted ? 'opacity-60' : ''}
                                                 `}
                                                     style={{ 

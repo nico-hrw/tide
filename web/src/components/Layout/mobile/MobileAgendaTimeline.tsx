@@ -160,6 +160,9 @@ function TimelineEventItem({
   const tasks = useDataStore(state => state.tasks);
   const linkedTask = ev.linkedTaskId ? tasks?.find(t => t.id === ev.linkedTaskId) : undefined;
   const isCompleted = linkedTask ? !!linkedTask.isCompleted : !!ev.is_completed;
+  const isCancelled = !!ev.is_cancelled;
+  // Cancelled entries stay visible: hatched, struck through and dimmed.
+  const cancelledClass = isCancelled ? ' tide-cancelled opacity-70' : '';
 
   const handleToggleTask = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -180,7 +183,7 @@ function TimelineEventItem({
 
   if (isParallel) {
     return (
-      <div id={`ev-${ev.id}`} className={`w-full flex flex-col text-left rounded-[14px] transition-all relative overflow-hidden${proportional ? ' select-none' : ''}${isExpanded ? ' ring-2 ring-t2-ink/35' : ''}`} style={getCardStyle(pal, info.isActive, dayCardStyle(proportional, style), ev.effect)}>
+      <div id={`ev-${ev.id}`} className={`w-full flex flex-col text-left rounded-[14px] transition-all relative overflow-hidden${cancelledClass}${proportional ? ' select-none' : ''}${isExpanded ? ' ring-2 ring-t2-ink/35' : ''}`} style={getCardStyle(pal, info.isActive, dayCardStyle(proportional, style), ev.effect)}>
         <button data-card-body onClick={onToggleExpand} className="w-full h-full flex flex-col text-left p-3 cursor-pointer" style={{ border: 'none', background: 'transparent' }}>
           <div className="flex items-center justify-between gap-1 mb-1.5 w-full">
             <span className="text-[11px] font-bold" style={{ color: pal.ink }}>
@@ -204,7 +207,7 @@ function TimelineEventItem({
             ) : (
               <div className={`w-2.5 h-2.5 rounded-full shrink-0 mt-0.5 ${info.isActive ? 'animate-pulse' : ''}`} style={{ background: pal.ink }} />
             )}
-            <span className={`text-xs sm:text-sm font-bold line-clamp-2 flex-1 leading-snug ${isCompleted ? 'line-through opacity-60' : ''}`} style={{ color: pal.ink }}>{ev.title}</span>
+            <span className={`text-xs sm:text-sm font-bold line-clamp-2 flex-1 leading-snug ${isCompleted || isCancelled ? 'line-through opacity-60' : ''}`} style={{ color: pal.ink }}>{ev.title}</span>
           </div>
           <StatusBadges isActive={info.isActive} remStr={info.remStr} durStr={info.durStr} ink={pal.ink} />
           {ev.description && (
@@ -226,7 +229,7 @@ function TimelineEventItem({
   }
 
   return (
-    <div id={`ev-${ev.id}`} className={`w-full rounded-xl ${fill} relative transition-all overflow-hidden${proportional ? ' select-none' : ''}${isExpanded ? ' ring-2 ring-t2-ink/35' : ''}`} style={getCardStyle(pal, info.isActive, dayCardStyle(proportional, proportional ? style : { minHeight: pHeight, ...style }), ev.effect)}>
+    <div id={`ev-${ev.id}`} className={`w-full rounded-xl ${fill} relative transition-all overflow-hidden${cancelledClass}${proportional ? ' select-none' : ''}${isExpanded ? ' ring-2 ring-t2-ink/35' : ''}`} style={getCardStyle(pal, info.isActive, dayCardStyle(proportional, proportional ? style : { minHeight: pHeight, ...style }), ev.effect)}>
       <button data-card-body onClick={onToggleExpand} className={`w-full flex text-left p-0 transition-all cursor-pointer items-stretch ${proportional ? fill : ''}`} style={{ border: 'none', background: 'transparent', minHeight: proportional ? undefined : pHeight }}>
         <div className="w-[58px] shrink-0 flex flex-col items-end pr-2 pt-3.5">
           <span className={`font-bold leading-none ${info.isActive ? 'text-[13px]' : 'text-[12px]'}`} style={{ color: pal.ink }}>{format(info.evStart, 'HH:mm')}</span>
@@ -252,7 +255,7 @@ function TimelineEventItem({
                   )}
                 </button>
               )}
-              <span className={`font-bold truncate flex-1 min-w-0 ${info.isActive ? 'text-sm' : 'text-[13px]'} ${isCompleted ? 'line-through opacity-60' : ''}`} style={{ color: pal.ink }}>{ev.title}</span>
+              <span className={`font-bold truncate flex-1 min-w-0 ${info.isActive ? 'text-sm' : 'text-[13px]'} ${isCompleted || isCancelled ? 'line-through opacity-60' : ''}`} style={{ color: pal.ink }}>{ev.title}</span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0 ml-1">
               {!info.isActive && !info.isNext && (

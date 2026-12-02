@@ -80,6 +80,16 @@ export const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
     };
   }, []);
 
+  // What the + button offers: the current page's own action first, the rest small below it.
+  const actions: Array<{ id: MobileTab | 'folder'; label: string; Icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>; run: () => void }> = [
+    { id: 'calendar', label: 'Termin', Icon: CalendarPlus, run: onNewEvent },
+    { id: 'todos', label: 'To-Do', Icon: CheckSquare, run: onNewTodo },
+    { id: 'notes', label: 'Notiz', Icon: PenLine, run: onNewNote },
+    { id: 'folder', label: 'Ordner', Icon: FolderPlus, run: () => onNewFolder?.() },
+  ];
+  const primary = actions.find((a) => a.id === activeTab) ?? actions[0];
+  const secondary = actions.filter((a) => a !== primary).filter((a) => a.id !== 'folder' || onNewFolder);
+
   if (editingTodoId) {
     return (
       <div
@@ -163,76 +173,49 @@ export const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
       {isPlusMenuOpen && (
         <>
           <div
-            className="fixed inset-0 z-40"
+            className="fixed inset-0 z-40 bg-black/20"
             onClick={() => setIsPlusMenuOpen(false)}
           />
+          {/* A bubble right above the + button: the page's own action large, the rest small and quiet below it. */}
           <div
-            className="fixed bottom-[84px] right-4 rounded-2xl shadow-xl border p-2 flex flex-col w-[170px] z-50 transition-all origin-bottom-right"
-            style={{
-              background: 'var(--t2-surface)',
-              borderColor: 'var(--t2-line-soft)',
-              boxShadow:
-                '0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.2)',
-            }}
+            role="menu"
+            aria-label="Neues Element erstellen"
+            className="fixed right-4 z-50 w-[236px] origin-bottom-right rounded-[20px] border border-t2-line bg-t2-surface p-2 shadow-[0_18px_44px_-12px_rgba(0,0,0,0.3)] animate-in fade-in zoom-in-95 duration-150"
+            style={{ bottom: 'calc(max(10px, env(safe-area-inset-bottom)) + 52px + 14px)' }}
           >
             <button
               type="button"
+              role="menuitem"
               onClick={() => {
                 setIsPlusMenuOpen(false);
-                onNewEvent();
+                primary.run();
               }}
-              className="flex items-center gap-3 w-full text-left px-3 py-3 text-[15px] font-semibold rounded-xl transition-colors cursor-pointer hover:bg-t2-sub"
-              style={{ color: 'var(--t2-ink)' }}
+              className="flex w-full items-center gap-3 rounded-[14px] bg-t2-accent px-3.5 py-3 text-left text-[15px] font-bold text-t2-accent-ink transition-opacity active:opacity-80 cursor-pointer"
             >
-              <CalendarPlus className="w-5 h-5 text-t2-accent shrink-0" />
-              <span>Termin</span>
+              <primary.Icon size={19} strokeWidth={1.9} className="shrink-0" />
+              <span>{primary.label}</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsPlusMenuOpen(false);
-                onNewTodo();
-              }}
-              className="flex items-center gap-3 w-full text-left px-3 py-3 text-[15px] font-semibold rounded-xl transition-colors cursor-pointer hover:bg-t2-sub"
-              style={{ color: 'var(--t2-ink)' }}
-            >
-              <CheckSquare className="w-5 h-5 text-green-500 shrink-0" />
-              <span>To-Do</span>
-            </button>
-
-            {activeTab === 'notes' && (
-              <>
-                <div
-                  className="h-[1px] my-1"
-                  style={{ background: 'var(--t2-hover)' }}
-                />
+            <div className="mt-1.5 flex gap-1.5">
+              {secondary.map((item) => (
                 <button
+                  key={item.id}
                   type="button"
+                  role="menuitem"
                   onClick={() => {
-                    onNewNote();
                     setIsPlusMenuOpen(false);
+                    item.run();
                   }}
-                  className="flex items-center gap-3 w-full text-left px-3 py-2 text-[14px] font-medium rounded-xl transition-colors cursor-pointer hover:bg-t2-sub"
-                  style={{ color: 'var(--t2-ink-2)' }}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-[11px] bg-t2-sub px-1 py-2 text-[12px] font-medium text-t2-ink-2 transition-colors active:bg-t2-hover cursor-pointer"
                 >
-                  <PenLine size={16} className="text-t2-accent shrink-0" />
-                  <span>Notiz</span>
+                  <item.Icon size={14} strokeWidth={1.8} className="shrink-0" />
+                  <span>{item.label}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onNewFolder?.();
-                    setIsPlusMenuOpen(false);
-                  }}
-                  className="flex items-center gap-3 w-full text-left px-3 py-2 text-[14px] font-medium rounded-xl transition-colors cursor-pointer hover:bg-t2-sub"
-                  style={{ color: 'var(--t2-ink-2)' }}
-                >
-                  <FolderPlus size={16} className="text-t2-accent shrink-0" />
-                  <span>Ordner</span>
-                </button>
-              </>
-            )}
+              ))}
+            </div>
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-[6px] right-[20px] h-3 w-3 rotate-45 border-b border-r border-t2-line bg-t2-surface"
+            />
           </div>
         </>
       )}
