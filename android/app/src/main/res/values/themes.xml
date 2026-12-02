@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tide_bg">#0F1014</color>
+    <color name="tide_fg">#F3F4F6</color>
+    <color name="tide_muted">#9CA3AF</color>
+    <color name="tide_accent">#06B6D4</color>
+    <style name="Theme.Tide" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/tide_bg</item>
+        <item name="android:statusBarColor">@color/tide_bg</item>
+        <item name="android:navigationBarColor">@color/tide_bg</item>
+    </style>
+</resources>

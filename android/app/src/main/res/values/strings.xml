@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tide</string>
+    <string name="widget_label">Tide: Heute</string>
+    <string name="widget_title">Heute</string>
+    <string name="widget_events">Termine</string>
+    <string name="widget_todos">Offene Todos</string>
+    <string name="widget_empty">Noch keine Daten. Tide einmal öffnen.</string>
+    <string name="channel_reminders">Erinnerungen</string>
+    <string name="channel_reminders_desc">Termine und Todos</string>
+    <string name="save_failed">Datei konnte nicht gespeichert werden</string>
+    <string name="saved">Datei gespeichert</string>
+    <string name="open_failed">Link konnte nicht geöffnet werden</string>
+</resources>
