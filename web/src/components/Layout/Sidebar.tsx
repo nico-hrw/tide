@@ -7,7 +7,7 @@ import PluginsMenu from "./PluginsMenu";
 import { useDataStore } from "@/store/useDataStore";
 import { apiFetch } from "@/lib/api";
 import SecuritySettingsModal from "@/components/Security/SecuritySettingsModal";
-import PinPromptModal from "@/components/Security/PinPromptModal";
+import { askPin } from "@/lib/dialogHost";
 import { ItemSecuritySettings, isItemUnlocked } from "@/lib/pinSecurity";
 import { Check } from "lucide-react";
 import type { DecryptedFile, ContextMenuEvent, DropIndicator, SidebarProps } from "./sidebar/types";
@@ -103,6 +103,17 @@ export default function Sidebar({
     // Security & PIN Protection State
     const [securityModalItem, setSecurityModalItem] = useState<SecurityModalItem | null>(null);
     const [pinPromptItem, setPinPromptItem] = useState<(SecurityModalItem & { onUnlocked?: () => void }) | null>(null);
+
+    // The password question runs through the central dialog queue (lib/dialogHost.ts).
+    const pinEmail = propProfile?.email || sidebarUserProfile?.email;
+    useEffect(() => {
+        if (!pinPromptItem) return;
+        const item = pinPromptItem;
+        void askPin(item, { userEmail: pinEmail, onOpenSecuritySettings: () => setSecurityModalItem(item) }).then((pin) => {
+            setPinPromptItem((cur) => (cur === item ? null : cur));
+            if (pin !== null) item.onUnlocked?.();
+        });
+    }, [pinPromptItem, pinEmail]);
 
     const handleOpenSecuritySettings = (id: string) => {
         const target = files.find(f => f.id === id);
@@ -466,25 +477,6 @@ export default function Sidebar({
                     item={securityModalItem}
                     userEmail={userProfile?.email}
                     onSaveSettings={handleSaveSecuritySettings}
-                />
-            )}
-
-            {pinPromptItem && (
-                <PinPromptModal
-                    isOpen={!!pinPromptItem}
-                    onClose={() => setPinPromptItem(null)}
-                    item={pinPromptItem}
-                    userEmail={userProfile?.email}
-                    onUnlock={() => {
-                        const cb = pinPromptItem.onUnlocked;
-                        setPinPromptItem(null);
-                        cb?.();
-                    }}
-                    onOpenSecuritySettings={() => {
-                        const itemToConfigure = pinPromptItem;
-                        setPinPromptItem(null);
-                        setSecurityModalItem(itemToConfigure);
-                    }}
                 />
             )}
 

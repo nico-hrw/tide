@@ -103,6 +103,21 @@ function loadTabUsage(): Record<string, number> {
     }
 }
 
+const TAB_PINNED_KEY = 'tide_tab_pinned';
+
+function loadPinnedTabs(): Set<string> {
+    try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(TAB_PINNED_KEY) || '[]');
+        return new Set(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []);
+    } catch {
+        return new Set();
+    }
+}
+
+function savePinnedTabs(ids: Set<string>): void {
+    try { localStorage.setItem(TAB_PINNED_KEY, JSON.stringify([...ids])); } catch { /* private mode */ }
+}
+
 function bumpTabUsage(id: string): void {
     try {
         const usage = loadTabUsage();
@@ -148,19 +163,8 @@ export default function TabList({
         observer.observe(el);
         return () => observer.disconnect();
     }, []);
-    // Folded tabs lie over each other as a stack; hovering the stack brings them back to full width.
-    const [stackOpen, setStackOpen] = useState(false);
-    const stackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const openStack = () => {
-        if (stackTimer.current) clearTimeout(stackTimer.current);
-        stackTimer.current = null;
-        setStackOpen(true);
-    };
-    const closeStack = () => {
-        if (stackTimer.current) clearTimeout(stackTimer.current);
-        stackTimer.current = setTimeout(() => setStackOpen(false), 220);
-    };
-    useEffect(() => () => { if (stackTimer.current) clearTimeout(stackTimer.current); }, []);
+    // Tabs the user dragged are placed by hand and never fold again.
+    const [pinned, setPinned] = useState<Set<string>>(() => loadPinnedTabs());
     // Each time another tab is shown, it counts once more (the active tab itself never folds).
     useEffect(() => {
         if (activeTabId) bumpTabUsage(activeTabId);
@@ -258,8 +262,8 @@ export default function TabList({
     const tabsById = new Map(tabs.map((t) => [t.id, t] as const));
     const tabIds = ['todos', ...tabs.filter((t) => t.id !== 'todos' && t.type !== 'todos').map((t) => t.id)];
     const [storedRows, setStoredRows] = useState<TabRows>(() => loadTabRows());
-    // Note tabs that do not fit at the planned width fold into a stack (see lib/tabCollapse.ts).
-    // Before the row is measured nothing folds, so the first frame does not hide everything.
+    // Note tabs that do not fit at the planned width fold into a group of icon pills at the far right
+    // (see lib/tabCollapse.ts). Before the row is measured nothing folds, so the first frame does not hide everything.
     const foldable = new Set(tabs.filter((t) => t.type === 'file' && t.id !== 'todos').map((t) => t.id));
     const folded = tabsToFold({
         ids: tabIds,
@@ -267,11 +271,16 @@ export default function TabList({
         usage: loadTabUsage(),
         activeId: activeTabId,
         available: rowWidth > 0 ? rowWidth : Number.MAX_SAFE_INTEGER,
+        pinned,
     });
-    // While the stack is hovered its tabs are full width again (and can be dragged); otherwise they are edges.
-    const compactSet = new Set(stackOpen ? [] : folded);
+    const compactSet = new Set(folded);
     const rows = reconcileRows(storedRows, tabIds);
-    const applyRows = (next: TabRows) => {
+    const applyRows = (next: TabRows, movedId?: string) => {
+        if (movedId && !pinned.has(movedId)) {
+            const nextPinned = new Set(pinned).add(movedId);
+            setPinned(nextPinned);
+            savePinnedTabs(nextPinned);
+        }
         const full = reconcileRows(next, tabIds);
         setStoredRows(full);
         saveTabRows(full);
@@ -302,28 +311,6 @@ export default function TabList({
         const tab = tabsById.get(id);
         if (!tab) return null;
         const isActive = activeTabId === tab.id;
-        if (compactSet.has(tab.id)) {
-            // A folded tab: only its icon, as the edge of the stack. Hovering it brings the whole stack back.
-            return (
-                <div
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={getTabLabel(tab)}
-                    onClick={() => onTabSelect(tab.id, tab.type)}
-                    onMouseEnter={(e) => { openStack(); schedulePreview(tab, e.currentTarget); }}
-                    onMouseLeave={hidePreview}
-                    onPointerDown={hidePreview}
-                    style={{ borderRadius: DT.radius }}
-                    className={`flex h-8 w-8 shrink-0 items-center justify-start pl-1.5 border cursor-pointer transition-colors ${
-                        isActive
-                            ? 'bg-t2-surface text-t2-ink shadow-sm border-t2-line'
-                            : 'bg-t2-surface text-t2-ink-3 border-t2-line-soft hover:text-t2-ink'
-                    }`}
-                >
-                    {getTabIcon(tab.type)}
-                </div>
-            );
-        }
         return (
                 <div
                     role="tab"
@@ -385,12 +372,39 @@ export default function TabList({
         );
     };
 
+    // A folded tab: an icon pill. On hover only this pill unfolds (over its neighbours, so nothing else moves).
+    const renderFolded = (id: string) => {
+        const tab = tabsById.get(id);
+        if (!tab) return null;
+        const isActive = activeTabId === tab.id;
+        return (
+            <div
+                role="tab"
+                aria-selected={isActive}
+                aria-label={getTabLabel(tab)}
+                onClick={() => onTabSelect(tab.id, tab.type)}
+                onPointerDown={hidePreview}
+                style={{ borderRadius: DT.radius }}
+                className={`group/pill absolute right-0 top-0 z-10 flex h-8 w-8 items-center overflow-hidden border cursor-pointer whitespace-nowrap text-xs font-medium transition-[width,box-shadow,background-color] duration-200 ease-out hover:z-30 hover:w-44 hover:shadow-md motion-reduce:transition-none ${
+                    isActive
+                        ? 'bg-t2-surface text-t2-ink shadow-sm border-t2-line'
+                        : 'bg-t2-surface text-t2-ink-3 border-t2-line-soft hover:text-t2-ink hover:border-t2-line'
+                }`}
+            >
+                <span className="flex h-8 w-[30px] shrink-0 items-center justify-center">{getTabIcon(tab.type)}</span>
+                <span className="min-w-0 flex-1 truncate pr-3 opacity-0 transition-opacity duration-150 group-hover/pill:opacity-100 group-hover/pill:delay-75">
+                    {getTabLabel(tab)}
+                </span>
+            </div>
+        );
+    };
+
     return (
-        <div 
+        <div
             className="wco-drag w-full flex-shrink-0 min-h-[calc(4rem+env(safe-area-inset-top,0px))] bg-t2-bg border-b border-t2-line-soft flex items-center justify-between px-4 gap-3 select-none z-30 pt-[calc(0.625rem+env(safe-area-inset-top,0px))] pb-2"
         >
             {/* Zone 1: Left balanced zone (Sidebar toggle) */}
-            <div className={`flex items-center justify-start gap-2 min-w-0 shrink-0 ${navigationMode === 'folders' ? 'hidden' : 'flex-1'}`}>
+            <div className={`flex items-center justify-start gap-2 min-w-0 shrink-0 ${navigationMode === 'folders' ? 'hidden' : ''}`}>
                 {navigationMode !== 'folders' && onToggleSidebar && (
                     <button
                         type="button"
@@ -408,14 +422,15 @@ export default function TabList({
             {/* Zone 2: Center balanced zone (Horizontally Centered Tabs) */}
             <div 
                 ref={scrollRef}
-                className={`flex items-center min-w-0 py-1 overflow-x-auto no-scrollbar ${navigationMode === 'folders' ? 'flex-1 justify-start' : 'flex-[4_1_0%]'}`}
+                className={`flex items-center min-w-0 py-1 overflow-x-auto no-scrollbar flex-1 ${navigationMode === 'folders' ? 'justify-start' : ''}`}
             >
                 <div className="flex w-full items-center gap-1.5">
-                    <div className="flex min-w-0 flex-1" onMouseLeave={closeStack}>
+                    <div className="flex min-w-0 flex-1">
                         <TabLayoutView
                             rows={rows}
                             renderTab={renderTab}
-                            onMove={(id, target) => applyRows(moveTab(rows, id, target))}
+                            renderFolded={renderFolded}
+                            onMove={(id, target) => applyRows(moveTab(rows, id, target), id)}
                             isFolded={(id) => compactSet.has(id)}
                         />
                     </div>
@@ -425,7 +440,7 @@ export default function TabList({
             {preview && <TabHoverPreview target={preview} />}
 
             {/* Zone 3: Right balanced zone (Plugin Slot, Dropdown & Profile) */}
-            <div className="flex items-center justify-end gap-2 flex-1 min-w-0 shrink-0">
+            <div className="flex items-center justify-end gap-2 shrink-0">
                 {/* Optional external plugin slot */}
                 {pluginSlot}
 

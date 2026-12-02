@@ -1381,3 +1381,13 @@ span.task-mention-pill,
 @media (prefers-reduced-motion: reduce) {
   .tide-wiggle { animation: none; }
 }
+
+/* Cancelled calendar entries: a diagonal hatch over the entry (the entry itself must be positioned). */
+.tide-cancelled::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, currentColor 32%, transparent) 5px 6.5px);
+}

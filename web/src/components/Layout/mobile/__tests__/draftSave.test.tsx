@@ -21,7 +21,7 @@ function baseProps(overrides: Partial<MobileOverlaysAndModalsProps>): MobileOver
     contextMenu: null, onCloseContextMenu: noop, onNewNote: noop, onStartEditingNote: noop, onStartRename: noop,
     renamingId: null, renameValue: '', onRenameValueChange: noop, onCloseRename: noop,
     isCreateModalOpen: false, createModalMode: 'event', newEventDefaultDate: at(11), activeDate: at(11), onCloseCreateModal: noop,
-    isNewEventSheetOpen: false, onCloseNewEventSheet: noop, pinPromptItem: null, onClosePinPrompt: noop,
+    isNewEventSheetOpen: false, onCloseNewEventSheet: noop,
     ...overrides,
   };
 }
@@ -116,9 +116,9 @@ describe('saving a draft from the edit form', () => {
     expect(onNewEvent.mock.calls[0][2]).toMatchObject({ color: '#D39D87' });
   });
 
-  it('shows no colour row when editing an existing event', () => {
+  it('also shows the colour row when editing an existing event', () => {
     act(() => { root.render(<MobileOverlaysAndModals {...baseProps({ editingEvent: { ...draft, id: 'x', title: 'X' }, onEventSave: vi.fn() })} />); });
-    expect(document.querySelector('[aria-label="Farbe"]')).toBeNull();
+    expect(document.querySelector('[aria-label="Farbe"]')).not.toBeNull();
   });
 
   it('saves a draft ending at 24:00 with its end at midnight of the next day', () => {

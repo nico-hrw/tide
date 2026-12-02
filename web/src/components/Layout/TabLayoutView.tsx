@@ -8,8 +8,10 @@ interface TabLayoutViewProps {
   /** Renders one tab (the element itself, without drag handling). */
   renderTab: (id: string) => React.ReactNode;
   onMove: (id: string, target: DropTarget) => void;
-  /** Folded tabs: drawn as narrow edges that lie over each other (see lib/tabCollapse.ts). */
+  /** Folded tabs leave the rows and sit in a group of their own at the far right (see lib/tabCollapse.ts). */
   isFolded?: (id: string) => boolean;
+  /** Renders a folded tab (an icon pill). Falls back to `renderTab`. */
+  renderFolded?: (id: string) => React.ReactNode;
 }
 
 /** Pointer distance before a press turns into a drag (a plain click must still click). */
@@ -17,7 +19,7 @@ const DRAG_THRESHOLD = 6;
 const MOVE_MS = 180;
 
 /** Where every tab is on screen right now, row by row (taken when a drag starts). */
-function measureRows(root: HTMLElement, rows: TabRows): RowBox[] {
+function measureRows(root: HTMLElement, rows: TabRows, skip: (id: string) => boolean): RowBox[] {
   const els = new Map<string, HTMLElement>();
   root.querySelectorAll<HTMLElement>('[data-tab-id]').forEach((el) => {
     if (el.dataset.tabId) els.set(el.dataset.tabId, el);
@@ -28,6 +30,8 @@ function measureRows(root: HTMLElement, rows: TabRows): RowBox[] {
     let bottom = -Infinity;
     row.forEach((group, g) =>
       group.forEach((id) => {
+        // Folded tabs are not in the row: they do not take part in the drop geometry.
+        if (skip(id)) return;
         const el = els.get(id);
         if (!el) return;
         const r = el.getBoundingClientRect();
@@ -55,8 +59,12 @@ function currentTranslate(el: HTMLElement): { x: number; y: number } {
  * new group or row appears. The result is shown live and the tabs slide to their new places. Empty groups
  * and rows are removed by moveTab.
  */
-export function TabLayoutView({ rows, renderTab, onMove, isFolded }: TabLayoutViewProps) {
+export function TabLayoutView({ rows, renderTab, onMove, isFolded, renderFolded }: TabLayoutViewProps) {
   const [dragId, setDragId] = useState<string | null>(null);
+  const isFoldedRef = useRef(isFolded);
+  useEffect(() => {
+    isFoldedRef.current = isFolded;
+  });
   const [preview, setPreview] = useState<TabRows | null>(null);
   const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -115,7 +123,7 @@ export function TabLayoutView({ rows, renderTab, onMove, isFolded }: TabLayoutVi
         if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD) return;
         active = true;
         // Measured before anything moves: the answer for a pointer position stays the same while tabs make room.
-        if (rootRef.current) geometry = measureRows(rootRef.current, rowsRef.current);
+        if (rootRef.current) geometry = measureRows(rootRef.current, rowsRef.current, (tid) => isFoldedRef.current?.(tid) ?? false);
         setDragId(id);
         document.body.style.userSelect = 'none';
       }
@@ -183,38 +191,54 @@ export function TabLayoutView({ rows, renderTab, onMove, isFolded }: TabLayoutVi
       style={height === null ? undefined : { height }}
     >
       <div ref={innerRef} className={`flex flex-col gap-3 ${shown.length > 1 ? 'py-2.5' : ''}`}>
-      {shown.map((row, r) => (
+      {shown.map((row, r) => {
+        // Folded tabs leave their groups (the one being dragged stays where it is shown).
+        const foldedHere = (id: string) => id !== dragId && (isFolded?.(id) ?? false);
+        const groups = row.map((group) => group.filter((id) => !foldedHere(id))).filter((group) => group.length > 0);
+        const overflow = r === shown.length - 1 ? shown.flat(2).filter(foldedHere) : [];
+        return (
         <div key={`row-${r}`} className="flex w-full items-center">
           {/* Centering by two soft spacers: with too many tabs the row starts at the left edge instead of being cut off on both sides. */}
           <div className="min-w-0 grow-[0.001]" aria-hidden="true" />
-          {row.map((group, g) => (
+          {groups.map((group, g) => (
             <React.Fragment key={`group-${r}-${g}`}>
               {/* Tabs of one group sit close together; groups keep room between them (12 to 128 px). */}
               {g > 0 && <div className="h-px min-w-3 max-w-32 flex-1" aria-hidden="true" />}
               <div className="flex min-w-0 items-center gap-1">
-                {group.map((id, idx) => {
-                  // A folded tab overlaps the folded one before it: the stack shows the edge of each
-                  const folded = isFolded?.(id) ?? false;
-                  const stacked = folded && idx > 0 && (isFolded?.(group[idx - 1]) ?? false);
-                  return (
-                    <div
-                      key={id}
-                      data-tab-id={id}
-                      onPointerDown={(e) => startDrag(e, id)}
-                      onDragStart={(e) => e.preventDefault()}
-                      style={folded ? { zIndex: idx + 1 } : undefined}
-                      className={`relative flex min-w-0 items-center ${stacked ? '-ml-5' : ''} ${dragId === id ? 'opacity-40' : ''}`}
-                    >
-                      {renderTab(id)}
-                    </div>
-                  );
-                })}
+                {group.map((id) => (
+                  <div
+                    key={id}
+                    data-tab-id={id}
+                    onPointerDown={(e) => startDrag(e, id)}
+                    onDragStart={(e) => e.preventDefault()}
+                    className={`relative flex min-w-0 items-center ${dragId === id ? 'opacity-40' : ''}`}
+                  >
+                    {renderTab(id)}
+                  </div>
+                ))}
               </div>
             </React.Fragment>
           ))}
           <div className="min-w-0 grow-[0.001]" aria-hidden="true" />
+          {/* The folded tabs: a group of their own at the far right, each an icon pill that unfolds on hover. */}
+          {overflow.length > 0 && (
+            <div className="ml-3 flex shrink-0 items-center gap-1 rounded-[12px] bg-t2-sub p-0.5" data-tab-overflow>
+              {overflow.map((id) => (
+                <div
+                  key={id}
+                  data-tab-id={id}
+                  onPointerDown={(e) => startDrag(e, id)}
+                  onDragStart={(e) => e.preventDefault()}
+                  className="relative h-8 w-8 shrink-0"
+                >
+                  {(renderFolded ?? renderTab)(id)}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-      ))}
+        );
+      })}
       </div>
       {dragId && ghost && (
         <div

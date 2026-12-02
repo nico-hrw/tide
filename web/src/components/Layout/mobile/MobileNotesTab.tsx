@@ -191,7 +191,7 @@ export function MobileNotesTab({
   const isEmpty = sharedNotes.length === 0 && recentFiles.length === 0 && rootFolders.length === 0 && rootNotes.length === 0;
 
   return (
-    <div className="flex flex-col" style={{ flex: 1, overflow: 'hidden', paddingBottom: 'calc(76px + env(safe-area-inset-bottom))' }}>
+    <div className="flex flex-col" style={{ flex: 1, overflow: 'hidden' }}>
       {/* Notes header */}
       <div className="px-5 pt-3 pb-1">
         <span className="block text-[28px] font-bold tracking-[-0.025em] leading-tight text-t2-ink">Notizen</span>
@@ -220,7 +220,7 @@ export function MobileNotesTab({
       </div>
 
       {/* Notes list */}
-      <div className="flex-1 overflow-y-auto px-2">
+      <div className="flex-1 overflow-y-auto px-2" style={{ paddingBottom: 'calc(84px + env(safe-area-inset-bottom))' }}>
         {filteredFiles ? (
           filteredFiles.length === 0 ? (
             <p className="text-sm py-8 text-center" style={{ color: T.mut }}>Keine Ergebnisse gefunden</p>
@@ -289,23 +289,18 @@ export function MobileNotesTab({
             {recentFiles.length > 0 && (
               <div>
                 <p className="px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-widest" style={{ color: T.mut }}>Zuletzt bearbeitet</p>
-                {notesViewMode === 'grid' ? (
-                  <div className="grid grid-cols-3 min-[480px]:grid-cols-4 gap-2 p-1">
-                    {recentFiles.map(renderNoteCard)}
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-2 px-1">
-                    {recentFiles.map((f) => (
-                      <MobileNoteCard
-                        key={f.id}
-                        file={f}
-                        isActive={activeNoteId === f.id}
-                        onOpen={() => handleOpen(f.id, f.title || 'Untitled')}
-                        onContextMenu={(item) => triggerContext('note', item)}
-                      />
-                    ))}
-                  </div>
-                )}
+                {/* Cards with a two-line preview in both views: the tiles of the grid have no room for text. */}
+                <div className="flex flex-col gap-2 px-1">
+                  {recentFiles.map((f) => (
+                    <MobileNoteCard
+                      key={f.id}
+                      file={f}
+                      isActive={activeNoteId === f.id}
+                      onOpen={() => handleOpen(f.id, f.title || 'Untitled')}
+                      onContextMenu={(item) => triggerContext('note', item)}
+                    />
+                  ))}
+                </div>
               </div>
             )}
 

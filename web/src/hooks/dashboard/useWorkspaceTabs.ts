@@ -9,6 +9,7 @@ import type { Tab } from "@/components/Layout/TabList";
 import { getTranslation } from "@/lib/i18n";
 import { canReuseTabCache } from "@/lib/tabStorage";
 import { clearNotePreviews } from "@/lib/notePreview";
+import { NOTE_UNLOCKED_EVENT, NOTE_UNLOCK_CANCELLED_EVENT } from "@/lib/noteLockState";
 import { apiFetch, clearAllSessionData } from "@/lib/api";
 import { useDataStore, type NavigationMode } from "@/store/useDataStore";
 
@@ -141,6 +142,28 @@ export function useWorkspaceTabs({
         window.addEventListener("tide:external_note_updated", handleExternalNoteUpdated);
         return () => window.removeEventListener("tide:external_note_updated", handleExternalNoteUpdated);
     }, [setOpenTabs]);
+
+    // The unlock panel of a note: right password -> read the note again; cancelled -> leave the tab.
+    const loadRef = useRef(loadNoteContent);
+    loadRef.current = loadNoteContent;
+    const closeTabRef = useRef<(e: React.MouseEvent | null, id: string) => void>(() => {});
+    useEffect(() => {
+        const onUnlocked = (e: Event) => {
+            const d = (e as CustomEvent<{ id?: string; title?: string }>).detail;
+            // Only while that note is still the open one: after a tab switch its text must not land in another tab.
+            if (d?.id && useDataStore.getState().activeNoteId === d.id) void loadRef.current(d.id, d.title || "");
+        };
+        const onCancelled = (e: Event) => {
+            const id = (e as CustomEvent<{ id?: string }>).detail?.id;
+            if (id) closeTabRef.current(null, id);
+        };
+        window.addEventListener(NOTE_UNLOCKED_EVENT, onUnlocked);
+        window.addEventListener(NOTE_UNLOCK_CANCELLED_EVENT, onCancelled);
+        return () => {
+            window.removeEventListener(NOTE_UNLOCKED_EVENT, onUnlocked);
+            window.removeEventListener(NOTE_UNLOCK_CANCELLED_EVENT, onCancelled);
+        };
+    }, []);
 
     const switchTab: SwitchTabFn = async (
         newId, type, forcedTitle, fallbackData, currentOverride
@@ -365,6 +388,8 @@ export function useWorkspaceTabs({
             switchTab(targetId, targetType, nextTab?.title);
         }
     };
+
+    closeTabRef.current = handleTabClose;
 
     const handleMagicLinkClick = async (target: MagicLinkTarget) => {
         const targetIsEvent =

@@ -2,7 +2,7 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { X, Trash2 } from 'lucide-react';
+import { X, Trash2, Ban } from 'lucide-react';
 import { format } from 'date-fns';
 import { CALENDAR_CATEGORIES, resolveCategory } from '@/lib/calendarColors';
 import { paletteFor } from './eventPalette';
@@ -38,7 +38,10 @@ export interface MobileEditEventSheetProps {
     linkedTaskId?: string;
     is_completed?: boolean;
     private?: boolean;
+    is_cancelled?: boolean;
   };
+  /** Cancels this entry (or, on a repeating one, this day), or takes the cancellation back. */
+  onToggleCancel?: (id: string, cancelled: boolean) => void;
   onSave: (
     id: string,
     start: Date,
@@ -85,6 +88,7 @@ export const MobileEditEventSheet = ({
   onDismiss,
   onDelete,
   onSetPrivate,
+  onToggleCancel,
   themes,
 }: MobileEditEventSheetProps) => {
   const initialStart = useMemo(() => {
@@ -97,9 +101,10 @@ export const MobileEditEventSheet = ({
   }, [event.end, initialStart]);
 
   const isDraft = event.id === '';
-  // Drafts pick their colour here (stored as the category hex, like the create modal stores a hex).
+  // The colour can be changed for every entry (stored as the category hex, like the create modal stores a hex).
   const [color, setColor] = useState(event.color);
-  const pal = paletteFor(isDraft ? color : event.color);
+  const pal = paletteFor(color);
+  const [cancelled, setCancelled] = useState(!!event.is_cancelled);
   const rec = parseRecurrence(event);
   // A draft is created on save; the sheet stays mounted during its exit animation, so it submits only once.
   const submittedRef = useRef(false);
@@ -162,7 +167,7 @@ export const MobileEditEventSheet = ({
       : 'none';
     onSave(event.id, start, end, {
       title: cleanTitle,
-      color: (isDraft ? color : event.color) || pal.bg,
+      color: color || pal.bg,
       description: description.trim() || undefined,
       parent_id: groupId || null,
       groupIds: groupId ? [groupId] : [],
@@ -269,7 +274,7 @@ export const MobileEditEventSheet = ({
               </div>
             )}
 
-            {isDraft && (
+            {(
               <div className={rowClass}>
                 <span className={keyClass}>Farbe</span>
                 <div role="radiogroup" aria-label="Farbe" className="flex-1 flex justify-end gap-2.5">
@@ -359,8 +364,20 @@ export const MobileEditEventSheet = ({
           )}
         </form>
 
-        {onDelete && (
-          <div className="flex justify-center pt-3 shrink-0">
+        {(onDelete || onToggleCancel) && (
+          <div className="flex justify-center gap-4 pt-3 shrink-0">
+            {onToggleCancel && !isDraft && (
+              <button
+                type="button"
+                aria-label={cancelled ? 'Absage aufheben' : 'Termin absagen'}
+                aria-pressed={cancelled}
+                onClick={() => { const next = !cancelled; setCancelled(next); onToggleCancel(event.id, next); }}
+                className={`grid h-[52px] w-[52px] place-items-center rounded-full active:scale-95 transition-transform ${cancelled ? 'bg-t2-ink text-t2-bg' : 'bg-t2-sub text-t2-ink-2'}`}
+              >
+                <Ban size={22} strokeWidth={1.7} />
+              </button>
+            )}
+            {onDelete && (
             <button
               type="button"
               aria-label="Termin löschen"
@@ -369,6 +386,7 @@ export const MobileEditEventSheet = ({
             >
               <Trash2 size={22} strokeWidth={1.7} />
             </button>
+            )}
           </div>
         )}
       </motion.div>

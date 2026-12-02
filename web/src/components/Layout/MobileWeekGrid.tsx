@@ -606,7 +606,7 @@ export default function MobileWeekGrid({ weekDays, events, now, onEventTap, onNe
   useEffect(() => () => { stopAutoScroll(); stopEdgeTimer(); }, []);
 
   return (
-    <div ref={scrollRef} className="flex-1 overflow-y-auto no-scrollbar" style={{ position: 'relative', touchAction: 'pan-y' }}
+    <div ref={scrollRef} className="flex-1 overflow-y-auto no-scrollbar" style={{ position: 'relative', touchAction: 'pan-y', paddingBottom: 'calc(84px + env(safe-area-inset-bottom))' }}
       onScroll={onScroll} onTouchStart={containerTouchStart} onTouchMove={containerTouchMove} onTouchEnd={containerTouchEnd}>
       <div style={{ display: 'flex', minHeight: `${24 * hourH}px`, position: 'relative' }}>
 

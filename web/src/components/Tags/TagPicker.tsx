@@ -149,7 +149,7 @@ export const TagPicker: React.FC<TagPickerProps> = ({ tags, value, onChange, onC
     .filter((t): t is Tag => Boolean(t));
 
   return (
-    <div ref={wrapRef} className="flex flex-wrap items-center gap-1.5">
+    <div ref={wrapRef} className="group/tags flex min-h-7 flex-wrap items-center gap-1.5">
       {selectedTags.map((tag) => variant === 'hash' ? (
         <span
           key={tag.id}
@@ -200,10 +200,13 @@ export const TagPicker: React.FC<TagPickerProps> = ({ tags, value, onChange, onC
           }
           setOpen(!open);
         }}
-        className={`inline-flex items-center gap-1 ${compact ? 'px-2 py-0.5' : 'px-2.5 py-1'} rounded-full text-xs font-medium border border-t2-line bg-t2-surface text-t2-ink-2 shadow-xs hover:text-t2-ink hover:border-t2-ink-3 hover:shadow-sm cursor-pointer transition-all`}
+        className={variant === 'hash'
+          // Notes: a quiet, italic hint that fades in while the pointer is over the tag row (always shown on touch screens, and while open).
+          ? `inline-flex items-center gap-0.5 px-1 py-0.5 text-xs italic text-t2-ink-3 hover:text-t2-ink focus-visible:text-t2-ink cursor-pointer transition-[opacity,color] duration-200 ease-out focus-visible:opacity-100 [@media(hover:none)]:opacity-100 ${open ? 'opacity-100' : 'opacity-0 group-hover/tags:opacity-100'}`
+          : `inline-flex items-center gap-1 ${compact ? 'px-2 py-0.5' : 'px-2.5 py-1'} rounded-full text-xs font-medium border border-t2-line bg-t2-surface text-t2-ink-2 shadow-xs hover:text-t2-ink hover:border-t2-ink-3 hover:shadow-sm cursor-pointer transition-all`}
       >
-        <Plus size={11} className="shrink-0" />
-        Tag
+        {variant === 'hash' ? <span aria-hidden="true">#</span> : <Plus size={11} className="shrink-0" />}
+        {variant === 'hash' ? 'Tag hinzufügen…' : 'Tag'}
       </button>
       {open && createPortal(
         <TagPickerPanel

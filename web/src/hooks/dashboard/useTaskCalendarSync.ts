@@ -64,7 +64,7 @@ export interface UseTaskCalendarSyncOptions {
         isAllDay?: boolean,
         extraMeta?: CalendarEventExtraMeta
     ) => Promise<string | null>;
-    handleEventSave: (id: string, updates: CalendarEventUpdates) => Promise<void>;
+    handleEventSave: (id: string, updates: CalendarEventUpdates, options?: { sync?: boolean }) => Promise<void>;
 }
 
 function useLatestRef<T>(value: T) {
@@ -117,6 +117,8 @@ export function useTaskCalendarSync({
     const handleEventCreateRef = useLatestRef(handleEventCreate);
     /** Entry id -> signature of the todo-derived content last sent for it (this session). */
     const attemptedRef = useRef(new Map<string, string>());
+    /** Todo id -> its date as first seen this session: an entry that differs from an untouched todo is only mirrored, never asked about. */
+    const baselineRef = useRef(new Map<string, string>());
 
     useEffect(() => {
         const handleEventTaskToggle = (e: Event) => {
@@ -185,6 +187,9 @@ export function useTaskCalendarSync({
                 const existingEvent =
                     currentEvents.find((e) => e.linkedTaskId === t.id) ||
                     typedEvents.find((e) => e.linkedTaskId === t.id);
+
+                const dateKey = `${t.dueDate ?? ""}|${t.recurrence_rule ?? ""}`;
+                if (!baselineRef.current.has(t.id)) baselineRef.current.set(t.id, dateKey);
 
                 let start: Date;
                 let end: Date;
@@ -264,9 +269,12 @@ export function useTaskCalendarSync({
                         const desired = eventContentSignature({ ...updates });
                         if (attemptedRef.current.get(existingEvent.id) === desired) continue;
                         attemptedRef.current.set(existingEvent.id, desired);
+                        // A todo whose date the user did not change this session is only mirrored onto its entry (on
+                        // opening the app, say): no "only this one or all?" question and no split-off copy.
+                        const untouched = baselineRef.current.get(t.id) === dateKey;
                         syncingTaskIdsRef.current.add(t.id);
                         try {
-                            await handleEventSaveRef.current(existingEvent.id, updates);
+                            await handleEventSaveRef.current(existingEvent.id, updates, untouched ? { sync: true } : undefined);
                         } finally {
                             setTimeout(() => {
                                 syncingTaskIdsRef.current.delete(t.id);

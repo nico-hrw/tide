@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tide – Design-Varianten</title>
+<style>
+:root{--bg:#fff;--sub:#F6F6F7;--ink:#0E0E10;--ink2:#5E5E66;--ink3:#747480;--line:#E9E9EC;--soft:#F1F1F3;--accent:#2F3138;--aink:#fff;--page:#EDEDF0}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--page);padding:32px}
+h1{font-size:22px;margin:0 0 4px} h2{font-size:17px;margin:40px 0 4px} .lead{color:var(--ink2);margin:0 0 16px}
+.row{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.var{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px;flex:1 1 300px;min-width:300px}
+.var h3{margin:0 0 2px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3)}
+.var p{margin:0 0 12px;color:var(--ink2);font-size:12.5px}
+.stage{background:var(--sub);border:1px solid var(--line);border-radius:12px;padding:16px;min-height:120px;position:relative}
+svg{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* tags */
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:8px;font-size:12px;font-weight:500;background:var(--bg);border:1px solid var(--line)}
+.dot{width:8px;height:8px;border-radius:50%}
+.tagrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.addA{border:1px dashed var(--ink3);background:transparent;color:var(--ink3);border-radius:8px;padding:3px 10px;font-size:12px;display:inline-flex;gap:4px;align-items:center}
+.addB{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink2);display:inline-flex;align-items:center;justify-content:center}
+.addC{color:var(--ink3);font-size:12.5px;padding:3px 2px;display:inline-flex;gap:2px}
+.addC b{font-weight:500;color:var(--ink3)}
+.note-h{font-size:20px;font-weight:700;margin:0 0 8px}
+/* password */
+.lockbox{background:var(--bg);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 48px rgba(17,24,39,.14);padding:20px;max-width:300px;margin:0 auto}
+.lockico{width:36px;height:36px;border-radius:10px;background:var(--sub);display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:10px}
+.input{height:40px;border:1px solid var(--line);border-radius:10px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;color:var(--ink3);margin:10px 0}
+.btn{height:40px;border-radius:10px;background:var(--accent);color:var(--aink);display:flex;align-items:center;justify-content:center;font-weight:600}
+.btn.ghost{background:transparent;color:var(--ink2);border:1px solid var(--line)}
+.link{font-size:12px;color:var(--ink2);text-align:center;margin-top:10px}
+.blur{filter:blur(5px);opacity:.6;font-size:13px;line-height:1.6}
+.scrim{background:rgba(14,14,16,.28);border-radius:12px;padding:22px 12px}
+/* tabs */
+.tabbar{display:flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:5px;position:relative}
+.tab{height:30px;padding:0 10px;border-radius:8px;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);white-space:nowrap}
+.tab.on{background:var(--sub);color:var(--ink);font-weight:600;border:1px solid var(--line)}
+.sp{flex:1}
+.sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+.ovf{height:30px;padding:0 10px;border-radius:8px;display:flex;align-items:center;gap:6px;background:var(--sub);border:1px solid var(--line);font-size:12.5px;font-weight:600}
+.menu{position:absolute;right:5px;top:44px;width:200px;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px rgba(17,24,39,.14);padding:5px;z-index:2}
+.menu .it{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;font-size:12.5px;color:var(--ink2)}
+.menu .it:first-child{background:var(--sub);color:var(--ink)}
+.stack{display:flex;align-items:center;padding-left:6px}
+.stack .s{width:30px;height:30px;border-radius:8px;background:var(--sub);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;margin-left:-14px;box-shadow:-2px 0 0 var(--bg);font-size:13px}
+.stack .s.hov{transform:translateY(-3px);background:var(--bg)}
+.pill{height:30px;min-width:30px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--sub);display:flex;align-items:center;justify-content:center;font-size:13px}
+.group{display:flex;gap:3px;align-items:center;padding:2px;border-radius:10px;background:var(--sub)}
+.cap{font-size:11.5px;color:var(--ink3);margin-top:8px}
+/* phone */
+.phone{width:290px;height:560px;border-radius:34px;border:8px solid #1c1c1f;background:var(--bg);position:relative;overflow:hidden;margin:0 auto}
+.phone .top{padding:14px 16px 6px;font-weight:700;font-size:17px}
+.phone .grid{padding:0 16px;color:var(--ink3);font-size:12px}
+.gl{height:46px;border-top:1px solid var(--soft);display:flex;align-items:flex-start;gap:8px;padding-top:4px}
+.gl i{font-style:normal;width:30px;font-size:10.5px}
+.ev{position:absolute;left:62px;right:18px;border-radius:8px;padding:4px 8px;font-size:11.5px;font-weight:600;color:var(--ink)}
+.nav{position:absolute;left:12px;right:12px;bottom:14px;height:54px;border-radius:20px;background:var(--bg);border:1px solid var(--line);box-shadow:0 8px 24px rgba(17,24,39,.12);display:flex;align-items:center;justify-content:space-around;font-size:19px;color:var(--ink2)}
+.nav .plus{width:42px;height:42px;border-radius:14px;background:var(--accent);color:var(--aink);display:flex;align-items:center;justify-content:center}
+.scrim2{position:absolute;inset:0;background:rgba(14,14,16,.32)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:22px 22px 0 0;padding:10px 14px 16px}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
+.prim{display:flex;align-items:center;gap:12px;background:var(--accent);color:var(--aink);border-radius:16px;padding:14px 16px;font-weight:700;font-size:16px}
+.prim small{display:block;font-weight:500;opacity:.7;font-size:12px}
+.prim .ic{width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:20px}
+.sec{display:flex;align-items:center;gap:10px;padding:9px 6px;font-size:13.5px;color:var(--ink2);font-weight:500}
+.sec svg{font-size:16px}
+.tiles{display:flex;gap:8px;margin-top:10px}
+.tile{flex:1;border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;font-size:12px;color:var(--ink2);font-weight:500;display:flex;flex-direction:column;align-items:center;gap:5px}
+.tile svg{font-size:17px}
+.pop{position:absolute;left:50%;transform:translateX(-50%);bottom:78px;width:236px;background:var(--bg);border:1px solid var(--line);border-radius:18px;box-shadow:0 16px 40px rgba(17,24,39,.2);padding:8px}
+.pop:after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:var(--bg);border-right:1px solid var(--line);border-bottom:1px solid var(--line);transform:translateX(-50%) rotate(45deg)}
+.primB{display:flex;align-items:center;gap:10px;background:var(--accent);color:var(--aink);border-radius:12px;padding:12px;font-weight:700;font-size:15px}
+.chips{display:flex;gap:6px;margin-top:8px}
+.chips span{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:10px;background:var(--sub);padding:7px 4px;font-size:12px;color:var(--ink2);font-weight:500}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+<symbol id="note" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 012-2h4l2 3h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10H3z"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+</defs></svg>
+
+<h1>Design-Varianten</h1>
+<p class="lead">Je Punkt drei Varianten. Sag mir pro Punkt A, B oder C (oder eine Mischung). Alles zeigt die helle Ansicht; dunkel wird über dieselben Farb-Tokens abgeleitet.</p>
+
+<!-- 1 -->
+<h2>1 · „+ Tag“-Button in Notizen</h2>
+<p class="lead">Aktuell: ein runder, umrandeter Knopf mit Schatten, der wie ein Button wirkt und neben den Tag-Chips optisch konkurriert.</p>
+<div class="row">
+  <div class="var"><h3>A · Gestrichelt</h3><p>Leerer Platz für einen Tag: gestrichelter Rahmen, wird erst beim Hover dunkler. Wirkt wie ein Platzhalter.</p>
+    <div class="stage"><div class="note-h">Wochenplanung</div><div class="tagrow"><span class="chip"><span class="dot" style="background:#3b82f6"></span>Arbeit</span><span class="chip"><span class="dot" style="background:#10b981"></span>Uni</span><span class="addA"><svg><use href="#plus"/></svg>Tag</span></div></div></div>
+  <div class="var"><h3>B · Nur Plus</h3><p>Kleiner runder Knopf ohne Text (24 px). Nimmt kaum Platz, bleibt per Tooltip „Tag hinzufügen“ erklärt.</p>
+    <div class="stage"><div class="note-h">Wochenplanung</div><div class="tagrow"><span class="chip"><span class="dot" style="background:#3b82f6"></span>Arbeit</span><span class="chip"><span class="dot" style="background:#10b981"></span>Uni</span><span class="addB"><svg><use href="#plus"/></svg></span></div></div></div>
+  <div class="var"><h3>C · Textzeile</h3><p>Gar kein Knopf: grauer Text „# Tag hinzufügen…“ wie ein Eingabe-Platzhalter. Erscheint stark, wenn noch kein Tag gesetzt ist, sonst nur beim Hover.</p>
+    <div class="stage"><div class="note-h">Wochenplanung</div><div class="tagrow"><span class="chip"><span class="dot" style="background:#3b82f6"></span>Arbeit</span><span class="chip"><span class="dot" style="background:#10b981"></span>Uni</span><span class="addC"><b>#</b> Tag hinzufügen…</span></div></div></div>
+</div>
+
+<!-- 2 -->
+<h2>2 · Passwort-Abfrage für verschlüsselte Notizen</h2>
+<p class="lead">Wichtig für alle Varianten: Sie erscheint immer, auch beim Tab-Wechsel – über das zentrale Popup-System bzw. direkt im Notizbereich.</p>
+<div class="row">
+  <div class="var"><h3>A · Kompakte Karte</h3><p>Zentrierter Dialog, schlicht, ein Feld, ein Button. „Abbrechen“ bringt dich zum vorherigen Tab.</p>
+    <div class="stage scrim"><div class="lockbox"><div class="lockico"><svg><use href="#lock"/></svg></div><b>Notiz entsperren</b><div style="color:var(--ink2);font-size:12.5px">„Tagebuch“ ist verschlüsselt.</div>
+    <div class="input"><span>Passwort</span><svg><use href="#eye"/></svg></div><div class="btn">Entsperren</div><div class="btn ghost" style="margin-top:8px">Abbrechen</div><div class="link">Passwort vergessen?</div></div></div></div>
+  <div class="var"><h3>B · Im Notizbereich</h3><p>Kein Popup: Die Notizfläche selbst zeigt den Sperrzustand mit Feld. Kann nie „verschwinden“, weil es zum Tab gehört.</p>
+    <div class="stage" style="min-height:300px;display:flex;align-items:center;justify-content:center"><div style="text-align:center;max-width:230px"><div class="lockico" style="margin:0 auto 10px"><svg><use href="#lock"/></svg></div><b>Tagebuch</b><div style="color:var(--ink2);font-size:12.5px;margin-bottom:6px">Verschlüsselt – Passwort eingeben, um zu lesen.</div>
+    <div class="input" style="background:var(--bg)"><span>Passwort</span><svg><use href="#eye"/></svg></div><div class="btn">Entsperren</div><div class="link">Passwort vergessen?</div></div></div></div>
+  <div class="var"><h3>C · Karte über unscharfer Notiz</h3><p>Dialog mit verwischtem Notiztext dahinter. Man sieht, was man öffnet, ohne etwas lesen zu können.</p>
+    <div class="stage" style="min-height:300px;overflow:hidden"><div class="blur">Heute war ein langer Tag. Zuerst habe ich die Abgabe fertiggestellt, danach noch lange mit Lena telefoniert über den Umzug im Frühjahr und was alles zu tun ist …</div>
+    <div class="lockbox" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:250px;padding:16px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><svg style="font-size:16px"><use href="#lock"/></svg><b>Tagebuch</b></div>
+    <div class="input"><span>Passwort</span><svg><use href="#eye"/></svg></div><div class="btn">Entsperren</div><div class="link">Abbrechen · Passwort vergessen?</div></div></div></div>
+</div>
+
+<!-- 3 -->
+<h2>3 · Tab-Leiste mit eingeklappten Tabs</h2>
+<p class="lead">Gemeinsam: Die Überlauf-Gruppe sitzt immer ganz rechts, eigene Gruppe mit Trenner. Die Tab-Leiste nutzt die volle Breite. Verschiebt man einen eingeklappten Tab in die Leiste, bleibt er dort normal. Die Gruppe wechselt ihre Größe nie beim Hover (kein Ruckeln).</p>
+<div class="row">
+  <div class="var" style="flex-basis:100%"><h3>A · Menü-Knopf „+3“</h3><p>Eingeklappte Tabs stehen nicht in der Leiste, nur ein fester Knopf. Klick/Hover öffnet eine Liste (Reihenfolge = zuletzt genutzt). Tab aus der Liste in die Leiste ziehen zum Anheften.</p>
+    <div class="stage" style="min-height:230px"><div class="tabbar"><div class="tab on"><svg><use href="#note"/></svg>Wochenplanung</div><div class="tab"><svg><use href="#note"/></svg>Ideen</div><div class="tab"><svg><use href="#note"/></svg>Einkauf</div><div class="tab"><svg><use href="#note"/></svg>Uni Mitschrift</div><span class="sp"></span><span class="sep"></span><div class="ovf"><svg><use href="#more"/></svg>+3</div></div>
+    <div class="menu"><div class="it"><svg><use href="#note"/></svg>Reise Lissabon</div><div class="it"><svg><use href="#note"/></svg>Tagebuch</div><div class="it"><svg><use href="#note"/></svg>Rezepte</div></div></div></div>
+  <div class="var" style="flex-basis:100%"><h3>B · Gestapelt</h3><p>Eingeklappte Tabs liegen als überlappende Icon-Kacheln am rechten Rand. Beim Hover hebt sich eine Kachel nur leicht an (kein Aufklappen der ganzen Gruppe); Klick öffnet den Tab. Die Gruppe reserviert ihren Platz, nichts springt.</p>
+    <div class="stage"><div class="tabbar"><div class="tab on"><svg><use href="#note"/></svg>Wochenplanung</div><div class="tab"><svg><use href="#note"/></svg>Ideen</div><div class="tab"><svg><use href="#note"/></svg>Einkauf</div><div class="tab"><svg><use href="#note"/></svg>Uni Mitschrift</div><span class="sp"></span><span class="sep"></span><div class="stack"><div class="s">🧳</div><div class="s hov">🔒</div><div class="s">🍝</div></div></div>
+    <div class="cap">Mittlere Kachel = Hover-Zustand, Titel erscheint als Tooltip.</div></div></div>
+  <div class="var" style="flex-basis:100%"><h3>C · Icon-Reihe mit Zähler</h3><p>Eingeklappte Tabs bleiben einzeln sichtbar, aber nur als gleich breite Icon-Pillen in einer abgesetzten Gruppe. Ab 4 eingeklappten wird zusätzlich „+n“ gezeigt, das die Liste (wie A) öffnet.</p>
+    <div class="stage"><div class="tabbar"><div class="tab on"><svg><use href="#note"/></svg>Wochenplanung</div><div class="tab"><svg><use href="#note"/></svg>Ideen</div><div class="tab"><svg><use href="#note"/></svg>Einkauf</div><div class="tab"><svg><use href="#note"/></svg>Uni Mitschrift</div><span class="sp"></span><div class="group"><div class="pill">🧳</div><div class="pill">🔒</div><div class="pill">🍝</div><div class="pill">+2</div></div></div></div></div>
+</div>
+
+<!-- 4 -->
+<h2>4 · Mobile „+“-Menü</h2>
+<p class="lead">Gezeigt auf der Kalenderseite: bevorzugt ist „Termin“ (Notizen → Notiz, Todos → To-Do). Icons einfarbig.</p>
+<div class="row">
+  <div class="var"><h3>A · Sheet mit großer Hauptaktion</h3><p>Bottom-Sheet: große dunkle Karte für „Termin“, darunter kleinere Zeilen.</p>
+    <div class="phone"><div class="top">Dezember</div><div class="grid"><div class="gl"><i>09</i></div><div class="gl"><i>10</i></div><div class="gl"><i>11</i></div><div class="gl"><i>12</i></div></div><div class="ev" style="top:96px;height:60px;background:#dbeafe">Team-Meeting</div>
+    <div class="nav"><svg><use href="#home"/></svg><svg><use href="#cal"/></svg><div class="plus"><svg><use href="#plus"/></svg></div><svg><use href="#list"/></svg><svg><use href="#note"/></svg></div>
+    <div class="scrim2"></div><div class="sheet"><div class="grab"></div><div class="prim"><span class="ic"><svg><use href="#cal"/></svg></span><span>Neuer Termin<small>Datum heute, 15 Min. Raster</small></span></div>
+    <div class="sec"><svg><use href="#check"/></svg>To-Do</div><div class="sec"><svg><use href="#note"/></svg>Notiz</div><div class="sec"><svg><use href="#folder"/></svg>Ordner</div></div></div></div>
+  <div class="var"><h3>B · Schwebende Blase</h3><p>Kleines Popover direkt über dem „+“, Hauptaktion groß, die anderen als schmale Chips darunter. Kürzester Weg zum Daumen.</p>
+    <div class="phone"><div class="top">Dezember</div><div class="grid"><div class="gl"><i>09</i></div><div class="gl"><i>10</i></div><div class="gl"><i>11</i></div><div class="gl"><i>12</i></div></div><div class="ev" style="top:96px;height:60px;background:#dbeafe">Team-Meeting</div>
+    <div class="scrim2"></div><div class="nav"><svg><use href="#home"/></svg><svg><use href="#cal"/></svg><div class="plus"><svg><use href="#plus"/></svg></div><svg><use href="#list"/></svg><svg><use href="#note"/></svg></div>
+    <div class="pop"><div class="primB"><svg style="font-size:18px"><use href="#cal"/></svg>Neuer Termin</div><div class="chips"><span><svg><use href="#check"/></svg>To-Do</span><span><svg><use href="#note"/></svg>Notiz</span><span><svg><use href="#folder"/></svg>Ordner</span></div></div></div></div>
+  <div class="var"><h3>C · Sheet mit Kacheln</h3><p>Bottom-Sheet: Hauptaktion als breite Zeile, die anderen als drei gleich große Kacheln mit Icon und Label.</p>
+    <div class="phone"><div class="top">Dezember</div><div class="grid"><div class="gl"><i>09</i></div><div class="gl"><i>10</i></div><div class="gl"><i>11</i></div><div class="gl"><i>12</i></div></div><div class="ev" style="top:96px;height:60px;background:#dbeafe">Team-Meeting</div>
+    <div class="nav"><svg><use href="#home"/></svg><svg><use href="#cal"/></svg><div class="plus"><svg><use href="#plus"/></svg></div><svg><use href="#list"/></svg><svg><use href="#note"/></svg></div>
+    <div class="scrim2"></div><div class="sheet"><div class="grab"></div><div class="prim" style="padding:12px 14px"><span style="flex:1">Neuer Termin</span><svg style="font-size:20px"><use href="#plus"/></svg></div>
+    <div style="font-size:11px;color:var(--ink3);margin:12px 2px 0">Weitere</div><div class="tiles"><div class="tile"><svg><use href="#check"/></svg>To-Do</div><div class="tile"><svg><use href="#note"/></svg>Notiz</div><div class="tile"><svg><use href="#folder"/></svg>Ordner</div></div></div></div></div>
+</div>
+</body>
+</html>

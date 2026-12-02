@@ -72,7 +72,7 @@ export interface UseCalendarActionsReturn {
     handleEventRename: (id: string, newTitle: string) => Promise<void>;
     /** `strict`: Fehler werden geworfen statt verschluckt (Standard: unveraendert, still). */
     /** `skipAutoShare`: adding a group does not trigger the calendar auto-share (tag migration). */
-    handleEventSave: (id: string, updates: CalendarEventUpdates, options?: { strict?: boolean; scope?: RecurrenceScope; skipAutoShare?: boolean }) => Promise<void>;
+    handleEventSave: (id: string, updates: CalendarEventUpdates, options?: { strict?: boolean; scope?: RecurrenceScope; skipAutoShare?: boolean; sync?: boolean }) => Promise<void>;
     handleDeleteEvent: (id: string) => Promise<void>;
 }
 
@@ -269,7 +269,7 @@ export function useCalendarActions({
     );
 
     const handleEventSave = useCallback(
-        async (id: string, updates: CalendarEventUpdates, options?: { strict?: boolean; scope?: RecurrenceScope; skipAutoShare?: boolean }): Promise<void> => {
+        async (id: string, updates: CalendarEventUpdates, options?: { strict?: boolean; scope?: RecurrenceScope; skipAutoShare?: boolean; sync?: boolean }): Promise<void> => {
             const strict = options?.strict === true;
             if (!privateKey || !publicKey) {
                 if (strict) throw new Error("Event save failed: keys unavailable");
@@ -299,7 +299,8 @@ export function useCalendarActions({
                 let effectiveUpdates = updates;
 
                 // Moving one occurrence of a recurring event: ask whether only it or the whole series moves.
-                if (isRecurringEvent(event) && (updates.start !== undefined || updates.end !== undefined)) {
+                // The todo sync (`sync`) only mirrors the todo's own dates onto its entry: it never asks and never splits an occurrence off.
+                if (!options?.sync && isRecurringEvent(event) && (updates.start !== undefined || updates.end !== undefined)) {
                     const masterStart = new Date(event.start || Date.now());
                     const duration = new Date(event.end || event.start || Date.now()).getTime() - masterStart.getTime();
                     const ts = occurrenceTimestamp(id);

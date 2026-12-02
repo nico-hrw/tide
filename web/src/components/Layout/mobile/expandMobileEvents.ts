@@ -64,18 +64,20 @@ export function expandMobileEvents(
     const end = new Date(start.getTime() + duration);
     const timeKey = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
 
-    // Cancelled repetitions (exdates) are not shown.
-    if (evt.exdates?.includes(timeKey) || evt.removed_dates?.includes(timeKey)) return;
+    // Repetitions that no longer exist (moved or deleted) are not drawn; cancelled ones (exdates) are, marked as cancelled.
+    if (evt.removed_dates?.includes(timeKey)) return;
+    let cancelled = Boolean(evt.is_cancelled) || Boolean(evt.exdates?.includes(timeKey));
 
     const dayOverrides = evt.overrides?.[timeKey];
     if (dayOverrides) {
-      if (dayOverrides.is_cancelled) return;
+      if (dayOverrides.is_cancelled) cancelled = true;
       if (dayOverrides.start) start = new Date(dayOverrides.start);
       if (dayOverrides.end) end.setTime(new Date(dayOverrides.end).getTime());
     }
 
     expanded.push({
       ...evt,
+      is_cancelled: cancelled,
       effect: themeEffectFor(evt),
       id: start.getTime() === new Date(evt.start).getTime() ? evt.id : `${evt.id}_${start.getTime()}`,
       start: start.toISOString(),

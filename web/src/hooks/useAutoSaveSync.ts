@@ -7,6 +7,9 @@ import { useActiveNoteStore } from "@/store/activeNoteStore";
 import { whyNotSavable } from '@/lib/ydocRegistry';
 import { Tab } from "@/components/Layout/TabList";
 import { apiFetch } from "@/lib/api";
+import { setLockedNote, clearLockedNote } from "@/lib/noteLockState";
+import { rememberNotePreview } from "@/lib/notePreview";
+import type { PinDialogItem } from "@/lib/dialogHost";
 import * as cryptoLib from "@/lib/crypto";
 import * as cryptoV2 from "@/lib/cryptoV2";
 import { encryptSnapshot } from "@/lib/e2eeFraming";
@@ -630,6 +633,7 @@ export function useAutoSaveSync(options: UseAutoSaveSyncOptions = {}) {
         lastLoadIdRef.current = loadId;
         setIsLoadingContent(true);
         setEditorContent(null);
+        clearLockedNote();
 
         if (titleFn && !titleFn.includes("Locked")) setFileName(titleFn);
         setSaveStatus("saved");
@@ -651,6 +655,9 @@ export function useAutoSaveSync(options: UseAutoSaveSyncOptions = {}) {
             const { contentText, fileKeyToUse, title } = await decryptNotePayload({
                 target, fileId, effectivePrivKey: effPrivKey as CryptoKey, effectiveMyId: effMyId, onNotFound: () => handleFileNotFound(fileId)
             });
+
+            // A newer load has started or another note is open meanwhile: this result must not set key, title or content.
+            if (lastLoadIdRef.current !== loadId || useDataStore.getState().activeNoteId !== fileId) return;
 
             if (fileKeyToUse) {
                 setActiveFileKey(fileKeyToUse);
@@ -704,6 +711,8 @@ export function useAutoSaveSync(options: UseAutoSaveSyncOptions = {}) {
                     initialContentRef.current = parsedContent;
                 }
                 userHasTypedRef.current = false;
+                // The note that was just read also feeds its preview in the mobile list.
+                rememberNotePreview(target as Record<string, unknown>, parsedContent);
             } else {
                 lastKnownContentByNoteRef.current.delete(fileId);
                 if (!lastCommittedSnapshotRef.current.has(fileId)) {
@@ -715,7 +724,17 @@ export function useAutoSaveSync(options: UseAutoSaveSyncOptions = {}) {
                 userHasTypedRef.current = false;
             }
         } catch (err: any) {
-            if (err?.message?.includes("404")) {
+            if (String(err?.message ?? "").includes("PIN_REQUIRED")) {
+                // Password missing (e.g. after a reload): the note area shows the unlock panel instead of an empty note.
+                if (lastLoadIdRef.current === loadId) {
+                    setLockedNote({
+                        id: fileId,
+                        title: (target?.title as string | undefined) || titleFn || "Notiz",
+                        type: "note",
+                        metadata: parsedTargetMeta as PinDialogItem["metadata"],
+                    });
+                }
+            } else if (err?.message?.includes("404")) {
                 handleFileNotFound(fileId);
             } else if (lastLoadIdRef.current === loadId) {
                 const fallbackDoc = {

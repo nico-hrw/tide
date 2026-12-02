@@ -1,72 +1,66 @@
-import React, { useEffect, useState } from 'react';
-import { registerScopePromptHost, type ScopeRequest } from '@/lib/recurrenceScopePrompt';
+import React from 'react';
+import { createPortal } from 'react-dom';
+import type { RecurrenceScope } from '@/lib/recurrence';
+import type { ScopeAction } from '@/lib/dialogHost';
 
 const COPY = {
     move: { heading: 'Wiederholenden Termin ändern', this: 'Nur dieser Termin', all: 'Alle Wiederholungen' },
     delete: { heading: 'Wiederholenden Termin löschen', this: 'Nur dieser Termin', all: 'Alle Wiederholungen löschen' },
 } as const;
 
-/** Mounted once at the app root; answers `askRecurrenceScope` with a small modal. */
-export function RecurrenceScopeDialog() {
-    const [request, setRequest] = useState<ScopeRequest | null>(null);
+interface RecurrenceScopeViewProps {
+    action: ScopeAction;
+    title: string;
+    onAnswer: (scope: RecurrenceScope | null) => void;
+}
 
-    useEffect(() => registerScopePromptHost((req) => {
-        // A second request while one is open cancels the first, so no promise stays pending.
-        setRequest((prev) => {
-            prev?.resolve(null);
-            return req;
-        });
-    }), []);
-
-    if (!request) return null;
-    const copy = COPY[request.action];
-    const answer = (scope: 'this' | 'all' | null) => {
-        request.resolve(scope);
-        setRequest(null);
-    };
-
-    return (
+/** "Only this one or the whole series?" as a popup (shown by `DialogHost`). */
+export function RecurrenceScopeView({ action, title, onAnswer }: RecurrenceScopeViewProps) {
+    const copy = COPY[action];
+    if (typeof document === 'undefined') return null;
+    return createPortal(
         <div
-            className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/40 p-4"
-            onClick={() => answer(null)}
-            onKeyDown={(e) => e.key === 'Escape' && answer(null)}
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-[color-mix(in_srgb,var(--t2-ink)_30%,transparent)] p-4 backdrop-blur-xs animate-in fade-in duration-200"
+            onClick={() => onAnswer(null)}
+            onKeyDown={(e) => e.key === 'Escape' && onAnswer(null)}
         >
             <div
                 role="dialog"
                 aria-modal="true"
                 aria-label={copy.heading}
-                className="w-full max-w-sm rounded-2xl border border-t2-line bg-t2-surface p-5 text-t2-ink shadow-2xl"
+                className="w-full max-w-[340px] rounded-[22px] border border-t2-line bg-t2-surface p-6 text-t2-ink shadow-[0px_24px_64px_rgba(17,24,39,0.16)] animate-in zoom-in-95 duration-150"
                 onClick={(e) => e.stopPropagation()}
             >
-                <h2 className="text-base font-semibold">{copy.heading}</h2>
-                <p className="mt-1 truncate text-sm text-t2-ink-2">{request.title}</p>
-                <div className="mt-4 flex flex-col gap-2">
+                <h2 className="text-[17px] font-semibold tracking-tight">{copy.heading}</h2>
+                <p className="mt-1 truncate text-[13px] text-t2-ink-2">{title}</p>
+                <div className="mt-5 flex flex-col gap-2.5">
                     <button
                         type="button"
                         autoFocus
-                        onClick={() => answer('this')}
-                        className="rounded-xl bg-t2-accent px-4 py-2.5 text-sm font-medium text-t2-accent-ink hover:opacity-90"
+                        onClick={() => onAnswer('this')}
+                        className="h-[44px] rounded-[10px] bg-t2-accent text-[14px] font-semibold text-t2-accent-ink transition-opacity hover:opacity-90 cursor-pointer"
                     >
                         {copy.this}
                     </button>
                     <button
                         type="button"
-                        onClick={() => answer('all')}
-                        className="rounded-xl border border-t2-line px-4 py-2.5 text-sm font-medium hover:bg-t2-hover"
+                        onClick={() => onAnswer('all')}
+                        className="h-[44px] rounded-[10px] border border-t2-line text-[14px] font-semibold transition-colors hover:bg-t2-hover cursor-pointer"
                     >
                         {copy.all}
                     </button>
                     <button
                         type="button"
-                        onClick={() => answer(null)}
-                        className="rounded-xl px-4 py-2 text-sm text-t2-ink-2 hover:bg-t2-hover"
+                        onClick={() => onAnswer(null)}
+                        className="h-[40px] rounded-[10px] text-[13px] font-medium text-t2-ink-2 transition-colors hover:bg-t2-sub hover:text-t2-ink cursor-pointer"
                     >
                         Abbrechen
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }
 
-export default RecurrenceScopeDialog;
+export default RecurrenceScopeView;
