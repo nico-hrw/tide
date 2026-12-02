@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useDataStore } from '@/store/useDataStore';
 import type { CalendarEvent } from '@/lib/calendarUtils';
+import { mayPersistSession } from '@/lib/sessionState';
 import { buildPlan, buildWidget, getAndroidBridge } from '@/lib/androidBridge';
 
 const RESYNC_MS = 30 * 60_000;
@@ -16,7 +17,7 @@ export function AndroidBridgeSync() {
     useEffect(() => {
         const sync = () => {
             const api = getAndroidBridge();
-            if (!api) return;
+            if (!api || !mayPersistSession()) return;
             const evs = events as unknown as CalendarEvent[];
             const plan = JSON.stringify(buildPlan(evs, tasks));
             const widget = JSON.stringify(buildWidget(evs, tasks));

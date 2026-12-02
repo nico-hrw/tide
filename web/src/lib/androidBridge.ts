@@ -49,6 +49,18 @@ export function getAndroidBridge(): TideAndroidApi | null {
     return (window as unknown as { TideAndroid?: TideAndroidApi }).TideAndroid ?? null;
 }
 
+/** Entfernt Erinnerungen und Widget-Inhalt aus der App (beim Abmelden). */
+export function wipeAndroidData(): void {
+    const api = getAndroidBridge();
+    if (!api) return;
+    try {
+        api.cancelNotifications();
+        api.clearWidget();
+    } catch {
+        // best effort
+    }
+}
+
 export function isAndroidApp(): boolean {
     return typeof navigator !== 'undefined' && /TideAndroid/i.test(navigator.userAgent);
 }

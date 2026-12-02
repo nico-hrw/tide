@@ -18,7 +18,7 @@ class AppUpdater(private val host: MainActivity) {
     fun allowed(url: String): Boolean {
         val u = Uri.parse(url)
         val s = Uri.parse(BuildConfig.TIDE_START_URL)
-        return u.scheme == s.scheme && u.host == s.host && u.port == s.port && (u.path ?: "").endsWith(".apk")
+        return u.scheme == s.scheme && u.host == s.host && u.port == s.port && u.path == "/tide.apk"
     }
 
     fun download(url: String) {
@@ -28,8 +28,10 @@ class AppUpdater(private val host: MainActivity) {
                 val dir = File(host.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
                 val file = File(dir, "tide-update.apk")
                 val c = URL(url).openConnection() as HttpURLConnection
+                c.instanceFollowRedirects = false
                 c.connectTimeout = 15_000
                 c.readTimeout = 30_000
+                if (c.responseCode != 200) throw IllegalStateException("Server antwortete mit ${c.responseCode}")
                 val total = c.contentLengthLong
                 var done = 0L
                 var lastPct = -1
@@ -49,6 +51,7 @@ class AppUpdater(private val host: MainActivity) {
                         }
                     }
                 }
+                verify(file)
                 host.runOnUiThread { launch(file) }
             } catch (e: Exception) {
                 host.runOnUiThread {
@@ -56,6 +59,19 @@ class AppUpdater(private val host: MainActivity) {
                 }
             }
         }.start()
+    }
+
+    /** Nur ein neueres Paket derselben App mit demselben Signaturzertifikat wird installiert. */
+    private fun verify(file: File) {
+        val pm = host.packageManager
+        val flags = android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        val archive = pm.getPackageArchiveInfo(file.path, flags) ?: throw IllegalStateException("Keine gültige APK")
+        val installed = pm.getPackageInfo(host.packageName, flags)
+        if (archive.packageName != host.packageName) throw IllegalStateException("Falsches Paket")
+        if (archive.longVersionCode <= installed.longVersionCode) throw IllegalStateException("Keine neuere Version")
+        val a = archive.signingInfo?.apkContentsSigners?.map { it.toByteArray().contentHashCode() }?.toSet()
+        val b = installed.signingInfo?.apkContentsSigners?.map { it.toByteArray().contentHashCode() }?.toSet()
+        if (a.isNullOrEmpty() || a != b) throw IllegalStateException("Signatur stimmt nicht überein")
     }
 
     /** Nach der Freigabe "Unbekannte Apps installieren" erneut versuchen. */

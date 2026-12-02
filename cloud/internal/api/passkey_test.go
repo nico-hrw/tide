@@ -335,7 +335,7 @@ func TestPasskeyConfig_FromEnvOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if wa.Config.RPID != "hrw.rocks" || len(wa.Config.RPOrigins) != 1 || wa.Config.RPOrigins[0] != "https://hrw.rocks" {
+	if wa.Config.RPID != "hrw.rocks" || len(wa.Config.RPOrigins) != 2 || wa.Config.RPOrigins[0] != "https://hrw.rocks" || wa.Config.RPOrigins[1] != passkeyAndroidDebugOrigin {
 		t.Fatalf("unexpected RP config: %q %v", wa.Config.RPID, wa.Config.RPOrigins)
 	}
 	t.Setenv("APP_URL", "")

@@ -132,6 +132,7 @@ function isSensitiveAuthCacheUrl(targetUrl: string, cleanEndpoint: string): bool
 }
 
 import { markLogoutStarted, markLogoutStorageCleared } from './sessionState';
+import { wipeAndroidData } from './androidBridge';
 
 export async function clearAllSessionData(options?: { callServerLogout?: boolean }): Promise<void> {
     if (typeof window === 'undefined') {
@@ -140,6 +141,8 @@ export async function clearAllSessionData(options?: { callServerLogout?: boolean
 
     // Before anything is awaited or deleted: a pagehide/timer write must not bring the record back.
     markLogoutStarted();
+    // The Android app keeps reminders and widget text on the device: remove them with the session.
+    wipeAndroidData();
 
     if (options?.callServerLogout) {
         await fetch(`${getApiBase()}/api/v1/auth/logout`, {
