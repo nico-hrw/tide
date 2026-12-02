@@ -4,6 +4,7 @@ import { useState, Suspense, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import * as cryptoLib from "@/lib/crypto";
 import { apiFetch } from "@/lib/api";
+import { wipeAndroidData } from "@/lib/androidBridge";
 import { storeMasterKey, purgeLegacyKeys, getMasterKey } from "@/lib/keyStorage";
 import { getHomePath } from "@/lib/routeUtils";
 import { formatRecoverySecret, generateRecoverySecret } from "@/lib/recovery/recoverySecret";
@@ -147,6 +148,9 @@ function AuthContent() {
     const [regPinDigits, setRegPinDigits] = useState<string[]>(["", "", "", "", ""]);
 
     const [mousePos, setMousePos] = useState({ x: -1000, y: -1000 });
+
+    // Arriving on the sign-in page means no session: nothing of the last user stays in the Android app.
+    useEffect(() => { wipeAndroidData(); }, []);
 
     useEffect(() => {
         const handleMouseMove = (e: MouseEvent) => {

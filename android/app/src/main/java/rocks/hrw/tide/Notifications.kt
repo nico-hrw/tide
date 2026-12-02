@@ -27,6 +27,7 @@ object Notifications {
     private const val KEY_PLAN = "plan"
     private const val MAX_ITEMS = 200
     private const val TICK_MS = 60_000L
+    private val lock = Any()
 
     fun ensureChannel(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -106,7 +107,7 @@ object Notifications {
     }
 
     /** Ersetzt den kompletten Plan. */
-    fun replacePlan(ctx: Context, json: String) {
+    fun replacePlan(ctx: Context, json: String) = synchronized(lock) {
         val incoming = JSONArray(json)
         cancelAll(ctx)
         val now = System.currentTimeMillis()
@@ -127,12 +128,12 @@ object Notifications {
                     .put("end", end),
             )
         }
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_PLAN, keep.toString()).apply()
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_PLAN, keep.toString()).commit()
         scheduleAll(ctx)
     }
 
     /** Plant alle gespeicherten Einträge neu (nach Plan-Wechsel, Neustart, App-Update). */
-    fun scheduleAll(ctx: Context) {
+    fun scheduleAll(ctx: Context) = synchronized(lock) {
         val plan = JSONArray(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PLAN, "[]"))
         val now = System.currentTimeMillis()
         for (i in 0 until plan.length()) {
@@ -160,9 +161,16 @@ object Notifications {
     }
 
     /** Abmelden: Plan löschen und auch bereits angezeigte Benachrichtigungen entfernen. */
-    fun wipe(ctx: Context) {
+    fun wipe(ctx: Context) = synchronized(lock) {
         cancelAll(ctx)
         ctx.getSystemService(NotificationManager::class.java).cancelAll()
+    }
+
+    /** Aus dem Empfänger: nur Einträge, die noch im gespeicherten Plan stehen (nach Abmelden/Plan-Wechsel nichts mehr). */
+    fun fire(ctx: Context, key: String, title: String, body: String, start: Long, end: Long) = synchronized(lock) {
+        val plan = JSONArray(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PLAN, "[]"))
+        if ((0 until plan.length()).none { plan.getJSONObject(it).optString("id") == key }) return@synchronized
+        if (end > 0) tick(ctx, key, title, body, start, end) else show(ctx, key.hashCode(), title, body)
     }
 
     fun cancelAll(ctx: Context) {
@@ -170,13 +178,13 @@ object Notifications {
         val plan = JSONArray(prefs.getString(KEY_PLAN, "[]"))
         val am = ctx.getSystemService(AlarmManager::class.java)
         val nm = ctx.getSystemService(NotificationManager::class.java)
+        prefs.edit().remove(KEY_PLAN).commit() // Plan zuerst entfernen: spät eintreffende Alarme tun dann nichts mehr
         for (i in 0 until plan.length()) {
             val o = plan.getJSONObject(i)
             val id = o.getString("id")
             am.cancel(pending(ctx, id, "", "", 0, 0))
             if (o.optLong("end", 0) > 0) nm.cancel(id.hashCode())
         }
-        prefs.edit().remove(KEY_PLAN).apply()
     }
 
     private fun pending(ctx: Context, id: String, title: String, body: String, start: Long, end: Long): PendingIntent {
@@ -199,9 +207,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val key = intent.getStringExtra("key") ?: return
         val title = intent.getStringExtra("title").orEmpty()
         val body = intent.getStringExtra("body").orEmpty()
-        val end = intent.getLongExtra("end", 0)
-        if (end > 0) Notifications.tick(context, key, title, body, intent.getLongExtra("start", 0), end)
-        else Notifications.show(context, key.hashCode(), title, body)
+        Notifications.fire(context, key, title, body, intent.getLongExtra("start", 0), intent.getLongExtra("end", 0))
     }
 }
 
