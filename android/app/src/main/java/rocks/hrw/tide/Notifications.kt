@@ -159,6 +159,12 @@ object Notifications {
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
     }
 
+    /** Abmelden: Plan löschen und auch bereits angezeigte Benachrichtigungen entfernen. */
+    fun wipe(ctx: Context) {
+        cancelAll(ctx)
+        ctx.getSystemService(NotificationManager::class.java).cancelAll()
+    }
+
     fun cancelAll(ctx: Context) {
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val plan = JSONArray(prefs.getString(KEY_PLAN, "[]"))

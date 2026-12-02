@@ -72,7 +72,7 @@ ${Passkeys.SHIM}"""
     @JavascriptInterface
     fun cancelNotifications(n: String) {
         if (!ok(n)) return
-        Notifications.cancelAll(host)
+        Notifications.wipe(host)
     }
 
     /** json: {"events":[{title,start,end,allDay}],"todos":[{title,due}]}. */
