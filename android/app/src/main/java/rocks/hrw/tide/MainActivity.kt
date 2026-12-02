@@ -73,7 +73,7 @@ class MainActivity : Activity() {
                 val uri = r.url
                 if (uri.scheme == "blob" || uri.scheme == "data" || uri.scheme == "about") return false
                 if (uri.host == startHost) return false
-                openExternal(uri)
+                if (r.isForMainFrame && r.hasGesture()) openExternal(uri)
                 return true
             }
 
@@ -157,7 +157,8 @@ class MainActivity : Activity() {
 
     private fun openExternal(uri: Uri) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
+            if (uri.scheme !in setOf("https", "http", "mailto", "tel")) return
+            startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, R.string.open_failed, Toast.LENGTH_SHORT).show()
         }
@@ -203,15 +204,17 @@ class MainActivity : Activity() {
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         when (code) {
             REQ_CHOOSER -> {
-                chooserCallback?.onReceiveValue(
-                    if (result == RESULT_OK) android.webkit.WebChromeClient.FileChooserParams.parseResult(result, data) else null,
-                )
+                val picked = if (result == RESULT_OK)
+                    WebChromeClient.FileChooserParams.parseResult(result, data)
+                        ?.mapNotNull { safeUri(it) }?.toTypedArray()?.takeIf { it.isNotEmpty() }
+                else null
+                chooserCallback?.onReceiveValue(picked)
                 chooserCallback = null
             }
             REQ_SAVE -> {
                 val save = pendingSave
                 pendingSave = null
-                val uri = data?.data
+                val uri = safeUri(data?.data)
                 if (result != RESULT_OK || uri == null || save == null) {
                     emit(JSONObject().put("type", "fileSaved").put("ok", false).put("cancelled", true))
                     return
@@ -227,7 +230,7 @@ class MainActivity : Activity() {
                 }
             }
             REQ_PICK -> {
-                val uri = data?.data
+                val uri = safeUri(data?.data)
                 if (result != RESULT_OK || uri == null) {
                     emit(JSONObject().put("type", "filePicked").put("ok", false))
                     return
@@ -243,8 +246,7 @@ class MainActivity : Activity() {
             var name = "datei"
             contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
                 ?.use { if (it.moveToFirst()) name = it.getString(0) }
-            val bytes = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-            if (bytes.size > MAX_PICK_BYTES) throw IllegalStateException("zu groß")
+            val bytes = contentResolver.openInputStream(uri)!!.use { readLimited(it) }
             out.put("ok", true).put("name", name).put("mime", contentResolver.getType(uri) ?: "")
                 .put("size", bytes.size).put("base64", Base64.encodeToString(bytes, Base64.NO_WRAP))
         } catch (e: Exception) {
@@ -252,6 +254,23 @@ class MainActivity : Activity() {
         }
         runOnUiThread { emit(out) }
     }
+
+    private fun readLimited(input: java.io.InputStream): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            if (out.size() + n > MAX_PICK_BYTES) throw IllegalStateException("Datei zu groß")
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
+
+    /** Nur fremde content://-URIs (Dokumentenauswahl); keine file://-Pfade und nichts aus der App selbst. */
+    private fun safeUri(uri: Uri?): Uri? =
+        if (uri != null && uri.scheme == "content" && uri.authority != "$packageName.fileprovider" &&
+            !(uri.authority ?: "").startsWith(packageName)) uri else null
 
     // ---------- Downloads ----------
 
@@ -317,6 +336,6 @@ class MainActivity : Activity() {
         private const val REQ_CHOOSER = 11
         private const val REQ_SAVE = 12
         private const val REQ_PICK = 13
-        private const val MAX_PICK_BYTES = 64 * 1024 * 1024
+        private const val MAX_PICK_BYTES = 24 * 1024 * 1024
     }
 }
