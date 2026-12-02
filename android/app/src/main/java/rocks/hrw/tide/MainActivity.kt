@@ -34,6 +34,8 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private val startHost: String = Uri.parse(BuildConfig.TIDE_START_URL).host.orEmpty()
 
+    private val nonce: String = java.util.UUID.randomUUID().toString()
+
     @Volatile private var currentUrl: String = ""
     private var chooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingSave: Triple<String, String, ByteArray>? = null
@@ -64,7 +66,7 @@ class MainActivity : Activity() {
             userAgentString = "$userAgentString TideAndroid/${BuildConfig.VERSION_NAME}"
         }
         CookieManager.getInstance().setAcceptCookie(true)
-        web.addJavascriptInterface(TideBridge(this), "TideAndroid")
+        web.addJavascriptInterface(TideBridge(this, nonce), TideBridge.NATIVE_NAME)
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
@@ -77,6 +79,11 @@ class MainActivity : Activity() {
 
             override fun onPageStarted(v: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 currentUrl = url
+                v.evaluateJavascript(TideBridge.wrapperScript(nonce), null)
+            }
+
+            override fun onPageFinished(v: WebView, url: String) {
+                v.evaluateJavascript(TideBridge.wrapperScript(nonce), null)
             }
 
             override fun doUpdateVisitedHistory(v: WebView, url: String, isReload: Boolean) {
@@ -254,7 +261,7 @@ class MainActivity : Activity() {
             url.startsWith("blob:") -> web.evaluateJavascript(
                 """(async()=>{try{const b=await (await fetch('$url')).blob();
                 const r=new FileReader();r.onloadend=()=>{const s=String(r.result);
-                TideAndroid.saveFile(${JSONObject.quote(name)},b.type||${JSONObject.quote(mime ?: "")},s.slice(s.indexOf(',')+1));};
+                window.TideAndroid.saveFile(${JSONObject.quote(name)},b.type||${JSONObject.quote(mime ?: "")},s.slice(s.indexOf(',')+1));};
                 r.readAsDataURL(b);}catch(e){}})()""", null,
             )
             url.startsWith("data:") -> {
