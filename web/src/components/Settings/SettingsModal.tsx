@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import type { NoteLayout } from '@/store/slices/types';
 import { DEFAULT_PAGE, resolvePage, type SettingsPageId } from './settingsPages';
 import { SettingsNav } from './SettingsNav';
+import { AndroidAppCard } from './AndroidAppCard';
 import { cx } from './ui/cx';
 import { useT, useTDynamic } from './useT';
 import { AccountPage } from './pages/AccountPage';
@@ -135,6 +136,7 @@ function SettingsModalBody({
                             <X className="h-5 w-5" />
                         </button>
                     </div>
+                    <AndroidAppCard />
                     <SettingsNav active={page} onSelect={select} />
                 </aside>
 
