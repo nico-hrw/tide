@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tide_bg">#0B0B0D</color>
+    <color name="ic_launcher_bg">#1B2A33</color>
+    <style name="Theme.Tide" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/tide_bg</item>
+        <item name="android:statusBarColor">@color/tide_bg</item>
+        <item name="android:navigationBarColor">@color/tide_bg</item>
+    </style>
+</resources>

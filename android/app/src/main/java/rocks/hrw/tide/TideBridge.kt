@@ -26,13 +26,27 @@ updateWidget:function(j){b.updateWidget(n,j)},
 clearWidget:function(){b.clearWidget(n)},
 saveFile:function(f,m,d){b.saveFile(n,f,m,d)},
 pickFile:function(m){b.pickFile(n,m)},
-retry:function(){b.retry(n)}};})();"""
+installUpdate:function(u){b.installUpdate(n,u)},
+credential:function(k,i,j){b.credential(n,k,i,j)},
+retry:function(){b.retry(n)}};
+if(!window.__tideBars){window.__tideBars=1;var t=0;
+function rep(){var c=getComputedStyle(document.body||document.documentElement).backgroundColor;
+if(!c||c==='transparent'||/rgba\(.*,\s*0\)$/.test(c))c=getComputedStyle(document.documentElement).backgroundColor;
+if(c&&!/rgba\(.*,\s*0\)$/.test(c)&&c!=='transparent')b.setBarColor(n,c)}
+function soon(){clearTimeout(t);t=setTimeout(rep,60)}
+document.addEventListener('DOMContentLoaded',soon);window.addEventListener('load',soon);
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',soon)}catch(e){}
+new MutationObserver(soon).observe(document.documentElement,{attributes:true});
+document.addEventListener('visibilitychange',soon);setInterval(rep,2000);soon()}
+})();
+${Passkeys.SHIM}"""
     }
 
     @JavascriptInterface
     fun getInfo(n: String): String = if (!ok(n)) "{}" else JSONObject()
         .put("platform", "android")
         .put("version", BuildConfig.VERSION_NAME)
+        .put("versionCode", BuildConfig.VERSION_CODE)
         .put("notificationsGranted", Notifications.canNotify(host))
         .toString()
 
@@ -86,6 +100,27 @@ retry:function(){b.retry(n)}};})();"""
     fun pickFile(n: String, mime: String) {
         if (!ok(n)) return
         host.runOnUiThread { host.pickFile(mime.ifBlank { "*/*" }) }
+    }
+
+    /** Lädt die APK (nur von der Start-Origin) und startet den Android-Installer. */
+    @JavascriptInterface
+    fun installUpdate(n: String, url: String) {
+        if (!ok(n)) return
+        host.runOnUiThread { host.installUpdate(url) }
+    }
+
+    /** Passkey-Aufruf des JS-Shims: kind "create" | "get". */
+    @JavascriptInterface
+    fun credential(n: String, kind: String, reqId: Int, json: String) {
+        if (!ok(n)) return
+        host.runOnUiThread { host.credential(kind, reqId, json) }
+    }
+
+    /** Farbe der Seite (CSS rgb/rgba), damit Status- und Navigationsleiste passen. */
+    @JavascriptInterface
+    fun setBarColor(n: String, css: String) {
+        if (!ok(n)) return
+        host.runOnUiThread { host.applyBarColor(css) }
     }
 
     /** Von der Offline-Seite aufgerufen. */

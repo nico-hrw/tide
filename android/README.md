@@ -36,6 +36,22 @@ Oder die APK aufs Handy kopieren und öffnen („Unbekannte Apps installieren“
 - **Widget „Tide: Heute“**: heutige Termine und offene Todos, Tippen öffnet die App. Es zeigt nur die zuletzt von der Webapp gelieferten Daten (gefiltert auf „heute“, 30-Minuten-Refresh).
 - **Gerätespeicher**: Storage Access Framework für Export (Vault-Backups, Anhänge) und Import.
 
+## Hell/Dunkel und Leisten
+
+Das Theme folgt dem Gerät (`values/` hell, `values-night/` dunkel), damit die WebView `prefers-color-scheme` richtig meldet. Status- und Navigationsleiste übernehmen danach die Hintergrundfarbe der Webapp (die Brücke liest sie und ruft `setBarColor`).
+
+## Passkeys
+
+Android-WebView kann WebAuthn nicht selbst. Ein injiziertes Shim ersetzt `navigator.credentials.create/get` und ruft den Credential Manager (androidx.credentials). Voraussetzungen auf dem Server: `web/public/.well-known/assetlinks.json` (Paket + SHA-256 des Signaturzertifikats) und der Origin `android:apk-key-hash:<Hash>` in `cloud/internal/api/passkey.go` (oder `ANDROID_PASSKEY_ORIGINS`). Wird mit einem anderen Schlüssel signiert, beides anpassen. Die PRF-Erweiterung (Tresor-Schlüssel) hängt vom Passkey-Anbieter des Geräts ab.
+
+## Erinnerungen und Fortschritt
+
+Die Webapp übergibt den Plan (`web/src/lib/androidBridge.ts`): 10 Minuten vor einem Termin eine Erinnerung, ab Beginn eine laufende Benachrichtigung mit Fortschrittsbalken (minütlich aktualisiert, endet mit dem Termin), dazu Todos mit Fälligkeitsuhrzeit.
+
+## Update in der App
+
+Neue Version bauen (`versionCode` in `app/build.gradle.kts` erhöhen), APK nach `web/public/tide.apk` kopieren und `web/public/android-version.json` anpassen, dann deployen. In den mobilen Einstellungen der App erscheint „Update installieren“; die App lädt die APK von der Start-Origin und übergibt sie dem Installer. Das Update muss mit demselben Schlüssel signiert sein (`~/.android/debug.keystore` auf dem Build-Rechner sichern!).
+
 ## JS-Brücke
 
 Nur die Start-Origin darf die Brücke aufrufen. Erkennen: `window.TideAndroid` existiert.
@@ -52,6 +68,7 @@ a.updateWidget(JSON.stringify({
   todos:  [{ title, due }],
 }));
 a.clearWidget();
+a.installUpdate(url);                    // nur APK-Adressen der Start-Origin
 a.saveFile(filename, mime, base64);      // Speichern-unter-Dialog
 a.pickFile("application/json");          // Dateiauswahl
 
@@ -61,7 +78,7 @@ window.addEventListener("tide-android", (e) => {
 });
 ```
 
-Die Webapp ruft die Brücke noch nicht auf. Dafür fehlt ein kleiner Adapter in `web/` (Daten aus `useDataStore` an `scheduleNotifications` und `updateWidget` geben). Das ist bewusst ein eigener, späterer Schritt.
+Die Webapp ruft die Brücke über `AndroidBridgeSync` auf (Plan und Widget aus `useDataStore`).
 
 ## Struktur
 

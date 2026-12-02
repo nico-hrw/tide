@@ -7,14 +7,14 @@ val startUrl: String = (project.findProperty("tideStartUrl") as String?) ?: "htt
 
 android {
     namespace = "rocks.hrw.tide"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "rocks.hrw.tide"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         buildConfigField("String", "TIDE_START_URL", "\"$startUrl\"")
         // Klartext-HTTP nur erlauben, wenn die Start-URL selbst http:// ist (lokale Entwicklung).
         manifestPlaceholders["cleartext"] = startUrl.startsWith("http://").toString()
@@ -43,4 +43,10 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
 }

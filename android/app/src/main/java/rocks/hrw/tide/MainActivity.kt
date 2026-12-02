@@ -38,6 +38,8 @@ class MainActivity : Activity() {
 
     @Volatile private var currentUrl: String = ""
     private var chooserCallback: ValueCallback<Array<Uri>>? = null
+    private val passkeys by lazy { Passkeys(this) }
+    private val updater by lazy { AppUpdater(this) }
     private var pendingSave: Triple<String, String, ByteArray>? = null
 
     fun isTrustedPage(): Boolean {
@@ -54,6 +56,7 @@ class MainActivity : Activity() {
 
         web = WebView(this)
         web.setBackgroundColor(getColor(R.color.tide_bg))
+        window.decorView.setBackgroundColor(getColor(R.color.tide_bg))
         setContentView(web)
         applySafeAreas()
 
@@ -124,9 +127,44 @@ class MainActivity : Activity() {
 
     private fun uriOf(s: String?) = s ?: ""
 
+    fun credential(kind: String, reqId: Int, json: String) {
+        try {
+            if (kind == "create") passkeys.create(reqId, json) else passkeys.get(reqId, json)
+        } catch (e: Exception) {
+            credReply(reqId, false, "unsupported: ${e.message}")
+        }
+    }
+
+    fun credReply(reqId: Int, ok: Boolean, payload: String) = runOnUiThread {
+        web.evaluateJavascript("window.__tideCred&&window.__tideCred($reqId,$ok,${JSONObject.quote(payload)})", null)
+    }
+
+    fun installUpdate(url: String) = updater.download(url)
+
+    /** Setzt Status-/Navigationsleiste und Hintergrund auf die Seitenfarbe ("rgb(r, g, b)"). */
+    fun applyBarColor(css: String) {
+        val m = Regex("""rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)""").find(css) ?: return
+        val (r, g, b) = m.destructured
+        val color = android.graphics.Color.rgb(r.toInt(), g.toInt(), b.toInt())
+        window.statusBarColor = color
+        window.navigationBarColor = color
+        window.decorView.setBackgroundColor(color)
+        web.setBackgroundColor(color)
+        val light = (0.299 * r.toInt() + 0.587 * g.toInt() + 0.114 * b.toInt()) > 150
+        @Suppress("DEPRECATION")
+        var flags = web.systemUiVisibility and (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
+        if (light) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        @Suppress("DEPRECATION")
+        web.systemUiVisibility = flags
+    }
+
     /** Vollbild: Inhalt wird um Statusleiste, Navigationsleiste, Aussparung und Tastatur eingerückt. */
     private fun applySafeAreas() {
-        web.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        web.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or (
+            if (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES) 0
+            else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        )
         web.setOnApplyWindowInsetsListener { v, insets ->
             @Suppress("DEPRECATION")
             v.setPadding(
@@ -323,6 +361,7 @@ class MainActivity : Activity() {
         super.onResume()
         web.onResume()
         if (currentUrl == OFFLINE_URL && isOnline()) reloadStart()
+        updater.resumeIfPending()
     }
 
     override fun onPause() {
