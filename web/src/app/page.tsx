@@ -25,6 +25,7 @@ import { useAutoSaveSync } from "@/hooks/useAutoSaveSync";
 import Sidebar from "@/components/Layout/Sidebar";
 import WorkspaceTimeTracker from "@/components/Layout/WorkspaceTimeTracker";
 import MobileLayout from "@/components/Layout/MobileLayout";
+import { AndroidBridgeSync } from "@/components/Layout/AndroidBridgeSync";
 import { filterFilesBySafe } from "@/components/Layout/sidebar/SidebarFiles";
 import { DashboardDesktopContent, type DashboardCollaborator, type DashboardDesktopContentProps } from "@/components/Dashboard/DashboardDesktopContent";
 import { DashboardModals } from "@/components/Dashboard/DashboardModals";
@@ -466,6 +467,7 @@ export default function Dashboard() {
     return (
         <TagCreateProvider create={createTagForContext}>
         <div className="flex h-[100dvh] w-full bg-[var(--background)] text-foreground overflow-hidden">
+            <AndroidBridgeSync />
             {isMobile ? (
                 <MobileLayout events={events} activeNoteId={activeNoteId} activeNoteTitle={fileName}
                     files={safeFilteredFiles.filter((f) => !f.isGroup && !(f.title || "").startsWith(".") && f.type !== "event")}

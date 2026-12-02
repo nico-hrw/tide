@@ -37,6 +37,8 @@ const (
 	maxPasskeyNameRunes     = 64
 	maxPasskeyRequestBytes  = 96 * 1024
 	passkeyRPDisplayName    = "Tide"
+	// Origin of the debug-signed Android app (SHA-256 of its certificate, base64url).
+	passkeyAndroidDebugOrigin = "android:apk-key-hash:tDX31suQnAv3lR3b3WnEgT7QR7yAphVUGIeNjuGP5YI"
 	noticePasskeyAdded      = "passkey-added"
 	noticePasskeyRemoved    = "passkey-removed"
 )
@@ -187,6 +189,18 @@ func passkeyConfigFromEnv() (*webauthn.WebAuthn, error) {
 	}
 	if len(origins) == 0 {
 		return nil, fmt.Errorf("passkeys disabled: no allowed origin matches RP ID %q", rpID)
+	}
+	// The Android app (WebView + Credential Manager) signs with its own origin
+	// "android:apk-key-hash:<base64url sha256 of the signing certificate>". Public values only.
+	androidOrigins := []string{passkeyAndroidDebugOrigin}
+	for _, o := range strings.Split(os.Getenv("ANDROID_PASSKEY_ORIGINS"), ",") {
+		androidOrigins = append(androidOrigins, strings.TrimSpace(o))
+	}
+	for _, o := range androidOrigins {
+		if strings.HasPrefix(o, "android:apk-key-hash:") && !seen[o] {
+			seen[o] = true
+			origins = append(origins, o)
+		}
 	}
 	return webauthn.New(&webauthn.Config{RPID: rpID, RPDisplayName: passkeyRPDisplayName, RPOrigins: origins})
 }

@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.get_login_creds", "delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "rocks.hrw.tide",
+    "sha256_cert_fingerprints": ["B4:35:F7:D6:CB:90:9C:0B:F7:95:1D:DB:DD:69:C4:81:3E:D0:47:BC:80:A6:15:54:18:87:8D:8E:E1:8F:E5:82"]
+  }
+}]
