@@ -16,16 +16,20 @@ import org.json.JSONObject
  * Lokale Erinnerungen. Die Webapp liefert Titel/Zeit (sie liegen nur dort entschlüsselt vor);
  * hier wird nur der Plan gespeichert und per AlarmManager ausgelöst.
  *
- * Plan-Eintrag: {id,title,body,at} = einmalige Erinnerung zum Zeitpunkt `at`.
- * Mit zusätzlichem `end` (Epoch ms) ist es ein laufender Termin: ab `at` steht eine
- * Benachrichtigung mit Fortschrittsbalken, die jede Minute aktualisiert wird und bei `end` verschwindet.
+ * Plan-Eintrag:
+ * - {id, title, body, at} = einmalige Erinnerung zum Zeitpunkt `at`.
+ * - Mit zusätzlichem `end` (Epoch ms) ist es ein laufendes Segment: ab `at` steht eine
+ *   Benachrichtigung mit Fortschrittsbalken, die jede Minute aktualisiert wird und bei `end` endet.
+ * - Optionale Felder: `channel`, `kind`, `slot`, `replaces`, `expiresAt`, `evStart`, `evEnd`, `lines`, `nextUp`.
  */
 object Notifications {
     const val CHANNEL_ID = "reminders"
     const val CHANNEL_RUNNING = "running"
+    const val CHANNEL_DIGEST = "digest"
+    const val CHANNEL_NUDGE = "nudge"
     private const val PREFS = "tide_reminders"
     private const val KEY_PLAN = "plan"
-    private const val MAX_ITEMS = 200
+    private const val MAX_ITEMS = 250
     private const val TICK_MS = 60_000L
     private val lock = Any()
 
@@ -40,6 +44,16 @@ object Notifications {
         if (nm.getNotificationChannel(CHANNEL_RUNNING) == null) {
             val ch = NotificationChannel(CHANNEL_RUNNING, ctx.getString(R.string.channel_running), NotificationManager.IMPORTANCE_LOW)
             ch.description = ctx.getString(R.string.channel_running_desc)
+            nm.createNotificationChannel(ch)
+        }
+        if (nm.getNotificationChannel(CHANNEL_DIGEST) == null) {
+            val ch = NotificationChannel(CHANNEL_DIGEST, ctx.getString(R.string.channel_digest), NotificationManager.IMPORTANCE_DEFAULT)
+            ch.description = ctx.getString(R.string.channel_digest_desc)
+            nm.createNotificationChannel(ch)
+        }
+        if (nm.getNotificationChannel(CHANNEL_NUDGE) == null) {
+            val ch = NotificationChannel(CHANNEL_NUDGE, ctx.getString(R.string.channel_nudge), NotificationManager.IMPORTANCE_DEFAULT)
+            ch.description = ctx.getString(R.string.channel_nudge_desc)
             nm.createNotificationChannel(ch)
         }
     }
@@ -64,46 +78,145 @@ object Notifications {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    fun show(ctx: Context, id: Int, title: String, body: String) {
-        if (!canNotify(ctx)) return
-        ensureChannel(ctx)
-        val n = builder(ctx, CHANNEL_ID).setSmallIcon(R.drawable.ic_stat_tide)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(Notification.BigTextStyle().bigText(body))
-            .setContentIntent(openAppIntent(ctx))
-            .setAutoCancel(true)
-            .build()
-        ctx.getSystemService(NotificationManager::class.java).notify(id, n)
+    private fun jsonToStringList(arr: JSONArray?): List<String> {
+        if (arr == null || arr.length() == 0) return emptyList()
+        val out = ArrayList<String>(arr.length())
+        for (i in 0 until arr.length()) {
+            val s = arr.optString(i, "")
+            if (s.isNotEmpty()) out.add(s)
+        }
+        return out
     }
 
-    /** Laufender Termin: Fortschrittsbalken von start bis end. Plant den nächsten Tick selbst. */
-    fun tick(ctx: Context, key: String, title: String, body: String, start: Long, end: Long) {
+    private fun resolveChannel(o: JSONObject, isRunning: Boolean): String = when (o.optString("channel", "")) {
+        CHANNEL_ID -> CHANNEL_ID
+        CHANNEL_RUNNING -> CHANNEL_RUNNING
+        CHANNEL_DIGEST -> CHANNEL_DIGEST
+        CHANNEL_NUDGE -> CHANNEL_NUDGE
+        else -> if (isRunning) CHANNEL_RUNNING else CHANNEL_ID
+    }
+
+    private fun cancelReplaced(ctx: Context, replaces: List<String>) {
+        if (replaces.isEmpty()) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        val nid = key.hashCode()
+        for (rk in replaces) {
+            nm.cancel(rk.hashCode())
+        }
+    }
+
+    fun show(
+        ctx: Context,
+        id: Int,
+        title: String,
+        body: String,
+        channel: String = CHANNEL_ID,
+        lines: List<String> = emptyList(),
+        expiresAt: Long = 0L,
+        replaces: List<String> = emptyList(),
+    ) {
+        cancelReplaced(ctx, replaces)
+        if (!canNotify(ctx)) return
+        ensureChannel(ctx)
+        val b = builder(ctx, channel).setSmallIcon(R.drawable.ic_stat_tide)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setContentIntent(openAppIntent(ctx))
+            .setAutoCancel(true)
+
+        if (lines.isNotEmpty()) {
+            val style = Notification.InboxStyle()
+            for (line in lines) style.addLine(line)
+            if (body.isNotEmpty()) style.setSummaryText(body)
+            b.setStyle(style)
+        } else {
+            b.setStyle(Notification.BigTextStyle().bigText(body))
+        }
+
         val now = System.currentTimeMillis()
-        if (now >= end) {
-            nm.cancel(nid)
+        if (Build.VERSION.SDK_INT >= 26 && expiresAt > now) {
+            b.setTimeoutAfter(expiresAt - now)
+        }
+
+        ctx.getSystemService(NotificationManager::class.java).notify(id, b.build())
+    }
+
+    private fun hasActiveSlotSuccessor(ctx: Context, slot: String, currentKey: String, now: Long): Boolean {
+        if (slot.isEmpty()) return false
+        val plan = JSONArray(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PLAN, "[]"))
+        for (i in 0 until plan.length()) {
+            val o = plan.optJSONObject(i) ?: continue
+            val id = o.optString("id", "")
+            if (id == currentKey) continue
+            if (o.optString("slot", "") != slot) continue
+            val at = o.optLong("at", 0L)
+            val end = o.optLong("end", 0L)
+            if (end > now && at <= now + 2_000L) return true
+        }
+        return false
+    }
+
+    /** Laufender Termin: Fortschrittsbalken von start bis end mit dynamischen Phasen-Texten. */
+    fun tick(ctx: Context, o: JSONObject) {
+        val key = o.optString("id", "")
+        if (key.isEmpty()) return
+        val title = o.optString("title", "")
+        val body = o.optString("body", "")
+        val segStart = o.optLong("at", 0L)
+        val segEnd = o.optLong("end", 0L)
+        val evStart = o.optLong("evStart", 0L).let { if (it > 0L) it else segStart }
+        val evEnd = o.optLong("evEnd", 0L).let { if (it > 0L) it else segEnd }
+        val kind = o.optString("kind", "run")
+        val slot = o.optString("slot", "")
+        val nextUp = o.optString("nextUp", "")
+        val replaces = jsonToStringList(o.optJSONArray("replaces"))
+        val lines = jsonToStringList(o.optJSONArray("lines"))
+
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val nid = (if (slot.isNotEmpty()) slot else key).hashCode()
+        val now = System.currentTimeMillis()
+
+        cancelReplaced(ctx, replaces)
+
+        if (now >= segEnd) {
+            if (!hasActiveSlotSuccessor(ctx, slot, key, now)) {
+                nm.cancel(nid)
+            }
             return
         }
+
         if (canNotify(ctx)) {
             ensureChannel(ctx)
-            val totalMin = maxOf(1, ((end - start) / 60_000).toInt())
-            val doneMin = ((now - start) / 60_000).toInt().coerceIn(0, totalMin)
-            val left = maxOf(1, ((end - now + 59_999) / 60_000).toInt())
-            val n = builder(ctx, CHANNEL_RUNNING).setSmallIcon(R.drawable.ic_stat_tide)
+            val totalMin = maxOf(1, ((evEnd - evStart) / 60_000L).toInt())
+            val doneMin = ((now - evStart) / 60_000L).toInt().coerceIn(0, totalMin)
+            val leftMin = maxOf(1, ((evEnd - now + 59_999L) / 60_000L).toInt())
+            val statusText = NotificationCopy.runningMessage(key, kind, totalMin, doneMin, leftMin, nextUp)
+
+            val b = builder(ctx, resolveChannel(o, isRunning = true))
+                .setSmallIcon(R.drawable.ic_stat_tide)
                 .setContentTitle(title)
-                .setContentText(if (body.isNotEmpty()) "$body · noch $left Min" else "Noch $left Min")
+                .setContentText(if (body.isNotEmpty() && lines.isNotEmpty()) "$body · $statusText" else statusText)
                 .setProgress(totalMin, doneMin, false)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setCategory(Notification.CATEGORY_PROGRESS)
                 .setContentIntent(openAppIntent(ctx))
-                .build()
-            nm.notify(nid, n)
+
+            if (lines.isNotEmpty()) {
+                val big = buildString {
+                    append(lines.joinToString("\n"))
+                    append("\n\n")
+                    append(statusText)
+                }
+                b.setStyle(Notification.BigTextStyle().bigText(big))
+            } else if (body.isNotEmpty()) {
+                b.setStyle(Notification.BigTextStyle().bigText("$body\n$statusText"))
+            }
+
+            nm.notify(nid, b.build())
         }
-        val next = minOf(now + TICK_MS, end)
-        schedule(ctx, key, title, body, next, start, end)
+
+        val next = minOf(now + TICK_MS, segEnd)
+        schedule(ctx, key, next)
     }
 
     /** Ersetzt den kompletten Plan. */
@@ -114,19 +227,39 @@ object Notifications {
         val keep = JSONArray()
         for (i in 0 until minOf(incoming.length(), MAX_ITEMS)) {
             val o = incoming.optJSONObject(i) ?: continue
-            val at = o.optLong("at", 0)
-            val end = o.optLong("end", 0)
-            if (end > 0) {
+            val at = o.optLong("at", 0L)
+            val end = o.optLong("end", 0L)
+            if (end > 0L) {
                 if (end <= now || end <= at) continue
             } else if (at <= now) continue
-            keep.put(
-                JSONObject()
-                    .put("id", o.optString("id", i.toString()))
-                    .put("title", o.optString("title"))
-                    .put("body", o.optString("body"))
-                    .put("at", at)
-                    .put("end", end),
-            )
+
+            val saved = JSONObject()
+                .put("id", o.optString("id", i.toString()))
+                .put("title", o.optString("title"))
+                .put("body", o.optString("body"))
+                .put("at", at)
+                .put("end", end)
+
+            val channel = o.optString("channel", "")
+            if (channel.isNotEmpty()) saved.put("channel", channel)
+            val kind = o.optString("kind", "")
+            if (kind.isNotEmpty()) saved.put("kind", kind)
+            val slot = o.optString("slot", "")
+            if (slot.isNotEmpty()) saved.put("slot", slot)
+            val expiresAt = o.optLong("expiresAt", 0L)
+            if (expiresAt > 0L) saved.put("expiresAt", expiresAt)
+            val evStart = o.optLong("evStart", 0L)
+            if (evStart > 0L) saved.put("evStart", evStart)
+            val evEnd = o.optLong("evEnd", 0L)
+            if (evEnd > 0L) saved.put("evEnd", evEnd)
+            val nextUp = o.optString("nextUp", "")
+            if (nextUp.isNotEmpty()) saved.put("nextUp", nextUp)
+            val replaces = o.optJSONArray("replaces")
+            if (replaces != null && replaces.length() > 0) saved.put("replaces", replaces)
+            val lines = o.optJSONArray("lines")
+            if (lines != null && lines.length() > 0) saved.put("lines", lines)
+
+            keep.put(saved)
         }
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_PLAN, keep.toString()).commit()
         scheduleAll(ctx)
@@ -137,24 +270,24 @@ object Notifications {
         val plan = JSONArray(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PLAN, "[]"))
         val now = System.currentTimeMillis()
         for (i in 0 until plan.length()) {
-            val o = plan.getJSONObject(i)
-            val id = o.getString("id")
-            val at = o.getLong("at")
-            val end = o.optLong("end", 0)
-            if (end > 0) {
+            val o = plan.optJSONObject(i) ?: continue
+            val id = o.optString("id", "")
+            if (id.isEmpty()) continue
+            val at = o.optLong("at", 0L)
+            val end = o.optLong("end", 0L)
+            if (end > 0L) {
                 if (end <= now) continue
-                // Läuft er schon, sofort mit Balken anzeigen, sonst zum Start planen.
-                if (at <= now) tick(ctx, id, o.getString("title"), o.getString("body"), at, end)
-                else schedule(ctx, id, o.getString("title"), o.getString("body"), at, at, end)
+                if (at <= now) tick(ctx, o)
+                else schedule(ctx, id, at)
             } else if (at > now) {
-                schedule(ctx, id, o.getString("title"), o.getString("body"), at, 0, 0)
+                schedule(ctx, id, at)
             }
         }
     }
 
-    private fun schedule(ctx: Context, key: String, title: String, body: String, at: Long, start: Long, end: Long) {
+    private fun schedule(ctx: Context, key: String, at: Long) {
         val am = ctx.getSystemService(AlarmManager::class.java)
-        val pi = pending(ctx, key, title, body, start, end)
+        val pi = pending(ctx, key)
         val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
         if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
@@ -166,11 +299,33 @@ object Notifications {
         ctx.getSystemService(NotificationManager::class.java).cancelAll()
     }
 
-    /** Aus dem Empfänger: nur Einträge, die noch im gespeicherten Plan stehen (nach Abmelden/Plan-Wechsel nichts mehr). */
-    fun fire(ctx: Context, key: String, title: String, body: String, start: Long, end: Long) = synchronized(lock) {
+    /** Aus dem Empfänger: liest den vollständigen Eintrag aus dem gespeicherten Plan. */
+    fun fire(ctx: Context, key: String) = synchronized(lock) {
         val plan = JSONArray(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PLAN, "[]"))
-        if ((0 until plan.length()).none { plan.getJSONObject(it).optString("id") == key }) return@synchronized
-        if (end > 0) tick(ctx, key, title, body, start, end) else show(ctx, key.hashCode(), title, body)
+        var item: JSONObject? = null
+        for (i in 0 until plan.length()) {
+            val o = plan.optJSONObject(i) ?: continue
+            if (o.optString("id") == key) {
+                item = o
+                break
+            }
+        }
+        val o = item ?: return@synchronized
+        val end = o.optLong("end", 0L)
+        if (end > 0L) {
+            tick(ctx, o)
+        } else {
+            show(
+                ctx = ctx,
+                id = key.hashCode(),
+                title = o.optString("title"),
+                body = o.optString("body"),
+                channel = resolveChannel(o, isRunning = false),
+                lines = jsonToStringList(o.optJSONArray("lines")),
+                expiresAt = o.optLong("expiresAt", 0L),
+                replaces = jsonToStringList(o.optJSONArray("replaces")),
+            )
+        }
     }
 
     fun cancelAll(ctx: Context) {
@@ -180,21 +335,22 @@ object Notifications {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         prefs.edit().remove(KEY_PLAN).commit() // Plan zuerst entfernen: spät eintreffende Alarme tun dann nichts mehr
         for (i in 0 until plan.length()) {
-            val o = plan.getJSONObject(i)
-            val id = o.getString("id")
-            am.cancel(pending(ctx, id, "", "", 0, 0))
-            if (o.optLong("end", 0) > 0) nm.cancel(id.hashCode())
+            val o = plan.optJSONObject(i) ?: continue
+            val id = o.optString("id", "")
+            if (id.isEmpty()) continue
+            am.cancel(pending(ctx, id))
+            if (o.optLong("end", 0L) > 0L) {
+                nm.cancel(id.hashCode())
+                val slot = o.optString("slot", "")
+                if (slot.isNotEmpty()) nm.cancel(slot.hashCode())
+            }
         }
     }
 
-    private fun pending(ctx: Context, id: String, title: String, body: String, start: Long, end: Long): PendingIntent {
+    private fun pending(ctx: Context, id: String): PendingIntent {
         val intent = Intent(ctx, ReminderReceiver::class.java)
             .setAction("rocks.hrw.tide.REMINDER.$id")
             .putExtra("key", id)
-            .putExtra("title", title)
-            .putExtra("body", body)
-            .putExtra("start", start)
-            .putExtra("end", end)
         return PendingIntent.getBroadcast(
             ctx, id.hashCode(), intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -205,9 +361,7 @@ object Notifications {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val key = intent.getStringExtra("key") ?: return
-        val title = intent.getStringExtra("title").orEmpty()
-        val body = intent.getStringExtra("body").orEmpty()
-        Notifications.fire(context, key, title, body, intent.getLongExtra("start", 0), intent.getLongExtra("end", 0))
+        Notifications.fire(context, key)
     }
 }
 

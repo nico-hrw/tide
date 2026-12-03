@@ -10,6 +10,10 @@
     <string name="channel_reminders_desc">Termine und Todos</string>
     <string name="channel_running">Laufende Termine</string>
     <string name="channel_running_desc">Fortschritt eines Termins, der gerade läuft</string>
+    <string name="channel_digest">Tagesübersicht</string>
+    <string name="channel_digest_desc">Morgen- und Abend-Briefing</string>
+    <string name="channel_nudge">Todo-Impulse &amp; Pausen</string>
+    <string name="channel_nudge_desc">Erinnerungen in freien Lücken und nach langen Terminen</string>
     <string name="save_failed">Datei konnte nicht gespeichert werden</string>
     <string name="saved">Datei gespeichert</string>
     <string name="open_failed">Link konnte nicht geöffnet werden</string>
