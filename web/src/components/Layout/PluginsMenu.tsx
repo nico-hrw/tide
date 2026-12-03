@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Calendar, ChevronDown, GraduationCap, LayoutGrid, ListTodo, Puzzle, Settings, Users, Variable } from 'lucide-react';
+import { Calendar, ChevronDown, GraduationCap, LayoutGrid, ListTodo, Mail, Puzzle, Settings, Users, Variable } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { usePopupTimer } from '@/hooks/usePopupTimer';
 import { PopupTimerBar } from '@/components/Popup/PopupTimerBar';
@@ -55,6 +55,9 @@ export default function PluginsMenu({ variant = 'pill', activeTabId, enabledExte
         { key: 'planner', title: 'Job & Uni', hint: 'Vorlesungen, Prüfungen, Jobs', tone: 'praktikum', icon: <GraduationCap size={17} />, tabId: 'job_planner', onSelect: go(() => onTabSelect('job_planner', 'job_planner')) },
         { key: 'calendar', title: 'Kalender', hint: 'Termine und Wochenansicht', tone: 'studium', icon: <Calendar size={17} />, tabId: 'calendar', onSelect: go(() => onTabSelect('calendar', 'calendar')) },
         { key: 'todos', title: 'Todos', hint: 'Aufgaben im Blick', tone: 'social', icon: <ListTodo size={17} />, tabId: 'todos', onSelect: go(() => onTabSelect('todos', 'todos')) },
+        ...(enabledExtensions.includes('mail')
+            ? [{ key: 'mail', title: 'Mail', hint: 'Postfächer, Suche & Feed-Filter', tone: 'uni' as const, icon: <Mail size={17} />, tabId: 'mail', onSelect: go(() => onTabSelect('mail', 'mail')) }]
+            : []),
         ...(onOpenSocial
             ? [{ key: 'social', title: 'Social', hint: 'Chat und Kontakte', tone: 'geb' as const, icon: <Users size={17} />, onSelect: go(onOpenSocial) }]
             : []),

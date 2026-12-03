@@ -22,6 +22,7 @@ const DEFAULT_ENABLED_EXTENSIONS: string[] = [
     'debug',
     'file_support',
     'varsheet',
+    'mail',
 ];
 
 const HIDDEN_TAGS_KEY = 'tide_hidden_tag_ids';

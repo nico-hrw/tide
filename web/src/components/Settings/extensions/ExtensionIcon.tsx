@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bookmark, Briefcase, Calculator, FileText, Flame, ListTodo, MessageSquare, Puzzle, Smartphone, Sparkles, Terminal } from 'lucide-react';
+import { Bookmark, Briefcase, Calculator, FileText, Flame, ListTodo, Mail, MessageSquare, Puzzle, Smartphone, Sparkles, Terminal } from 'lucide-react';
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
     todos: ListTodo,
@@ -12,6 +12,7 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
     mobile_connection: Smartphone,
     file_support: FileText,
     mcp: Terminal,
+    mail: Mail,
     varsheet: Calculator,
 };
 

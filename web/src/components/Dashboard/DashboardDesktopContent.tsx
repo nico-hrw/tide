@@ -28,6 +28,7 @@ const JobsWorkspace = dynamic(
     () => import("@/components/Workspaces/JobsWorkspace").then((m) => m.JobsWorkspace),
     { ssr: false }
 );
+const MailWorkspace = dynamic(() => import("@/components/Mail/MailWorkspace"), { ssr: false });
 const TodoList = dynamic(() => import("@/components/Todo/TodoList").then((m) => m.TodoList), {
     ssr: false,
 });
@@ -199,6 +200,7 @@ export function DashboardDesktopContent(props: DashboardDesktopContentProps) {
             !activeNoteId &&
             activeTabId !== "calendar" &&
             activeTabId !== "todos" &&
+            activeTabId !== "mail" &&
             activeTabId !== "social" &&
             activeTabId !== "job_planner" &&
             activeTabId !== "trash" &&
@@ -333,6 +335,12 @@ export function DashboardDesktopContent(props: DashboardDesktopContentProps) {
                 <div className={`absolute inset-0 z-10 bg-t2-sub overflow-y-auto ${activeTabId === "todos" ? "block" : "hidden"}`}>
                     {activeTabId === "todos" && (!enabledExtensions || enabledExtensions.includes("todos")) && (
                         <TodoList variant="desktop" initialTaskId={selectedTodoId} onCreateTag={(title) => handleCreateEventGroup(title)} />
+                    )}
+                </div>
+
+                <div className={`absolute inset-0 z-10 bg-t2-sub overflow-hidden ${activeTabId === "mail" ? "block" : "hidden"}`}>
+                    {activeTabId === "mail" && (!enabledExtensions || enabledExtensions.includes("mail")) && (
+                        <MailWorkspace isActive={activeTabId === "mail"} />
                     )}
                 </div>
 

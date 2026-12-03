@@ -23,6 +23,7 @@ export const EXTENSION_CATALOG: readonly ExtensionDef[] = [
     { id: 'references', group: 'smart', hasPage: true },
     { id: 'mobile_connection', group: 'connections', hasPage: true },
     { id: 'mcp', group: 'connections', hasPage: true },
+    { id: 'mail', group: 'connections', hasPage: false },
     { id: 'file_support', group: 'connections', hasPage: false },
     { id: 'messenger', group: 'maintenance', hasPage: false, maintenance: true },
 ];
