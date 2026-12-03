@@ -46,7 +46,11 @@ Android-WebView kann WebAuthn nicht selbst. Ein injiziertes Shim ersetzt `naviga
 
 ## Erinnerungen und Fortschritt
 
-Die Webapp übergibt den Plan (`web/src/lib/androidBridge.ts`): 10 Minuten vor einem Termin eine Erinnerung, ab Beginn eine laufende Benachrichtigung mit Fortschrittsbalken (minütlich aktualisiert, endet mit dem Termin), dazu Todos mit Fälligkeitsuhrzeit.
+Die Webapp übergibt einen dynamischen 7-Tage-Plan (`web/src/lib/notificationPlanner.ts` über `web/src/lib/androidBridge.ts`):
+- **Vorab-Erinnerungen (`reminders`)**: 10 Minuten vor Terminbeginn (zeitgleiche Termine werden gruppiert) und verschwinden automatisch, sobald der Termin startet (`replaces` / `expiresAt`).
+- **Laufende & parallele Termine (`running`)**: ab Beginn eine laufende Benachrichtigung mit Fortschrittsbalken im gemeinsamen Slot (`active_run`), minütlich aktualisiert mit phasenabhängigen, motivierenden Texten (`NotificationCopy.kt`), Hinweis auf direkt folgende Termine (`nextUp`) und gebündelter Darstellung bei parallelen Terminen.
+- **Tagesübersicht (`digest`)**: Morgen-Briefing (Standard 07:30, bei frühen Terminen vorgezogen) und Abend-Vorschau auf den nächsten Tag (20:00).
+- **Todo-Impulse & Pausen (`nudge`)**: Vorschläge für offene Todos in freien Kalenderlücken (inkl. automatischem Ausblenden vor dem nächsten Termin), Abschluss-Hinweise nach langen Terminen (≥ 90 Min) sowie Erinnerungen für fällige Todos mit Uhrzeit.
 
 ## Update in der App
 
@@ -82,4 +86,4 @@ Die Webapp ruft die Brücke über `AndroidBridgeSync` auf (Plan und Widget aus `
 
 ## Struktur
 
-`app/src/main/java/rocks/hrw/tide/`: `MainActivity` (WebView, Dateien), `TideBridge` (JS-Schnittstelle), `Notifications` (Planung, Empfänger), `TideWidgetProvider` (Widget).
+`app/src/main/java/rocks/hrw/tide/`: `MainActivity` (WebView, Dateien), `TideBridge` (JS-Schnittstelle), `Notifications` (Planung, Empfänger), `NotificationCopy` (dynamische Texte), `TideWidgetProvider` (Widget).
