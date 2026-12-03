@@ -251,7 +251,7 @@ export default function MailWorkspace({ isActive }: MailWorkspaceProps) {
                                 Alle Postfächer
                             </span>
                             {totalUnread > 0 && (
-                                <span className="rounded-full bg-t2-ink px-1.5 py-0.5 text-[10px] font-semibold text-t2-surface">
+                                <span className="rounded-full bg-t2-ink px-1.5 py-0.5 text-[11px] font-semibold text-t2-surface">
                                     {totalUnread}
                                 </span>
                             )}
@@ -279,7 +279,7 @@ export default function MailWorkspace({ isActive }: MailWorkspaceProps) {
                                     </button>
                                     <div className="flex items-center gap-1">
                                         {acc.unread_count > 0 && (
-                                            <span className="rounded-full bg-t2-stage px-1.5 py-0.5 text-[10px] text-t2-ink">
+                                            <span className="rounded-full bg-t2-stage px-1.5 py-0.5 text-[11px] text-t2-ink">
                                                 {acc.unread_count}
                                             </span>
                                         )}

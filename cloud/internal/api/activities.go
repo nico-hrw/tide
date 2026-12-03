@@ -45,6 +45,21 @@ func (h *ActivitiesHandler) broadcast(userID string, payload map[string]interfac
 	}
 }
 
+// PublishActivity pushes a stored or changed activity to the user's open clients. Used by plugins that write
+// through the store (the mail plugin) instead of calling the HTTP interface.
+func (h *ActivitiesHandler) PublishActivity(userID string, a *db.Activity, created bool) {
+	eventType := "activity_updated"
+	if created {
+		eventType = "activity_created"
+	}
+	h.broadcast(userID, map[string]interface{}{"type": eventType, "activity_id": a.ID, "activity": a})
+}
+
+// PublishActivityDeleted tells open clients that an activity is gone.
+func (h *ActivitiesHandler) PublishActivityDeleted(userID, activityID string) {
+	h.broadcast(userID, map[string]interface{}{"type": "activity_deleted", "activity_id": activityID})
+}
+
 // RegisterRoutes mounts the routes on the router (expected at /api/v1/activities).
 func (h *ActivitiesHandler) RegisterRoutes(r chi.Router) {
 	read := h.requireScopes("activities:read", "activities:write")

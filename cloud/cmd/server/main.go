@@ -241,6 +241,7 @@ func main() {
 	todosHandler := api.NewTodosHandler(sqliteStore).WithBroker(broker)
 	activitiesHandler := api.NewActivitiesHandler(sqliteStore).WithBroker(broker)
 	mailHandler := api.NewMailHandler(sqliteStore, masterKey)
+	mail.SetActivityPublisher(activitiesHandler)
 
 	// 3. Setup Router
 	trustedProxies := parseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))

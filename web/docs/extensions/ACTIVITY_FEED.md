@@ -168,8 +168,8 @@ Ziele innerhalb von Tide (`target.type`):
 | `note`, `file` | Notiz-ID | Öffnet die Notiz |
 | `event` | Termin-ID | Öffnet den Termin im Kalender |
 | `todo` | beliebig (z. B. Todo-ID) | Öffnet die Aufgabenliste |
-| `view` | `home`, `calendar`, `todos`, `social`, `job_planner` | Öffnet die Ansicht |
-| `plugin` | Plugin-ID (`job_planner`) | Öffnet die Ansicht des Plugins, sofern Tide sie kennt |
+| `view` | `home`, `calendar`, `todos`, `mail`, `social`, `job_planner` | Öffnet die Ansicht |
+| `plugin` | Plugin-ID (`mail`, `job_planner`) | Öffnet die Ansicht des Plugins, sofern Tide sie kennt |
 
 Unbekannte Ansichten ignoriert die Oberfläche ohne Fehler.
 
@@ -400,6 +400,28 @@ Zuletzt bearbeitete Notizen und erledigte Aufgaben (letzte 14 Tage, höchstens 3
 - haben je einen eigenen Reiter „Notizen“ und „Aufgaben“.
 
 Plugins müssen diese Einträge nicht melden.
+
+### Mail-Plugin (eingebaut)
+
+Das Mail-Plugin (`cloud/internal/mail/activity.go`) schreibt direkt über den Speicher, nicht über HTTP. Nach jeder Synchronisation eines Postfachs meldet es neue Mails, die auf einen **gespeicherten Filter mit „Im Feed anzeigen“** passen, als Aktivität:
+
+| Feld | Wert |
+| --- | --- |
+| `source` / `type` / `category` | `mail` / `mail.received` / `message` |
+| `external_id` | ID der Mail in Tide (nicht doppelt, auch bei erneutem Abgleich) |
+| `title` | Betreff (`(Kein Betreff)` falls leer) |
+| `summary` | `Von <Absender> · <Postfach>` |
+| `body` | Vorschautext (Snippet) der Mail, max. 1000 Zeichen |
+| `actor` | Absender (Name, Adresse) |
+| `occurred_at` | Empfangszeit |
+| `importance` | `high` bei Mails mit Stern, sonst `normal` |
+| `read` | Lesestatus der Mail |
+| `links` | `open` → `plugin: mail` (öffnet den Mail-Bereich) |
+| `tags` | Namen der passenden Filter, `anhang` bei Anhängen |
+| `group_key` | `mail-account:<Postfach-ID>` |
+| `data` | `message_id`, `account_id`, `folder`, `uid` |
+
+Regeln: Es werden nur Mails der **letzten 14 Tage** gemeldet (die erste Synchronisation überschwemmt den Feed nicht), höchstens 100 pro Synchronisation. Wird eine Mail im Mail-Bereich als gelesen oder ungelesen markiert, folgt die Karte. Beim Löschen eines Postfachs verschwinden seine Karten. Das Ändern oder Löschen eines Filters entfernt bereits gemeldete Karten nicht. Der Lesestatus der Karte (auf der Startseite) wirkt nicht zurück auf die Mail.
 
 ## 10. Datenschutz und Sicherheit
 

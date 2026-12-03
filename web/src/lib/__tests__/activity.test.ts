@@ -86,10 +86,12 @@ describe('navigation', () => {
         expect(openActivityTarget({ type: 'event', id: 'e1' }, h)).toBe(true);
         expect(openActivityTarget({ type: 'todo', id: 't1' }, h)).toBe(true);
         expect(openActivityTarget({ type: 'view', id: 'calendar' }, h)).toBe(true);
+        expect(openActivityTarget({ type: 'plugin', id: 'mail' }, h)).toBe(true);
         expect(h.openNote).toHaveBeenCalledWith('n1');
         expect(h.openEvent).toHaveBeenCalledWith('e1');
         expect(h.openView).toHaveBeenNthCalledWith(1, 'todos');
         expect(h.openView).toHaveBeenNthCalledWith(2, 'calendar');
+        expect(h.openView).toHaveBeenNthCalledWith(3, 'mail');
     });
     it('never follows ghost- targets, which would create a note', () => {
         const h = handlers();

@@ -182,6 +182,8 @@ func SyncAccount(ctx context.Context, s *store.SQLiteStore, masterKey []byte, ac
 		return 0, err
 	}
 
+	ReportNewMail(ctx, s, acc.UserID, parsed)
+
 	_ = s.UpdateMailAccountSyncStatus(ctx, acc.ID, time.Now().UTC(), "")
 	_ = client.Logout().Wait()
 	return len(parsed), nil

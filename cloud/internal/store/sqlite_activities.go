@@ -626,3 +626,43 @@ func (s *SQLiteStore) DeleteActivityByExternalID(ctx context.Context, userID, so
 	}
 	return a.ID, nil
 }
+
+// SetActivityReadByExternalID sets the read state of the activity a plugin reported under (source, external_id).
+// It returns ErrNotFound when there is none.
+func (s *SQLiteStore) SetActivityReadByExternalID(ctx context.Context, userID, source, externalID string, read bool) (*db.Activity, error) {
+	a, err := s.GetActivityByExternalID(ctx, userID, source, externalID)
+	if err != nil {
+		return nil, err
+	}
+	if a.Read == read {
+		return a, nil
+	}
+	return s.SetActivityState(ctx, userID, a.ID, &read, nil)
+}
+
+// DeleteActivitiesByGroup removes every activity of a source that carries the given group_key and returns their ids.
+func (s *SQLiteStore) DeleteActivitiesByGroup(ctx context.Context, userID, source, groupKey string) ([]string, error) {
+	rows, err := s.DB.QueryContext(ctx,
+		`SELECT id FROM activities WHERE user_id = ? AND source = ? AND group_key = ?`, userID, source, groupKey)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	if _, err := s.DB.ExecContext(ctx,
+		`DELETE FROM activities WHERE user_id = ? AND source = ? AND group_key = ?`, userID, source, groupKey); err != nil {
+		return nil, err
+	}
+	return ids, nil
+}

@@ -5,10 +5,10 @@ import type { ActivityLink, ActivityTarget } from './types';
 export interface ActivityNavigationHandlers {
     openNote: (id: string) => void;
     openEvent: (id: string) => void;
-    openView: (view: 'home' | 'calendar' | 'todos' | 'social' | 'job_planner') => void;
+    openView: (view: 'home' | 'calendar' | 'todos' | 'mail' | 'social' | 'job_planner') => void;
 }
 
-const VIEW_IDS = new Set(['home', 'calendar', 'todos', 'social', 'job_planner']);
+const VIEW_IDS = new Set(['home', 'calendar', 'todos', 'mail', 'social', 'job_planner']);
 
 /** Opens something inside Tide. Unknown targets are ignored (a plugin may know more views than this client). */
 export function openActivityTarget(target: ActivityTarget, h: ActivityNavigationHandlers): boolean {

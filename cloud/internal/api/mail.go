@@ -260,6 +260,7 @@ func (h *MailHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to delete account", http.StatusInternalServerError)
 		return
 	}
+	mail.RemoveAccountActivities(r.Context(), h.Store, userID, id)
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": true})
 }
 
@@ -402,6 +403,9 @@ func (h *MailHandler) UpdateMessageFlags(w http.ResponseWriter, r *http.Request)
 		}
 		http.Error(w, "Failed to update flags", http.StatusInternalServerError)
 		return
+	}
+	if req.IsRead != nil {
+		mail.SyncActivityReadState(r.Context(), h.Store, userID, id, *req.IsRead)
 	}
 
 	// Best-effort sync of flags back to IMAP
