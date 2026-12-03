@@ -115,7 +115,7 @@ sys/
 # Android APK / AAB artifacts (do not commit to git)
 *.apk
 *.aab
-/web/public/*.apk
+!/web/public/tide.apk
 /web/public/downloads/
 
 # Linux server binary & key/certificate files
