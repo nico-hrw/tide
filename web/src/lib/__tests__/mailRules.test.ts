@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkExpr, describeActions, describeExpr, emptyExpr, highlightBackground } from '@/lib/mailRules';
-import { buildMailSrcDoc, hasRemoteImages, initials, proxyRemoteImages, splitTextLinks } from '@/lib/mailHtml';
+import { buildMailSrcDoc, hasRemoteImages, initials, proxyRemoteImages, sanitizeMailHtml, splitTextLinks } from '@/lib/mailHtml';
 import type { MailExpr } from '@/lib/mailApi';
 
 const leaf = (field: MailExpr['field'], match: MailExpr['match'], value: string): MailExpr => ({ op: 'match', field, match, value });
@@ -67,7 +67,7 @@ describe('mail html', () => {
     });
     it('blocks remote images by default and allows them only after opt-in', () => {
         expect(buildMailSrcDoc('<p>x</p>', false)).toContain("img-src data:;");
-        expect(buildMailSrcDoc('<p>x</p>', true)).toContain("img-src data: 'self';");
+        expect(buildMailSrcDoc('<p>x</p>', true, 'https://hrw.rocks')).toContain('img-src data: https://hrw.rocks/api/v1/mail/image;');
         // Without opt-in the remote address stays untouched (and the policy blocks it).
         expect(buildMailSrcDoc('<img src="https://t.example/p.gif">', false)).toContain('src="https://t.example/p.gif"');
         const doc = buildMailSrcDoc('<p>x</p>', false);
@@ -81,6 +81,21 @@ describe('mail html', () => {
         expect(out).toContain('src="data:image/png;base64,AAAA"');
         expect(out).not.toContain('srcset');
         expect(out).not.toContain('cdn.example/a2.png');
+    });
+    it('drops image sources that are not proxied web images, so mail cannot make Tide fetch its own URLs', () => {
+        const out = proxyRemoteImages('<img src="/api/v1/todos"><img src="https://a.example/x.png"><img src="data:image/png;base64,AAAA"><img src="javascript:alert(1)"><img>');
+        expect(out).not.toContain('/api/v1/todos');
+        expect(out).not.toContain('javascript:');
+        expect(out).toContain('src="/api/v1/mail/image?u=https%3A%2F%2Fa.example%2Fx.png"');
+        expect(out).toContain('data:image/png;base64,AAAA');
+    });
+    it('removes elements that could navigate or load on their own', () => {
+        const dirty = '<meta http-equiv="refresh" content="0;url=https://track.example/r"><base href="https://evil.example/"><link rel="stylesheet" href="https://evil.example/a.css"><iframe src="https://evil.example"></iframe><form action="https://evil.example"><input></form><script>alert(1)</script><p onclick="x()">Hallo <a href="javascript:alert(1)">Link</a> <a href="https://ok.example">ok</a></p>';
+        const out = sanitizeMailHtml(dirty);
+        for (const bad of ['<meta', '<base', '<link', '<iframe', '<form', '<script', 'onclick', 'javascript:']) expect(out).not.toContain(bad);
+        expect(out).toContain('Hallo');
+        expect(out).toContain('href="https://ok.example"');
+        expect(buildMailSrcDoc(dirty, false)).not.toContain('refresh');
     });
     it('makes only http(s) links clickable in plain text', () => {
         expect(splitTextLinks('Siehe https://a.example/x, danke')).toEqual([

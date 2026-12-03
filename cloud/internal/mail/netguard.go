@@ -29,6 +29,8 @@ func allowPrivateHosts() bool {
 
 var blockedNets = mustCIDRs(
 	"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
+	// IPv6 forms that can carry or tunnel an IPv4 address (NAT64, 6to4, Teredo, IPv4-compatible) and site-local.
+	"64:ff9b::/96", "64:ff9b:1::/48", "2002::/16", "2001::/32", "::/96", "fec0::/10", "100::/64", "2001:db8::/32",
 )
 
 func mustCIDRs(list ...string) []*net.IPNet {

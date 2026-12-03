@@ -23,29 +23,56 @@ blockquote { margin: 8px 0; padding-left: 12px; border-left: 3px solid #e5e7eb; 
 
 export const IMAGE_PROXY_PATH = '/api/v1/mail/image';
 
-const IMG_SRC_RE = /(<img\b[^>]*?\bsrc\s*=\s*)(["'])\s*((?:https?:)?\/\/[^"']+?)\s*\2/gi;
+/**
+ * Removes what could make the frame load or navigate on its own: meta refresh (would send the reader to a
+ * tracking address), base, link, iframe, object, embed, forms and scripts. The sandbox and CSP already stop
+ * most of these; this is the second line of defence.
+ */
+export function sanitizeMailHtml(html: string): string {
+    if (typeof DOMParser === 'undefined') return html;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('script, meta, link, base, iframe, frame, frameset, object, embed, applet, form, noscript, portal').forEach((el) => el.remove());
+    doc.querySelectorAll('*').forEach((el) => {
+        for (const attr of Array.from(el.attributes)) {
+            if (/^on/i.test(attr.name) || ((attr.name === 'href' || attr.name === 'src' || attr.name === 'action' || attr.name === 'formaction') && /^\s*(javascript|vbscript|data:text\/html)/i.test(attr.value))) {
+                el.removeAttribute(attr.name);
+            }
+        }
+    });
+    return doc.body.innerHTML;
+}
+
+const IMG_TAG_RE = /<img\b[^>]*>/gi;
+const SRC_ATTR_RE = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
 
 const decodeAmp = (s: string) => s.replace(/&amp;/gi, '&');
 
 /**
  * After the user allowed images, their addresses point to Tide's image proxy. The browser then only talks to
  * Tide (the app's Content-Security-Policy stays strict) and the sender never sees the reader's address.
- * srcset and CSS background images stay blocked.
+ * Every other image source is dropped: relative addresses would otherwise be fetched from Tide itself with the
+ * reader's session. srcset and CSS background images stay blocked.
  */
 export function proxyRemoteImages(html: string): string {
-    return html
-        .replace(/\bsrcset\s*=\s*([\"'])[^\"']*\1/gi, '')
-        .replace(IMG_SRC_RE, (_m, pre: string, quote: string, url: string) => {
-            const abs = url.startsWith('//') ? `https:${url}` : url;
-            return `${pre}${quote}${IMAGE_PROXY_PATH}?u=${encodeURIComponent(decodeAmp(abs))}${quote}`;
-        });
+    return html.replace(IMG_TAG_RE, (tag) => {
+        const clean = tag.replace(/\bsrcset\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
+        const m = SRC_ATTR_RE.exec(clean);
+        if (!m) return clean;
+        const quote = m[1] !== undefined ? '"' : "'";
+        const url = decodeAmp((m[1] ?? m[2] ?? '').trim());
+        if (/^data:image\//i.test(url)) return clean;
+        const abs = url.startsWith('//') ? `https:${url}` : url;
+        if (!/^https?:\/\//i.test(abs)) return clean.replace(SRC_ATTR_RE, '');
+        return clean.replace(SRC_ATTR_RE, `src=${quote}${IMAGE_PROXY_PATH}?u=${encodeURIComponent(abs)}${quote}`);
+    });
 }
 
-export function buildMailSrcDoc(html: string, allowRemoteImages: boolean): string {
-    // 'self' is Tide itself: the proxy above. Without opt-in only inline (data:) images are shown.
-    const img = allowRemoteImages ? "data: 'self'" : 'data:';
-    const csp = `default-src 'none'; img-src ${img}; style-src 'unsafe-inline'; font-src data:; media-src 'none'; frame-src 'none'`;
-    const body = allowRemoteImages ? proxyRemoteImages(html) : html;
+export function buildMailSrcDoc(html: string, allowRemoteImages: boolean, origin: string = typeof window !== 'undefined' ? window.location.origin : ''): string {
+    // Allowed images may only come from the proxy path of Tide itself (not from "self" in general).
+    const img = allowRemoteImages ? `data: ${origin}${IMAGE_PROXY_PATH}` : 'data:';
+    const csp = `default-src 'none'; img-src ${img}; style-src 'unsafe-inline'; font-src data:; media-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'`;
+    const clean = sanitizeMailHtml(html);
+    const body = allowRemoteImages ? proxyRemoteImages(clean) : clean;
     return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${BASE_STYLE}</style></head><body>${body}</body></html>`;
 }
 
