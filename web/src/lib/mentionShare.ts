@@ -142,7 +142,7 @@ export function callerCanShareFile(
     return (note.share_status ?? 'owner') === 'owner';
 }
 
-const NON_FILE_TABS = ['calendar', 'messages', 'social', 'ext_finance'];
+const NON_FILE_TABS = ['home', 'calendar', 'messages', 'social', 'ext_finance'];
 function isFileTab(id: string | null | undefined): id is string {
     return !!id && !id.startsWith('quicknote:') && !id.startsWith('chat-') && !id.startsWith('profile:') && !NON_FILE_TABS.includes(id);
 }

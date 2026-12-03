@@ -360,6 +360,11 @@ func (s *SQLiteStore) migrate() error {
 		return err
 	}
 
+	// 5. Activity feed (own table, defined in sqlite_activities.go)
+	if err := s.initActivitiesSchema(); err != nil {
+		return err
+	}
+
 	return nil
 }
 

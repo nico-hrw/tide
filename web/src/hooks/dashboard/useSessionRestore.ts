@@ -331,14 +331,14 @@ export function useSessionRestore(options: UseSessionRestoreOptions = {}): UseSe
                                 }
                             }
 
-                            // Cold restart (durable record): the calendar is the home tab and the
-                            // restored tabs stay open. A reload keeps the previously active tab.
-                            const resolved = resolveRestoredActive(parsed, savedActiveId, { startOnCalendar: fromDurable });
+                            // Cold restart (durable record): the Home page is shown and the restored tabs
+                            // stay open behind it. A reload keeps the previously active view.
+                            const resolved = resolveRestoredActive(parsed, savedActiveId, { startOnHome: fromDurable });
                             parsed = resolved.tabs;
                             optionsRef.current.setOpenTabs?.(parsed);
                             const validActive = parsed.find((t) => t.id === resolved.activeTabId);
                             const activeIdToSet = resolved.activeTabId;
-                            const activeTypeToSet = validActive ? validActive.type : parsed[0].type;
+                            const activeTypeToSet = validActive ? validActive.type : activeIdToSet === "home" ? "home" : parsed[0].type;
                             optionsRef.current.setActiveTabId?.(activeIdToSet);
 
                             if (activeTypeToSet === "file") {

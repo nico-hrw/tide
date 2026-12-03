@@ -9,7 +9,7 @@ import { apiFetch } from "@/lib/api";
 import SecuritySettingsModal from "@/components/Security/SecuritySettingsModal";
 import { askPin } from "@/lib/dialogHost";
 import { ItemSecuritySettings, isItemUnlocked } from "@/lib/pinSecurity";
-import { Check } from "lucide-react";
+import { Check, Home } from "lucide-react";
 import type { DecryptedFile, ContextMenuEvent, DropIndicator, SidebarProps } from "./sidebar/types";
 
 declare module "./sidebar/types" {
@@ -74,6 +74,7 @@ export default function Sidebar({
     onOpenCalendar,
     onOpenStudium,
     onOpenSocial,
+    onOpenHome,
     isAvatarMenuOpen,
     setIsAvatarMenuOpen,
     avatarMenuRef,
@@ -341,6 +342,19 @@ export default function Sidebar({
             )}
             <div className="mx-3 my-2 h-px shrink-0 bg-t2-line-soft" role="separator" />
             <nav aria-label="Bereiche" className={`flex flex-col gap-0.5 px-2 pt-0.5 transition-opacity duration-300 ${isBubbleTraversing ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}>
+                {onOpenHome && (
+                    <button
+                        type="button"
+                        onClick={onOpenHome}
+                        aria-current={activeTabId === 'home' ? 'page' : undefined}
+                        className={`flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-left text-[14px] transition-colors cursor-pointer select-none ${
+                            activeTabId === 'home' ? 'bg-t2-sub font-semibold text-t2-ink' : 'text-t2-ink-2 hover:bg-t2-hover'
+                        }`}
+                    >
+                        <Home size={16} className="shrink-0 text-t2-ink-3" aria-hidden="true" />
+                        <span className="flex-1 truncate">Home</span>
+                    </button>
+                )}
                 <PluginsMenu
                     variant="row"
                     activeTabId={activeTabId ?? ''}

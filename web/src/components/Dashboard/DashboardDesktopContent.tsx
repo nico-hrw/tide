@@ -11,6 +11,7 @@ import { CentralFolderView } from "@/components/Workspaces/CentralFolderView";
 import { CanvasWorkspace } from "@/components/Workspaces/CanvasWorkspace";
 import type { UseStyleFileReturn } from "@/components/Canvas/useStyleFile";
 import { clearAllSessionData } from "@/lib/api";
+import type { ActivityNavigationHandlers } from "@/lib/activity/navigate";
 import type { NavigationMode, NoteLayout, SettingsModalTab } from "@/store/slices/types";
 import type {
     CalendarEvent,
@@ -32,6 +33,7 @@ const TodoList = dynamic(() => import("@/components/Todo/TodoList").then((m) => 
     ssr: false,
 });
 const TrashPanel = dynamic(() => import("@/components/TrashPanel"), { ssr: false });
+const HomePage = dynamic(() => import("@/components/Home/HomePage"), { ssr: false });
 
 export interface DashboardCollaborator {
     id?: string;
@@ -193,10 +195,22 @@ export function DashboardDesktopContent(props: DashboardDesktopContentProps) {
         handleEditorChange, handleMagicLinkClick, activeFileKey, performSave, handleBlocksDeleted,
     } = props;
 
+    // What a link in the Home page's activity feed can open inside Tide.
+    const homeNavigation: ActivityNavigationHandlers = {
+        openNote: (id) => { void handleMagicLinkClick({ id, type: "file" }); },
+        openEvent: (id) => { void handleMagicLinkClick({ id, type: "event" }); },
+        openView: (view) => {
+            if (view === "home" || view === "social") setActiveTabId(view);
+            else handleTabSelect(view, view);
+        },
+    };
+    const homeUserName = userProfile?.username || userProfile?.email?.split("@")[0];
+
     const isCentralFoldersVisible =
         activeTabId === "folders" ||
         (navigationMode === "folders" &&
             !activeNoteId &&
+            activeTabId !== "home" &&
             activeTabId !== "calendar" &&
             activeTabId !== "todos" &&
             activeTabId !== "social" &&
@@ -236,6 +250,10 @@ export function DashboardDesktopContent(props: DashboardDesktopContentProps) {
 
             {/* Main Workspace Body */}
             <div className="flex-1 min-h-0 relative overflow-hidden flex flex-col">
+                <div className={`absolute inset-0 z-10 bg-[var(--background)] ${activeTabId === "home" ? "block" : "hidden"}`}>
+                    {activeTabId === "home" && <HomePage userName={homeUserName} events={events} navigation={homeNavigation} />}
+                </div>
+
                 <div
                     className={`absolute inset-0 z-10 bg-[var(--background)] transition-opacity duration-200 ${activeTabId === "calendar" ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
                     onDragOver={(e) => {

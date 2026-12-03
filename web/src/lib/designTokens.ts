@@ -20,6 +20,11 @@ export const DT = {
     mutedText: (isDark = false) => isDark ? '#9ca3af' : '#6b7280',
     primaryText: (isDark = false) => isDark ? '#ffffff' : '#111827',
 
+    // Home page hero card (current appointment): muted slate blue, deliberately not glowing
+    heroGradient: 'linear-gradient(135deg, #3f5b85 0%, #334c74 55%, #2b3f61 100%)',
+    heroShadow: '0 6px 18px rgba(43, 63, 97, 0.18)',
+    heroInk: '#ffffff',
+
     // Elevation & Shadows
     shadowSm: '0 1px 2px 0 rgb(0 0 0 / 0.05)',
     shadowFloat: '0px 8px 24px rgba(0, 0, 0, 0.08)',

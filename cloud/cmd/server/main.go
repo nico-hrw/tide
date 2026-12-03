@@ -238,6 +238,7 @@ func main() {
 	apiTokenHandler := api.NewAPITokenHandler(sqliteStore)
 	externalHandler := api.NewExternalHandler(sqliteStore, blobStore).WithBroker(broker)
 	todosHandler := api.NewTodosHandler(sqliteStore).WithBroker(broker)
+	activitiesHandler := api.NewActivitiesHandler(sqliteStore).WithBroker(broker)
 
 	// 3. Setup Router
 	trustedProxies := parseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
@@ -416,6 +417,10 @@ func main() {
 		r.Route("/todos", func(r chi.Router) {
 			r.Use(api.RateLimitMiddleware(apiLimiter))
 			todosHandler.RegisterRoutes(r)
+		})
+		r.Route("/activities", func(r chi.Router) {
+			r.Use(api.RateLimitMiddleware(apiLimiter))
+			activitiesHandler.RegisterRoutes(r)
 		})
 		r.Route("/api-tokens", apiTokenHandler.RegisterRoutes)
 		r.Route("/external", func(r chi.Router) {

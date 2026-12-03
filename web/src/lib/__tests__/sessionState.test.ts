@@ -125,6 +125,17 @@ describe('resolveRestoredActive', () => {
     it('returns an empty list untouched', () => {
         expect(resolveRestoredActive([], 'x')).toEqual({ tabs: [], activeTabId: '' });
     });
+
+    it('lands on the Home page after a cold start but keeps the tabs open', () => {
+        const res = resolveRestoredActive([{ id: 'n1', title: 'Note', type: 'file' }], 'n1', { startOnHome: true });
+        expect(res.activeTabId).toBe('home');
+        expect(res.tabs.map((t) => t.id)).toEqual(['calendar', 'n1']);
+    });
+
+    it('keeps the Home page as the active view on a reload, although it is not a tab', () => {
+        const tabs = [{ id: 'calendar', title: 'Calendar', type: 'calendar' }];
+        expect(resolveRestoredActive(tabs, 'home')).toEqual({ tabs, activeTabId: 'home' });
+    });
 });
 
 describe('sessionStateKey', () => {
