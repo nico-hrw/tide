@@ -501,6 +501,8 @@ export function useDashboardListeners({
             const { noteId, tab } = (e as CustomEvent<{ noteId?: string; tab?: string }>).detail || {};
             if (tab === "todos") {
                 (switchTabRef?.current ?? latestSwitchTabRef.current)("todos", "todos", "Todos");
+            } else if (tab === "mail") {
+                (switchTabRef?.current ?? latestSwitchTabRef.current)("mail", "mail", "Mail");
             } else if (noteId) {
                 (switchTabRef?.current ?? latestSwitchTabRef.current)(noteId, "file");
             }

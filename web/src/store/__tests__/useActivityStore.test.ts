@@ -19,7 +19,7 @@ const act = (id: string, occurred: string, extra: Partial<Activity> = {}): Activ
 });
 
 const reset = () =>
-    useActivityStore.setState({ items: [], sources: [], tab: 'all', nextCursor: null, unreadCount: 0, loading: false, loadingMore: false, error: null, loaded: false });
+    useActivityStore.setState({ items: [], sources: [], tab: 'all', query: '', nextCursor: null, unreadCount: 0, loading: false, loadingMore: false, error: null, loaded: false });
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -61,6 +61,16 @@ describe('useActivityStore', () => {
         expect(client.listActivities).not.toHaveBeenCalled();
         await useActivityStore.getState().setTab('source:mail');
         expect(client.listActivities).toHaveBeenCalledWith(expect.objectContaining({ source: ['mail'] }));
+    });
+
+    it('searches on the server and starts over', async () => {
+        client.listActivities.mockResolvedValue({ items: [], next_cursor: null, unread_count: 0 });
+        await useActivityStore.getState().setQuery('  klausur ');
+        expect(client.listActivities).toHaveBeenCalledWith(expect.objectContaining({ q: 'klausur' }));
+        expect(useActivityStore.getState().query).toBe('klausur');
+        client.listActivities.mockClear();
+        await useActivityStore.getState().setQuery('klausur');
+        expect(client.listActivities).not.toHaveBeenCalled();
     });
 
     it('marks read optimistically and rolls back when the server refuses', async () => {

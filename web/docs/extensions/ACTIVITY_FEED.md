@@ -376,6 +376,8 @@ Offene Startseiten erhalten Änderungen über den bestehenden Ereignisstrom (`GE
 
 Plugins müssen nichts dafür tun: Sobald sie melden, erscheint der Eintrag ohne Neuladen im offenen Feed.
 
+Daneben gibt es das Ereignis `notification` (`{ "type": "notification", "notification": { "title", "body", "source", "link", "tag" } }`). Der Server sendet es, wenn ein eingebautes Plugin den Nutzenden benachrichtigen will (z. B. eine Mail-Regel mit „Benachrichtigung“). Die Web-App zeigt es als Systembenachrichtigung (Android-App oder Browser), solange Tide geöffnet ist. Siehe [MAIL_PLUGIN.md](MAIL_PLUGIN.md#6-benachrichtigungen).
+
 ## 8. So zeigt die Startseite eine Aktivität an
 
 Der Feed steht unter den Widgets der Startseite. Alle Einträge erscheinen als einzelne Karten, neueste zuerst.
@@ -385,7 +387,9 @@ Der Feed steht unter den Widgets der Startseite. Alle Einträge erscheinen als e
 - **Karte auf:** Ein Klick öffnet die Karte, wenn sie `body`, `attachments`, mehr als einen Link, `participants` oder `tags` hat. Darin: Inhalt, Anhänge (anklickbar, wenn `url` gesetzt ist), alle Links als Textlinks, eine Zeile „Von … · Quelle · Datum · Wichtig · #Tags“ und die Aktionen „Als gelesen markieren“, „Ausblenden“, „Entfernen“. Das Aufklappen markiert den Eintrag als gelesen.
 - **Direkter Sprung:** Hat eine Karte nichts zum Aufklappen, aber einen Link, öffnet ein Klick auf die Karte direkt den Hauptlink (`rel: "open"`, sonst den ersten brauchbaren).
 - **Links folgen:** `target` öffnet die Stelle in Tide, `url` öffnet in einem neuen Tab ohne Verbindung zur Tide-Seite (`noopener noreferrer`), `mailto:` und `tel:` übergeben an das System.
-- **Filter-Reiter:** „Alle“ und je ein Reiter pro Quelle (`source_label`), erzeugt aus `/sources`. Ein Quellen-Reiter lädt serverseitig nur diese Quelle.
+- **Filter-Reiter:** „Alle“ und je ein Reiter pro Quelle (`source_label`), erzeugt aus `/sources`. Ein Quellen-Reiter lädt serverseitig nur diese Quelle. Eingeschaltete Plugins (zurzeit Mail) haben ihren Reiter auch dann, wenn sie noch nichts gemeldet haben.
+- **Suche:** Das Suchfeld über dem Feed sucht nach kurzer Pause serverseitig (`q`) in Titel, Kurztext, Inhalt und Absender und filtert die lokalen Einträge nach Titel.
+- **Symbol vor dem Titel:** Aus dem Typ leitet die Oberfläche ein kleines Symbol ab: grüner Haken für `*.completed`, rotes Kreuz für `*.failed`, `*.cancelled`, `*.rejected`, `*.overdue` und `*.deleted`, außerdem Symbole für `note.created`, `note.updated`, `note.shared`, `note.deleted` und `note.opened`. Einträge der Kategorie `message` haben das Absenderbild und kein Symbol. Wer diese Symbole für eigene Aktivitäten nutzen will, wählt passende Verben im Typ.
 - **Mehr laden:** „Ältere anzeigen“ holt die nächste Seite über `next_cursor`.
 - **Ungelesen:** Kopfzeile zeigt „N ungelesen · Alle als gelesen markieren“, bei gewähltem Quellen-Reiter nur für diese Quelle.
 
@@ -393,7 +397,18 @@ Sicherheit der Anzeige: Links und Bilder aus Aktivitäten werden **nochmals im B
 
 ## 9. Einträge, die Tide selbst erzeugt
 
-Zuletzt bearbeitete Notizen und erledigte Aufgaben (letzte 14 Tage, höchstens 30 Einträge) mischt die Startseite **auf dem Gerät** unter die Aktivitäten: `source: "tide"`, Typen `note.created`, `note.updated`, `todo.completed`. Sie
+Notizen und Aufgaben mischt die Startseite **auf dem Gerät** unter die Aktivitäten (letzte 14 Tage, höchstens 40 Einträge): `source: "tide"`.
+
+| Typ | Wann |
+| --- | --- |
+| `note.created` | Notiz wurde erstellt (nach `created_at`) |
+| `note.updated` | Die Notiz wurde wirklich bearbeitet: ihre Wortzahl hat sich geändert. Mehrere Bearbeitungen derselben Notiz innerhalb von 30 Minuten sind ein Eintrag. |
+| `note.shared` | Die Notiz wurde geteilt |
+| `note.deleted` | Die Notiz wurde gelöscht (ohne Titel: „Notiz gelöscht“) |
+| `todo.completed` | Aufgabe erledigt (grüner Haken) |
+| `todo.overdue` | Offene Aufgabe, deren Tag vorbei ist (rotes Kreuz) |
+
+**Das Öffnen einer Notiz ist keine Aktivität.** Weil Öffnen und Schließen automatisch speichern, würde sich der Änderungszeitpunkt sonst bei jedem Blick ändern und den Feed füllen. Bearbeitungen, Freigaben und Löschungen stehen in einem Protokoll auf dem Gerät (`web/src/lib/activity/localLog.ts`), das nur Notiz-ID, Aktion und Zeit enthält, keine Titel. Es wird beim Abmelden gelöscht. Diese Einträge
 
 - werden **nicht** an den Server gesendet und nicht gespeichert (Notiztitel sind Ende-zu-Ende-verschlüsselt und nur im Client lesbar),
 - zählen nicht als ungelesen und lassen sich nicht ausblenden oder löschen,
@@ -403,7 +418,7 @@ Plugins müssen diese Einträge nicht melden.
 
 ### Mail-Plugin (eingebaut)
 
-Das Mail-Plugin (`cloud/internal/mail/activity.go`) schreibt direkt über den Speicher, nicht über HTTP. Nach jeder Synchronisation eines Postfachs meldet es neue Mails, die auf einen **gespeicherten Filter mit „Im Feed anzeigen“** passen, als Aktivität:
+Das Mail-Plugin (`cloud/internal/mail/activity.go`) schreibt direkt über den Speicher, nicht über HTTP. Nach jeder Synchronisation eines Postfachs meldet es neue Mails, die auf einen **gespeicherten Filter mit „Im Feed anzeigen“** oder auf eine **Regel mit der Aktion „Im Aktivitäts-Feed zeigen“** passen ([MAIL_PLUGIN.md](MAIL_PLUGIN.md#4-regeln)), als Aktivität:
 
 | Feld | Wert |
 | --- | --- |
@@ -417,11 +432,11 @@ Das Mail-Plugin (`cloud/internal/mail/activity.go`) schreibt direkt über den Sp
 | `importance` | `high` bei Mails mit Stern, sonst `normal` |
 | `read` | Lesestatus der Mail |
 | `links` | `open` → `plugin: mail` (öffnet den Mail-Bereich) |
-| `tags` | Namen der passenden Filter, `anhang` bei Anhängen |
+| `tags` | Namen der passenden Filter und Regeln, `anhang` bei Anhängen |
 | `group_key` | `mail-account:<Postfach-ID>` |
 | `data` | `message_id`, `account_id`, `folder`, `uid` |
 
-Regeln: Es werden nur Mails der **letzten 14 Tage** gemeldet (die erste Synchronisation überschwemmt den Feed nicht), höchstens 100 pro Synchronisation. Wird eine Mail im Mail-Bereich als gelesen oder ungelesen markiert, folgt die Karte. Beim Löschen eines Postfachs verschwinden seine Karten. Das Ändern oder Löschen eines Filters entfernt bereits gemeldete Karten nicht. Der Lesestatus der Karte (auf der Startseite) wirkt nicht zurück auf die Mail.
+Regeln: Es werden nur Mails der **letzten 14 Tage** gemeldet (die erste Synchronisation überschwemmt den Feed nicht), höchstens 100 pro Synchronisation. Wird eine Mail im Mail-Bereich als gelesen oder ungelesen markiert, folgt die Karte. Beim Löschen eines Postfachs, beim Löschen oder Verschieben einer Mail verschwinden die zugehörigen Karten. Mails, die eine Regel in den Spam-Ordner verschiebt, erscheinen nie. Das Ändern oder Löschen eines Filters entfernt bereits gemeldete Karten nicht. Der Lesestatus der Karte (auf der Startseite) wirkt nicht zurück auf die Mail.
 
 ## 10. Datenschutz und Sicherheit
 

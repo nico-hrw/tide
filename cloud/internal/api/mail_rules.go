@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -21,6 +22,8 @@ func (h *MailHandler) registerRuleRoutes(r chi.Router) {
 	r.Post("/accounts/{id}/folders", h.CreateRemoteFolder)
 	r.Post("/messages/{id}/move", h.MoveMessage)
 	r.Delete("/messages/{id}", h.DeleteMessage)
+
+	r.Get("/image", h.ProxyImage)
 
 	r.Get("/rules", h.ListRules)
 	r.Post("/rules", h.CreateRule)
@@ -366,4 +369,28 @@ func (h *MailHandler) TestRule(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"checked": checked, "matched": matched, "samples": samples})
+}
+
+// ProxyImage handles GET /mail/image?u=<url>: delivers a remote image of a mail through the server. Only
+// opted-in clients call it (the web app rewrites image addresses after the user chose to load images).
+func (h *MailHandler) ProxyImage(w http.ResponseWriter, r *http.Request) {
+	if _, ok := userIDFromCtx(r); !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	ct, data, err := mail.FetchImage(r.Context(), r.URL.Query().Get("u"))
+	if err != nil {
+		status := http.StatusBadGateway
+		if errors.Is(err, mail.ErrNotAnImage) || errors.Is(err, mail.ErrBlockedHost) || errors.Is(err, mail.ErrBadPort) {
+			status = http.StatusBadRequest
+		}
+		http.Error(w, "image not available", status)
+		return
+	}
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	_, _ = w.Write(data)
 }

@@ -10,6 +10,7 @@ import { useIslandStore } from '@/store/useIslandStore';
 import { useIslandSettingsStore } from '@/store/useIslandSettingsStore';
 import { useSocialStore } from '@/store/useSocialStore';
 import { useActivityStore } from '@/store/useActivityStore';
+import { isDeviceNotification, showDeviceNotification } from '@/lib/deviceNotify';
 import { decryptChatMessage, isE2EEMessage } from '@/lib/chatCrypto';
 import { applyServerSettings, applyServerWorkspaces, type ServerSettings } from '../lib/settingsSync';
 
@@ -213,6 +214,11 @@ export function useRealtimeSync({
                             useDataStore.setState({ loadedDirectories: new Set() });
                             void useDataStore.getState().fetchDirectory(null, true);
                         }
+                        return;
+                    }
+
+                    if (data.type === 'notification') {
+                        if (isDeviceNotification(data.notification)) showDeviceNotification(data.notification);
                         return;
                     }
 

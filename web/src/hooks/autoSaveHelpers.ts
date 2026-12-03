@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import { recordNoteAction } from "@/lib/activity/localLog";
 import { useDataStore } from "@/store/useDataStore";
 import * as cryptoLib from "@/lib/crypto";
 import * as cryptoV2 from "@/lib/cryptoV2";
@@ -61,6 +62,7 @@ function flushNoteStats(noteId: string, json: unknown, lastWordCounts: Record<st
     try {
         const currentWordCount = countWordsInTipTapJson(json);
         const prev = lastWordCounts[noteId];
+        if (prev !== undefined && currentWordCount !== prev) recordNoteAction('updated', noteId);
         if (prev !== undefined && currentWordCount > prev) {
             const total = parseInt(localStorage.getItem('tide_stats_words_written') || '0', 10);
             localStorage.setItem('tide_stats_words_written', (total + (currentWordCount - prev)).toString());

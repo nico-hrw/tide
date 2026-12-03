@@ -53,6 +53,20 @@ The Home page is the landing view on app start and via the "Home" row in the sid
 | ActivityBody | `web/src/components/Home/ActivityBody.tsx` | Renders `body` as text or a tiny Markdown subset from React elements (never HTML); links only with safe schemes. |
 | activity lib | `web/src/lib/activity/` | `types.ts` (schema), `client.ts` (REST client), `links.ts` (URL safety, primary link, labels), `navigate.ts` (open targets/links), `dates.ts` (day labels, grouping), `localSources.ts` (entries derived from notes/todos, never sent to the server). Vitest: `lib/__tests__/activity.test.ts`. |
 
+## Mail plugin
+
+Docs: [extensions/MAIL_PLUGIN.md](extensions/MAIL_PLUGIN.md) (accounts, security, folders, rules, images, notifications, endpoints).
+
+| Component / Module | File | Role |
+|--------------------|------|------|
+| MailWorkspace | `web/src/components/Mail/MailWorkspace.tsx` | Three-column mail view: wires accounts, folders, rules, list (highlight colours, hover delete, Delete key) and the reader. Folders other than INBOX are synced the first time they are opened. |
+| MailSidebar | `web/src/components/Mail/MailSidebar.tsx` | Mailboxes with their server folders (+ new folder), rules (with on/off switch) and saved searches. |
+| MailReader | `web/src/components/Mail/MailReader.tsx` | Reader: header with initials avatar and actions (read, star, spam, move, delete); HTML mail in a sandboxed auto-height iframe; remote images blocked until "Bilder laden" or the mailbox opt-in. |
+| MailRuleModal / RuleBuilder | `web/src/components/Mail/MailRuleModal.tsx`, `RuleBuilder.tsx` | Rule editor: nested AND/OR/XOR groups, a NOT switch per node, field/comparison/regex rows, live plain-language summary, test against recent mails, actions (move incl. spam, highlight, notify, feed, mark read, star). |
+| mailRules / mailHtml | `web/src/lib/mailRules.ts`, `web/src/lib/mailHtml.ts` | Rule labels, `describeExpr`, `checkExpr`; srcdoc builder with CSP, `proxyRemoteImages`, remote-image detection. Vitest: `lib/__tests__/mailRules.test.ts`. |
+| deviceNotify | `web/src/lib/deviceNotify.ts` | Shows `notification` events as a system notification (Android bridge or Notification API) and asks for permission. |
+| localLog | `web/src/lib/activity/localLog.ts` | Device-only log of note edits/shares/deletes for the Home feed (ids and times only). |
+
 ## Layout
 
 | Component | File | Role |

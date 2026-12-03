@@ -9,6 +9,7 @@ import {
 } from "@/lib/activity/links";
 import type { Activity, ActivityActor, ActivityAttachment, ActivityLink } from "@/lib/activity/types";
 import { ActivityBody } from "./ActivityBody";
+import { ActivityTypeIcon } from "./ActivityTypeIcon";
 
 export interface ActivityItemProps {
     activity: Activity;
@@ -119,7 +120,10 @@ export function ActivityItem({ activity: a, dayLabel, onFollow, onSetRead, onArc
             >
                 <ActorAvatar actor={a.actor} />
                 <div className="min-w-0">
-                    <div className={`text-[14px] text-t2-ink ${unread ? "font-semibold" : "font-medium"}`}>{a.title}</div>
+                    <div className={`text-[14px] text-t2-ink ${unread ? "font-semibold" : "font-medium"}`}>
+                        <ActivityTypeIcon type={a.type} category={a.category} />
+                        {a.title}
+                    </div>
                     {a.summary && <div className={`mt-0.5 text-[13px] text-t2-ink-2 ${open ? "" : "line-clamp-2"}`}>{a.summary}</div>}
 
                     {open && (

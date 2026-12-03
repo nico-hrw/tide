@@ -173,6 +173,10 @@ Die Endpunkte unter `/api/v1/external/todos` sind vollständig mit der Web-UI (`
 
 ---
 
+### Mail (`/api/v1/mail`)
+
+Postfächer, Ordner, Mails, Regeln und Bild-Proxy sind in `web/docs/extensions/MAIL_PLUGIN.md` beschrieben (Sitzungs-Anmeldung, keine Token-Rechte). Server-Verbindungen gehen nur zu öffentlichen Hosts auf den Ports 143/993, immer verschlüsselt.
+
 ### Aktivitäten (`/api/v1/activities`)
 
 Plugins und Integrationen melden hier Einträge für den Aktivitäten-Feed der Startseite. Authentifizierung wie bei den Todos (Sitzung oder Token), Live-Updates via SSE (`activity_created`, `activity_updated`, `activity_deleted`). Vollständiges Schema, Filter, Limits und Beispiele: `web/docs/extensions/ACTIVITY_FEED.md`.

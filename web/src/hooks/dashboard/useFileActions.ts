@@ -3,6 +3,7 @@
 import type React from "react";
 import { notifyError } from '@/lib/feedback';
 import { apiFetch } from "@/lib/api";
+import { recordNoteAction } from "@/lib/activity/localLog";
 import type { ItemSecuritySettings } from "@/lib/pinSecurity";
 import type { Tab } from "@/components/Layout/TabList";
 import { useDataStore, type DataItem } from "@/store/useDataStore";
@@ -99,6 +100,7 @@ export function useFileActions({
             if (!res.ok && res.status !== 404) throw new Error("Backend failed to delete note");
 
             useDataStore.getState().setNotes(freshNotes.filter((f) => f.id !== fileId));
+            if (!target?.isGroup && target?.type !== "folder") recordNoteAction("deleted", fileId);
             void getVariableRegistry().removeNote(fileId);
             handleTabClose(null, fileId);
         } catch (err) {
@@ -343,6 +345,7 @@ export function useFileActions({
             );
         }
 
+        if (shareModalFile.type !== "folder") recordNoteAction("shared", shareModalFile.id);
         useDataStore.getState().fetchDirectory(null);
     };
 

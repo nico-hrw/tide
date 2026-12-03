@@ -117,26 +117,53 @@ describe('local activities', () => {
     const day = 24 * 60 * 60 * 1000;
     const iso = (ms: number) => new Date(ms).toISOString();
     const now = NOW.getTime();
+    const ymd = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-    it('derives entries from recently edited notes and completed todos only', () => {
+    it('shows new notes by creation time, never a note that was merely saved', () => {
         const items = deriveLocalActivities(
             [
-                { id: 'n1', title: 'Lernplan', type: 'file', updated_at: iso(now - 2 * 3600_000), created_at: iso(now - 5 * day) },
-                { id: 'n2', title: 'Neu', type: 'file', updated_at: iso(now - 3600_000), created_at: iso(now - 3600_000) },
-                { id: 'n3', title: 'Alt', type: 'file', updated_at: iso(now - 40 * day) },
-                { id: 'n4', title: '.hidden', type: 'file', updated_at: iso(now - 3600_000) },
-                { id: 'f1', title: 'Ordner', type: 'folder', updated_at: iso(now - 3600_000) },
+                { id: 'n1', title: 'Lernplan', type: 'file', created_at: iso(now - 2 * 3600_000), updated_at: iso(now - 60_000) },
+                { id: 'n2', title: 'Alt, nur geöffnet', type: 'file', created_at: iso(now - 40 * day), updated_at: iso(now - 60_000) },
+                { id: 'n3', title: '.versteckt', type: 'file', created_at: iso(now - 3600_000) },
+                { id: 'f1', title: 'Ordner', type: 'folder', created_at: iso(now - 3600_000) },
             ],
+            [],
+            [],
+            now,
+        );
+        expect(items.map((i) => i.id)).toEqual(['local:note:created:n1']);
+        expect(items[0]).toMatchObject({ type: 'note.created', title: 'Lernplan', summary: 'Erstellt', local: true, read: true });
+        expect(items[0].links?.[0].target).toEqual({ type: 'note', id: 'n1' });
+    });
+    it('takes edits, shares and deletes from the action log and looks titles up', () => {
+        const notes = [{ id: 'n1', title: 'Lernplan', type: 'file' }, { id: 'n2', title: 'Projekt', type: 'file' }];
+        const items = deriveLocalActivities(
+            notes, [],
             [
-                { id: 't1', title: 'Einkaufen', isCompleted: true, completedAt: iso(now - 3 * day) },
-                { id: 't2', title: 'Offen', isCompleted: false },
+                { action: 'updated', ref: 'n1', at: now - 3600_000 },
+                { action: 'shared', ref: 'n2', at: now - 2 * 3600_000 },
+                { action: 'deleted', ref: 'gone', at: now - 3 * 3600_000 },
+                { action: 'updated', ref: 'unbekannt', at: now - 3600_000 },
+                { action: 'updated', ref: 'n1', at: now - 20 * day },
             ],
             now,
         );
-        expect(items.map((i) => i.id)).toEqual(['local:note:n2', 'local:note:n1', 'local:todo:t1']);
-        expect(items.map((i) => i.type)).toEqual(['note.created', 'note.updated', 'todo.completed']);
-        expect(items.every((i) => i.local && i.read)).toBe(true);
-        expect(items[1].links?.[0].target).toEqual({ type: 'note', id: 'n1' });
+        expect(items.map((i) => `${i.type}:${i.title}`)).toEqual(['note.updated:Lernplan', 'note.shared:Projekt', 'note.deleted:Notiz gelöscht']);
+    });
+    it('lists completed and overdue todos', () => {
+        const items = deriveLocalActivities(
+            [],
+            [
+                { id: 't1', title: 'Einkaufen', isCompleted: true, completedAt: iso(now - 3 * day) },
+                { id: 't2', title: 'Bewerbung', isCompleted: false, dueDate: ymd(now - 2 * day) },
+                { id: 't3', title: 'Heute fällig', isCompleted: false, dueDate: ymd(now) },
+                { id: 't4', title: 'Sehr alt', isCompleted: false, dueDate: ymd(now - 40 * day) },
+                { id: 't5', title: 'Ohne Datum', isCompleted: false },
+            ],
+            [],
+            now,
+        );
+        expect(items.map((i) => `${i.type}:${i.title}`)).toEqual(['todo.overdue:Bewerbung', 'todo.completed:Einkaufen']);
     });
     it('merges server and local entries newest first', () => {
         const server = [act('s1', new Date(now - 3600_000))];

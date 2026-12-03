@@ -39,6 +39,7 @@ export default function MailAccountModal({ open, account, onClose, onSaved }: Ma
     const [imapUsername, setImapUsername] = useState('');
     const [password, setPassword] = useState('');
     const [syncEnabled, setSyncEnabled] = useState(true);
+    const [loadImages, setLoadImages] = useState(false);
 
     const [testing, setTesting] = useState(false);
     const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -57,6 +58,7 @@ export default function MailAccountModal({ open, account, onClose, onSaved }: Ma
             setImapUsername(account.imap_username);
             setPassword('');
             setSyncEnabled(account.sync_enabled);
+            setLoadImages(account.load_remote_images);
         } else {
             setLabel('');
             setEmail('');
@@ -67,6 +69,7 @@ export default function MailAccountModal({ open, account, onClose, onSaved }: Ma
             setImapUsername('');
             setPassword('');
             setSyncEnabled(true);
+            setLoadImages(false);
         }
         setTestResult(null);
         setError(null);
@@ -114,6 +117,17 @@ export default function MailAccountModal({ open, account, onClose, onSaved }: Ma
         try {
             const username = imapUsername.trim() || email.trim();
             if (account) {
+                // The saved password is only ever sent to the server it was entered for.
+                const serverChanged =
+                    imapHost.trim().toLowerCase() !== account.imap_host.toLowerCase() ||
+                    (Number(imapPort) || 993) !== account.imap_port ||
+                    imapTls !== account.imap_tls ||
+                    username !== account.imap_username;
+                if (serverChanged && !password) {
+                    setError('Bitte gib das Passwort erneut ein, wenn du Server, Port oder Benutzernamen änderst.');
+                    setSaving(false);
+                    return;
+                }
                 await updateMailAccount(account.id, {
                     label: label.trim(),
                     email: email.trim(),
@@ -124,6 +138,7 @@ export default function MailAccountModal({ open, account, onClose, onSaved }: Ma
                     imap_username: username,
                     ...(password ? { password } : {}),
                     sync_enabled: syncEnabled,
+                    load_remote_images: loadImages,
                 });
             } else {
                 await createMailAccount({
@@ -136,6 +151,7 @@ export default function MailAccountModal({ open, account, onClose, onSaved }: Ma
                     imap_username: username,
                     password,
                     sync_enabled: syncEnabled,
+                    load_remote_images: loadImages,
                 });
             }
             onSaved();
@@ -281,7 +297,7 @@ export default function MailAccountModal({ open, account, onClose, onSaved }: Ma
                         </div>
                         <div>
                             <label className="mb-1 block text-xs font-medium text-t2-ink-2">
-                                {account ? 'Neues Passwort (optional)' : 'Passwort / App-Passwort'}
+                                {account ? 'Passwort (nötig, wenn Server oder Benutzername geändert werden)' : 'Passwort / App-Passwort'}
                             </label>
                             <input
                                 type="password"
@@ -297,13 +313,20 @@ export default function MailAccountModal({ open, account, onClose, onSaved }: Ma
                     <div className="flex items-center gap-6 pt-1 text-xs text-t2-ink-2">
                         <label className="flex items-center gap-2 cursor-pointer">
                             <input type="checkbox" checked={imapTls} onChange={(e) => setImapTls(e.target.checked)} />
-                            SSL / TLS verwenden
+                            SSL / TLS (aus = STARTTLS)
                         </label>
                         <label className="flex items-center gap-2 cursor-pointer">
                             <input type="checkbox" checked={syncEnabled} onChange={(e) => setSyncEnabled(e.target.checked)} />
                             Automatisch synchronisieren
                         </label>
                     </div>
+                    <label className="flex items-start gap-2 text-xs text-t2-ink-2 cursor-pointer">
+                        <input type="checkbox" className="mt-0.5" checked={loadImages} onChange={(e) => setLoadImages(e.target.checked)} />
+                        <span>
+                            Bilder aus dem Internet automatisch laden
+                            <span className="block text-t2-ink-3">Aus: Bilder werden blockiert, damit Absender nicht sehen, dass du die Mail gelesen hast. Einzelne Mails kannst du trotzdem öffnen.</span>
+                        </span>
+                    </label>
 
                     {testResult && (
                         <div className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs ${testResult.ok ? 'bg-emerald-500/15 text-emerald-600' : 'bg-red-500/15 text-red-500'}`}>

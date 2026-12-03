@@ -14,6 +14,8 @@ export interface MailAccount {
     last_sync_at?: string;
     last_error?: string;
     unread_count: number;
+    /** Opt-in for images from the sender's servers (off by default). */
+    load_remote_images: boolean;
     created_at: string;
     updated_at: string;
 }
@@ -28,6 +30,7 @@ export interface MailAccountInput {
     imap_username: string;
     password?: string;
     sync_enabled: boolean;
+    load_remote_images?: boolean;
 }
 
 export interface MailMessageSummary {
@@ -49,6 +52,9 @@ export interface MailMessageSummary {
     is_starred: boolean;
     has_attachments: boolean;
     created_at: string;
+    /** A rule highlighted this mail and the highlight is still active. */
+    highlighted?: boolean;
+    highlight_color?: string;
 }
 
 export interface MailMessageDetail extends MailMessageSummary {
@@ -170,8 +176,9 @@ export async function deleteMailAccount(id: string): Promise<void> {
     if (!res.ok) throw new Error(await readErrorMessage(res, 'Postfach konnte nicht gelöscht werden'));
 }
 
-export async function syncMailAccount(id: string): Promise<{ synced: number; error?: string }> {
-    const res = await apiFetch(`/api/v1/mail/accounts/${encodeURIComponent(id)}/sync`, { method: 'POST' });
+export async function syncMailAccount(id: string, folder?: string): Promise<{ synced: number; error?: string }> {
+    const qs = folder ? `?folder=${encodeURIComponent(folder)}` : '';
+    const res = await apiFetch(`/api/v1/mail/accounts/${encodeURIComponent(id)}/sync${qs}`, { method: 'POST' });
     const data = (await res.json()) as { synced?: number; error?: string };
     return { synced: data.synced ?? 0, error: data.error };
 }
@@ -268,4 +275,146 @@ export async function getMailFeed(options: { filterId?: string; unreadOnly?: boo
     if (!res.ok) throw new Error(await readErrorMessage(res, 'Mail-Feed konnte nicht geladen werden'));
     const data = (await res.json()) as { items?: MailFeedItem[] };
     return data.items ?? [];
+}
+
+// ── Ordner, Verschieben, Löschen ──────────────────────────────────────────────
+
+export type MailFolderKind = 'inbox' | 'junk' | 'trash' | 'sent' | 'drafts' | 'archive' | '';
+
+export interface MailFolderInfo {
+    name: string;
+    special?: MailFolderKind;
+}
+
+/** Ordner direkt vom Mailserver. */
+export async function listRemoteFolders(accountId: string): Promise<MailFolderInfo[]> {
+    const res = await apiFetch(`/api/v1/mail/accounts/${encodeURIComponent(accountId)}/folders`);
+    if (!res.ok) throw new Error(await readErrorMessage(res, 'Ordner konnten nicht geladen werden'));
+    return ((await res.json()) as { folders?: MailFolderInfo[] }).folders ?? [];
+}
+
+export async function createRemoteFolder(accountId: string, name: string): Promise<string> {
+    const res = await apiFetch(`/api/v1/mail/accounts/${encodeURIComponent(accountId)}/folders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+    });
+    if (!res.ok) throw new Error(await readErrorMessage(res, 'Ordner konnte nicht angelegt werden'));
+    return ((await res.json()) as { name: string }).name;
+}
+
+/** Verschiebt eine Mail auf dem Server. `folder` darf "@spam" sein (Spam-Ordner des Servers). */
+export async function moveMailMessage(id: string, folder: string): Promise<void> {
+    const res = await apiFetch(`/api/v1/mail/messages/${encodeURIComponent(id)}/move`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder }),
+    });
+    if (!res.ok) throw new Error(await readErrorMessage(res, 'Verschieben fehlgeschlagen'));
+}
+
+/** Löscht eine Mail auf dem Server (Papierkorb, bei Mails im Papierkorb endgültig) und in Tide. */
+export async function deleteMailMessage(id: string): Promise<{ permanent: boolean }> {
+    const res = await apiFetch(`/api/v1/mail/messages/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error(await readErrorMessage(res, 'Löschen fehlgeschlagen'));
+    return { permanent: Boolean(((await res.json()) as { permanent?: boolean }).permanent) };
+}
+
+// ── Regeln ───────────────────────────────────────────────────────────────────
+
+export type MailExprOp = 'and' | 'or' | 'xor' | 'not' | 'match';
+export type MailField = 'from' | 'from_name' | 'from_address' | 'to' | 'subject' | 'body' | 'any' | 'folder' | 'account' | 'has_attachment' | 'is_read' | 'is_starred';
+export type MailMatch = 'contains' | 'equals' | 'starts_with' | 'ends_with' | 'regex';
+
+/** Ein Knoten des Regelbaums: Gruppe (und, oder, xor, nicht) oder Bedingung (match). */
+export interface MailExpr {
+    op: MailExprOp;
+    children?: MailExpr[];
+    field?: MailField;
+    match?: MailMatch;
+    value?: string;
+    case_sensitive?: boolean;
+}
+
+export interface MailRuleActions {
+    /** Ordnername oder "@spam" (Spam-Ordner des Servers). */
+    move_to_folder?: string;
+    mark_read?: boolean;
+    star?: boolean;
+    highlight?: { color: string; hours?: number; until_read?: boolean };
+    notify?: boolean;
+    show_in_feed?: boolean;
+}
+
+export interface MailRule {
+    id: string;
+    name: string;
+    color: string;
+    enabled: boolean;
+    sort_order: number;
+    account_ids: string[];
+    expression: MailExpr;
+    actions: MailRuleActions;
+    stop_processing: boolean;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface MailRuleInput {
+    name: string;
+    color: string;
+    enabled?: boolean;
+    sort_order?: number;
+    account_ids: string[];
+    expression: MailExpr;
+    actions: MailRuleActions;
+    stop_processing?: boolean;
+}
+
+export async function listMailRules(): Promise<MailRule[]> {
+    const res = await apiFetch('/api/v1/mail/rules');
+    if (!res.ok) throw new Error(await readErrorMessage(res, 'Regeln konnten nicht geladen werden'));
+    return ((await res.json()) as { rules?: MailRule[] }).rules ?? [];
+}
+
+export async function createMailRule(input: MailRuleInput): Promise<MailRule> {
+    const res = await apiFetch('/api/v1/mail/rules', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+    });
+    if (!res.ok) throw new Error(await readErrorMessage(res, 'Regel konnte nicht gespeichert werden'));
+    return (await res.json()) as MailRule;
+}
+
+export async function updateMailRule(id: string, input: Partial<MailRuleInput>): Promise<MailRule> {
+    const res = await apiFetch(`/api/v1/mail/rules/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+    });
+    if (!res.ok) throw new Error(await readErrorMessage(res, 'Regel konnte nicht gespeichert werden'));
+    return (await res.json()) as MailRule;
+}
+
+export async function deleteMailRule(id: string): Promise<void> {
+    const res = await apiFetch(`/api/v1/mail/rules/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error(await readErrorMessage(res, 'Regel konnte nicht gelöscht werden'));
+}
+
+export interface MailRuleTestResult {
+    checked: number;
+    matched: number;
+    samples: { subject: string; from_name: string; from_address: string; received_at: string }[];
+}
+
+/** Probiert einen Regelbaum an den neuesten 200 gespeicherten Mails aus. */
+export async function testMailRule(expression: MailExpr, accountIds: string[]): Promise<MailRuleTestResult> {
+    const res = await apiFetch('/api/v1/mail/rules/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expression, account_ids: accountIds }),
+    });
+    if (!res.ok) throw new Error(await readErrorMessage(res, 'Test fehlgeschlagen'));
+    return (await res.json()) as MailRuleTestResult;
 }

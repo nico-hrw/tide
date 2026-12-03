@@ -17,6 +17,8 @@ interface ActivityState {
     items: Activity[];
     sources: ActivitySourceSummary[];
     tab: ActivityTab;
+    /** Free-text search over title, summary, body and sender (server side) and the local entries. */
+    query: string;
     nextCursor: string | null;
     unreadCount: number;
     loading: boolean;
@@ -26,6 +28,7 @@ interface ActivityState {
     load: () => Promise<void>;
     loadMore: () => Promise<void>;
     setTab: (tab: ActivityTab) => Promise<void>;
+    setQuery: (query: string) => Promise<void>;
     markRead: (id: string, read?: boolean) => Promise<void>;
     markAllRead: () => Promise<void>;
     archive: (id: string) => Promise<void>;
@@ -49,13 +52,14 @@ let loadSeq = 0;
 export const useActivityStore = create<ActivityState>((set, get) => {
     async function fetchPage(tab: ActivityTab, before?: string) {
         const source = sourceOfTab(tab);
-        return listActivities({ source: source ? [source] : undefined, before, limit: PAGE_SIZE });
+        return listActivities({ source: source ? [source] : undefined, q: get().query || undefined, before, limit: PAGE_SIZE });
     }
 
     return {
         items: [],
         sources: [],
         tab: 'all',
+        query: '',
         nextCursor: null,
         unreadCount: 0,
         loading: false,
@@ -97,6 +101,13 @@ export const useActivityStore = create<ActivityState>((set, get) => {
             const changesQuery = sourceOfTab(tab) !== sourceOfTab(get().tab);
             set({ tab, ...(changesQuery ? { items: [], nextCursor: null } : {}) });
             if (changesQuery) await get().load();
+        },
+
+        setQuery: async (query) => {
+            const q = query.trim();
+            if (get().query === q) return;
+            set({ query: q });
+            await get().load();
         },
 
         markRead: async (id, read = true) => {

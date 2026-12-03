@@ -19,7 +19,8 @@ export interface HomePageProps {
 
 /** Start page: greeting, current appointment, today's todos and the activity feed. */
 export default function HomePage({ userName, events, navigation }: HomePageProps) {
-    const { tasks, notes, activeSafes } = useDataStore(useShallow((s) => ({ tasks: s.tasks, notes: s.notes, activeSafes: s.activeSafes })));
+    const { tasks, notes, activeSafes, enabledExtensions } = useDataStore(useShallow((s) => ({ tasks: s.tasks, notes: s.notes, activeSafes: s.activeSafes, enabledExtensions: s.enabledExtensions })));
+    const pluginSources = useMemo(() => (enabledExtensions.includes("mail") ? [{ source: "mail", label: "Mail" }] : []), [enabledExtensions]);
 
     // The current appointment and "today" change while the page stays open.
     const [now, setNow] = useState(() => new Date());
@@ -48,7 +49,7 @@ export default function HomePage({ userName, events, navigation }: HomePageProps
                     <TasksWidget summary={taskSummary} onOpen={() => navigation.openView("todos")} />
                 </div>
 
-                <ActivityFeed notes={notes} tasks={tasks} onFollow={follow} />
+                <ActivityFeed notes={notes} tasks={tasks} pluginSources={pluginSources} onFollow={follow} />
             </div>
         </div>
     );
