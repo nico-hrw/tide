@@ -48,28 +48,28 @@ var (
 
 // activityInput is the JSON body of POST /activities (and every item of POST /activities/batch).
 type activityInput struct {
-	Source       string               `json:"source"`
-	SourceLabel  string               `json:"source_label"`
-	ExternalID   string               `json:"external_id"`
-	Type         string               `json:"type"`
-	Category     string               `json:"category"`
-	Title        string               `json:"title"`
-	Summary      string               `json:"summary"`
-	Body         string               `json:"body"`
-	BodyFormat   string               `json:"body_format"`
-	Actor        *db.ActivityActor    `json:"actor"`
-	Participants []db.ActivityActor   `json:"participants"`
-	OccurredAt   string               `json:"occurred_at"`
-	Importance   string               `json:"importance"`
-	Read         *bool                `json:"read"`
-	Archived     *bool                `json:"archived"`
-	ExpiresAt    string               `json:"expires_at"`
-	Links        []db.ActivityLink    `json:"links"`
+	Source       string                  `json:"source"`
+	SourceLabel  string                  `json:"source_label"`
+	ExternalID   string                  `json:"external_id"`
+	Type         string                  `json:"type"`
+	Category     string                  `json:"category"`
+	Title        string                  `json:"title"`
+	Summary      string                  `json:"summary"`
+	Body         string                  `json:"body"`
+	BodyFormat   string                  `json:"body_format"`
+	Actor        *db.ActivityActor       `json:"actor"`
+	Participants []db.ActivityActor      `json:"participants"`
+	OccurredAt   string                  `json:"occurred_at"`
+	Importance   string                  `json:"importance"`
+	Read         *bool                   `json:"read"`
+	Archived     *bool                   `json:"archived"`
+	ExpiresAt    string                  `json:"expires_at"`
+	Links        []db.ActivityLink       `json:"links"`
 	Attachments  []db.ActivityAttachment `json:"attachments"`
-	Tags         []string             `json:"tags"`
-	GroupKey     string               `json:"group_key"`
-	Safe         string               `json:"safe"`
-	Data         json.RawMessage      `json:"data"`
+	Tags         []string                `json:"tags"`
+	GroupKey     string                  `json:"group_key"`
+	Safe         string                  `json:"safe"`
+	Data         json.RawMessage         `json:"data"`
 }
 
 // cleanText trims s and drops control characters except newline and tab.
@@ -198,6 +198,10 @@ func validateActivityLinks(in []db.ActivityLink) ([]db.ActivityLink, error) {
 			}
 			if tid == "" {
 				return nil, fmt.Errorf("links[%d].target.id is required", i)
+			}
+			// "ghost-" ids make the client create a new note when followed; plugins must not trigger that.
+			if strings.HasPrefix(tid, "ghost-") {
+				return nil, fmt.Errorf("links[%d].target.id must not start with \"ghost-\"", i)
 			}
 			if err := tooLong(fmt.Sprintf("links[%d].target.id", i), tid, 200); err != nil {
 				return nil, err

@@ -101,14 +101,16 @@ const activitySelectColumns = `
 	occurred_at, created_at, updated_at, importance, is_read, read_at, archived, expires_at,
 	links, attachments, tags, group_key, safe, data`
 
-func scanActivity(scanner interface{ Scan(dest ...interface{}) error }) (*db.Activity, error) {
+func scanActivity(scanner interface {
+	Scan(dest ...interface{}) error
+}) (*db.Activity, error) {
 	var (
-		a                                     db.Activity
-		actorJSON, participantsJSON           string
-		linksJSON, attachmentsJSON, tagsJSON  string
-		dataJSON                              string
-		isRead, archived                      int
-		readAt, expiresAt                     sql.NullTime
+		a                                    db.Activity
+		actorJSON, participantsJSON          string
+		linksJSON, attachmentsJSON, tagsJSON string
+		dataJSON                             string
+		isRead, archived                     int
+		readAt, expiresAt                    sql.NullTime
 	)
 	err := scanner.Scan(
 		&a.ID, &a.UserID, &a.Source, &a.SourceLabel, &a.ExternalID, &a.Type, &a.Category,

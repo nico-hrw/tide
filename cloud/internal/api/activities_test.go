@@ -164,26 +164,37 @@ func TestActivitiesAPI_ReportAndUpsert(t *testing.T) {
 func TestActivitiesAPI_Validation(t *testing.T) {
 	e := newActivityEnv(t)
 	cases := map[string]func(m map[string]interface{}){
-		"missing title":        func(m map[string]interface{}) { delete(m, "title") },
-		"bad source":           func(m map[string]interface{}) { m["source"] = "Mail Plugin!" },
-		"bad type":             func(m map[string]interface{}) { m["type"] = "received" },
-		"bad category":         func(m map[string]interface{}) { m["category"] = "spam" },
-		"bad importance":       func(m map[string]interface{}) { m["importance"] = "urgent" },
-		"unknown field":        func(m map[string]interface{}) { m["colour"] = "red" },
-		"future occurred_at":   func(m map[string]interface{}) { m["occurred_at"] = time.Now().Add(72 * time.Hour).Format(time.RFC3339) },
-		"bad occurred_at":      func(m map[string]interface{}) { m["occurred_at"] = "gestern" },
-		"past expires_at":      func(m map[string]interface{}) { m["expires_at"] = time.Now().Add(-time.Hour).Format(time.RFC3339) },
-		"javascript link":      func(m map[string]interface{}) { m["links"] = []map[string]string{{"url": "javascript:alert(1)"}} },
-		"data link":            func(m map[string]interface{}) { m["links"] = []map[string]string{{"url": "data:text/html,<b>x</b>"}} },
-		"link without target":  func(m map[string]interface{}) { m["links"] = []map[string]string{{"label": "nichts"}} },
-		"link with both":       func(m map[string]interface{}) { m["links"] = []map[string]interface{}{{"url": "https://a.example", "target": map[string]string{"type": "note", "id": "1"}}} },
-		"bad target type":      func(m map[string]interface{}) { m["links"] = []map[string]interface{}{{"target": map[string]string{"type": "database", "id": "1"}}} },
-		"mailto attachment":    func(m map[string]interface{}) { m["attachments"] = []map[string]interface{}{{"name": "a", "url": "mailto:x@y.z"}} },
-		"attachment no name":   func(m map[string]interface{}) { m["attachments"] = []map[string]interface{}{{"size": 1}} },
-		"negative size":        func(m map[string]interface{}) { m["attachments"] = []map[string]interface{}{{"name": "a", "size": -1}} },
-		"huge title":           func(m map[string]interface{}) { m["title"] = strings.Repeat("x", 201) },
-		"bad actor email":      func(m map[string]interface{}) { m["actor"] = map[string]string{"name": "A", "email": "nope"} },
-		"actor javascript img": func(m map[string]interface{}) { m["actor"] = map[string]string{"name": "A", "avatar_url": "javascript:x"} },
+		"missing title":       func(m map[string]interface{}) { delete(m, "title") },
+		"bad source":          func(m map[string]interface{}) { m["source"] = "Mail Plugin!" },
+		"bad type":            func(m map[string]interface{}) { m["type"] = "received" },
+		"bad category":        func(m map[string]interface{}) { m["category"] = "spam" },
+		"bad importance":      func(m map[string]interface{}) { m["importance"] = "urgent" },
+		"unknown field":       func(m map[string]interface{}) { m["colour"] = "red" },
+		"future occurred_at":  func(m map[string]interface{}) { m["occurred_at"] = time.Now().Add(72 * time.Hour).Format(time.RFC3339) },
+		"bad occurred_at":     func(m map[string]interface{}) { m["occurred_at"] = "gestern" },
+		"past expires_at":     func(m map[string]interface{}) { m["expires_at"] = time.Now().Add(-time.Hour).Format(time.RFC3339) },
+		"javascript link":     func(m map[string]interface{}) { m["links"] = []map[string]string{{"url": "javascript:alert(1)"}} },
+		"data link":           func(m map[string]interface{}) { m["links"] = []map[string]string{{"url": "data:text/html,<b>x</b>"}} },
+		"link without target": func(m map[string]interface{}) { m["links"] = []map[string]string{{"label": "nichts"}} },
+		"link with both": func(m map[string]interface{}) {
+			m["links"] = []map[string]interface{}{{"url": "https://a.example", "target": map[string]string{"type": "note", "id": "1"}}}
+		},
+		"ghost target": func(m map[string]interface{}) {
+			m["links"] = []map[string]interface{}{{"target": map[string]string{"type": "note", "id": "ghost-evil"}}}
+		},
+		"bad target type": func(m map[string]interface{}) {
+			m["links"] = []map[string]interface{}{{"target": map[string]string{"type": "database", "id": "1"}}}
+		},
+		"mailto attachment": func(m map[string]interface{}) {
+			m["attachments"] = []map[string]interface{}{{"name": "a", "url": "mailto:x@y.z"}}
+		},
+		"attachment no name": func(m map[string]interface{}) { m["attachments"] = []map[string]interface{}{{"size": 1}} },
+		"negative size":      func(m map[string]interface{}) { m["attachments"] = []map[string]interface{}{{"name": "a", "size": -1}} },
+		"huge title":         func(m map[string]interface{}) { m["title"] = strings.Repeat("x", 201) },
+		"bad actor email":    func(m map[string]interface{}) { m["actor"] = map[string]string{"name": "A", "email": "nope"} },
+		"actor javascript img": func(m map[string]interface{}) {
+			m["actor"] = map[string]string{"name": "A", "avatar_url": "javascript:x"}
+		},
 		"too many tags": func(m map[string]interface{}) {
 			tags := make([]string, 21)
 			for i := range tags {
@@ -271,18 +282,18 @@ func TestActivitiesAPI_FiltersAndPaging(t *testing.T) {
 		t.Fatalf("order/unread wrong: %s unread=%d", titles(items), unread)
 	}
 	checks := map[string]string{
-		"source=calendar":            "Praktikum: Gespräch",
-		"source=mail&type=mail.sent": "Antwort gesendet",
-		"type=mail.*":                "Antwort gesendet|Newsletter|Klausurtermin verschoben",
-		"category=event":             "Praktikum: Gespräch",
-		"importance=low":             "Newsletter",
-		"tag=newsletter":             "Newsletter",
-		"actor=schmidt":              "Klausurtermin verschoben",
-		"actor=bot":                  "Newsletter",
-		"group_key=praktikum":        "Praktikum: Gespräch",
-		"safe=Work":                  "Praktikum: Gespräch",
-		"has_attachments=true":       "Klausurtermin verschoben",
-		"q=verschoben":               "Klausurtermin verschoben",
+		"source=calendar":             "Praktikum: Gespräch",
+		"source=mail&type=mail.sent":  "Antwort gesendet",
+		"type=mail.*":                 "Antwort gesendet|Newsletter|Klausurtermin verschoben",
+		"category=event":              "Praktikum: Gespräch",
+		"importance=low":              "Newsletter",
+		"tag=newsletter":              "Newsletter",
+		"actor=schmidt":               "Klausurtermin verschoben",
+		"actor=bot":                   "Newsletter",
+		"group_key=praktikum":         "Praktikum: Gespräch",
+		"safe=Work":                   "Praktikum: Gespräch",
+		"has_attachments=true":        "Klausurtermin verschoben",
+		"q=verschoben":                "Klausurtermin verschoben",
 		"q=langer+inhalt&source=mail": "Newsletter|Klausurtermin verschoben",
 	}
 	for query, want := range checks {

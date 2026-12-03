@@ -12,6 +12,8 @@ const VIEW_IDS = new Set(['home', 'calendar', 'todos', 'social', 'job_planner'])
 
 /** Opens something inside Tide. Unknown targets are ignored (a plugin may know more views than this client). */
 export function openActivityTarget(target: ActivityTarget, h: ActivityNavigationHandlers): boolean {
+    // "ghost-" ids make the editor create a new note when followed. Plugin data must never trigger that.
+    if (target.id.startsWith('ghost-')) return false;
     switch (target.type) {
         case 'note':
         case 'file':

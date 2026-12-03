@@ -91,6 +91,12 @@ describe('navigation', () => {
         expect(h.openView).toHaveBeenNthCalledWith(1, 'todos');
         expect(h.openView).toHaveBeenNthCalledWith(2, 'calendar');
     });
+    it('never follows ghost- targets, which would create a note', () => {
+        const h = handlers();
+        expect(openActivityTarget({ type: 'note', id: 'ghost-evil' }, h)).toBe(false);
+        expect(openActivityTarget({ type: 'file', id: 'ghost-evil' }, h)).toBe(false);
+        expect(h.openNote).not.toHaveBeenCalled();
+    });
     it('ignores views this client does not know', () => {
         const h = handlers();
         expect(openActivityTarget({ type: 'view', id: 'finance' }, h)).toBe(false);
