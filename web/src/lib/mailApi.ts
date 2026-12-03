@@ -323,8 +323,9 @@ export async function deleteMailMessage(id: string): Promise<{ permanent: boolea
 // ── Regeln ───────────────────────────────────────────────────────────────────
 
 export type MailExprOp = 'and' | 'or' | 'xor' | 'not' | 'match';
-export type MailField = 'from' | 'from_name' | 'from_address' | 'to' | 'subject' | 'body' | 'any' | 'folder' | 'account' | 'has_attachment' | 'is_read' | 'is_starred';
-export type MailMatch = 'contains' | 'equals' | 'starts_with' | 'ends_with' | 'regex';
+export type MailField = 'from' | 'from_name' | 'from_address' | 'to' | 'subject' | 'body' | 'any' | 'folder' | 'account' | 'has_attachment' | 'is_read' | 'is_starred' | 'received';
+export type MailTimeMatch = 'within_days' | 'older_than_days' | 'after' | 'before' | 'between';
+export type MailMatch = 'contains' | 'equals' | 'starts_with' | 'ends_with' | 'regex' | MailTimeMatch;
 
 /** Ein Knoten des Regelbaums: Gruppe (und, oder, xor, nicht) oder Bedingung (match). */
 export interface MailExpr {
@@ -344,6 +345,8 @@ export interface MailRuleActions {
     highlight?: { color: string; hours?: number; until_read?: boolean };
     notify?: boolean;
     show_in_feed?: boolean;
+    /** Legt die Mail als Notiz mit Verweis in einem Notizordner ab (statt einer eigenen Aktivität). */
+    save_to_notes?: { safe: string; folder_id: string };
 }
 
 export interface MailRule {
@@ -417,4 +420,23 @@ export async function testMailRule(expression: MailExpr, accountIds: string[]): 
     });
     if (!res.ok) throw new Error(await readErrorMessage(res, 'Test fehlgeschlagen'));
     return (await res.json()) as MailRuleTestResult;
+}
+
+export interface MailRuleApplyResult {
+    checked: number;
+    matched: number;
+    applied: number;
+    errors: string[];
+}
+
+/** Wendet eine Regel von Hand an: auf eine Mail, einen Ordner eines Postfachs oder alle Postfächer der Regel. */
+export async function applyMailRule(id: string, target: { messageId?: string; accountId?: string; folder?: string }): Promise<MailRuleApplyResult> {
+    const res = await apiFetch(`/api/v1/mail/rules/${encodeURIComponent(id)}/apply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message_id: target.messageId, account_id: target.accountId, folder: target.folder }),
+    });
+    if (!res.ok) throw new Error(await readErrorMessage(res, 'Regel konnte nicht angewendet werden'));
+    const data = (await res.json()) as Partial<MailRuleApplyResult>;
+    return { checked: data.checked ?? 0, matched: data.matched ?? 0, applied: data.applied ?? 0, errors: data.errors ?? [] };
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func view() *MessageView {
@@ -175,6 +176,64 @@ func TestValidateActions(t *testing.T) {
 		a := a
 		if err := ValidateActions(&a); err == nil {
 			t.Errorf("bad case %d should be rejected", i)
+		}
+	}
+}
+
+func TestTimeSpanConditions(t *testing.T) {
+	fixed := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	nowFunc = func() time.Time { return fixed }
+	t.Cleanup(func() { nowFunc = func() time.Time { return time.Now().UTC() } })
+
+	at := func(d time.Time) *MessageView { v := view(); v.ReceivedAt = d; return v }
+	check := func(e Expr, d time.Time) bool {
+		t.Helper()
+		c, err := Compile(&e)
+		if err != nil {
+			t.Fatalf("compile %+v: %v", e, err)
+		}
+		return c.Matches(at(d))
+	}
+	rec := func(match, value string) Expr {
+		return Expr{Op: "match", Field: "received", Match: match, Value: value}
+	}
+
+	day := 24 * time.Hour
+	if !check(rec("within_days", "7"), fixed.Add(-6*day)) || check(rec("within_days", "7"), fixed.Add(-8*day)) {
+		t.Error("within_days")
+	}
+	if !check(rec("older_than_days", "30"), fixed.Add(-31*day)) || check(rec("older_than_days", "30"), fixed.Add(-29*day)) {
+		t.Error("older_than_days")
+	}
+	if !check(rec("after", "2026-11-01"), time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)) || check(rec("after", "2026-11-01"), time.Date(2026, 10, 31, 23, 59, 0, 0, time.UTC)) {
+		t.Error("after is inclusive of the day itself")
+	}
+	if !check(rec("before", "2026-12-01"), time.Date(2026, 11, 30, 23, 59, 0, 0, time.UTC)) || check(rec("before", "2026-12-01"), time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Error("before excludes the day itself")
+	}
+	between := rec("between", "2026-11-01..2026-11-30")
+	if !check(between, time.Date(2026, 11, 30, 23, 0, 0, 0, time.UTC)) || !check(between, time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)) ||
+		check(between, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)) || check(between, time.Date(2026, 10, 31, 23, 0, 0, 0, time.UTC)) {
+		t.Error("between includes both end days")
+	}
+	// Combined with other conditions and NOT.
+	e := Expr{Op: "and", Children: []Expr{leaf("subject", "contains", "klausur"), {Op: "not", Children: []Expr{rec("older_than_days", "30")}}}}
+	if !check(e, fixed.Add(-2*day)) || check(e, fixed.Add(-90*day)) {
+		t.Error("combination")
+	}
+
+	for name, bad := range map[string]Expr{
+		"zero days":      rec("within_days", "0"),
+		"text days":      rec("within_days", "viele"),
+		"too many days":  rec("older_than_days", "99999"),
+		"bad date":       rec("after", "1.11.2026"),
+		"range no end":   rec("between", "2026-11-01"),
+		"range reversed": rec("between", "2026-11-30..2026-11-01"),
+		"wrong compare":  rec("contains", "x"),
+	} {
+		bad := bad
+		if _, err := Compile(&bad); !errors.Is(err, ErrInvalidRule) {
+			t.Errorf("%s must be refused: %v", name, err)
 		}
 	}
 }

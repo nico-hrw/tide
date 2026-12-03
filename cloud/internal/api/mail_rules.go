@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -28,6 +29,7 @@ func (h *MailHandler) registerRuleRoutes(r chi.Router) {
 	r.Get("/rules", h.ListRules)
 	r.Post("/rules", h.CreateRule)
 	r.Post("/rules/test", h.TestRule)
+	r.Post("/rules/{id}/apply", h.ApplyRule)
 	r.Patch("/rules/{id}", h.UpdateRule)
 	r.Delete("/rules/{id}", h.DeleteRule)
 }
@@ -179,6 +181,11 @@ func (h *MailHandler) validateRule(r *http.Request, userID string, p *rulePayloa
 		}
 		if err := mail.ValidateActions(p.Actions); err != nil {
 			return strings.TrimPrefix(err.Error(), mail.ErrInvalidRule.Error()+": ")
+		}
+		if t := p.Actions.SaveToNotes; t != nil {
+			if err := ValidateNoteFolder(r.Context(), h.Store, userID, t.FolderID); err != nil {
+				return "Der gewählte Notizordner ist nicht verfügbar (" + err.Error() + ")"
+			}
 		}
 	}
 	for _, id := range p.AccountIDs {
@@ -393,4 +400,85 @@ func (h *MailHandler) ProxyImage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 	_, _ = w.Write(data)
+}
+
+// ApplyRule handles POST /mail/rules/{id}/apply {"message_id": "...", "account_id": "...", "folder": "INBOX"}:
+// applies one rule by hand, to a single mail (message_id) or to the cached mails of a folder in one or all of
+// the rule's mailboxes. Rules normally run only on new mail.
+func (h *MailHandler) ApplyRule(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromCtx(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	rule, err := h.Store.GetMailRule(r.Context(), userID, chi.URLParam(r, "id"))
+	if err != nil {
+		http.Error(w, "Rule not found", http.StatusNotFound)
+		return
+	}
+	var req struct {
+		MessageID string `json:"message_id"`
+		AccountID string `json:"account_id"`
+		Folder    string `json:"folder"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	if f := strings.TrimSpace(req.Folder); f != "" && !strings.EqualFold(f, "INBOX") && !mail.ValidFolderName(f) {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Ungültiger Ordner"})
+		return
+	}
+
+	var accounts []*store.MailAccount
+	switch {
+	case req.MessageID != "":
+		msg, err := h.Store.GetMailMessage(r.Context(), userID, req.MessageID)
+		if err != nil {
+			http.Error(w, "Message not found", http.StatusNotFound)
+			return
+		}
+		acc, err := h.Store.GetMailAccount(r.Context(), userID, msg.AccountID)
+		if err != nil {
+			http.Error(w, "Account not found", http.StatusNotFound)
+			return
+		}
+		accounts = []*store.MailAccount{acc}
+	case req.AccountID != "":
+		acc, err := h.Store.GetMailAccount(r.Context(), userID, req.AccountID)
+		if err != nil {
+			http.Error(w, "Account not found", http.StatusNotFound)
+			return
+		}
+		accounts = []*store.MailAccount{acc}
+	default:
+		all, err := h.Store.ListMailAccounts(r.Context(), userID)
+		if err != nil {
+			http.Error(w, "Failed to list accounts", http.StatusInternalServerError)
+			return
+		}
+		accounts = all
+	}
+
+	total := mail.ApplyResult{}
+	var errs []string
+	for _, acc := range accounts {
+		res, err := mail.ApplyRule(r.Context(), h.Store, h.MasterKey, acc, rule, strings.TrimSpace(req.Folder), req.MessageID)
+		if res != nil {
+			total.Checked += res.Checked
+			total.Matched += res.Matched
+			total.Applied += res.Applied
+		}
+		switch {
+		case errors.Is(err, mail.ErrRuleNotForAccount):
+			continue // another mailbox, not an error when several were tried
+		case err != nil:
+			errs = append(errs, acc.Label+": "+mail.PublicError(err))
+		}
+	}
+	if req.MessageID != "" && len(accounts) == 1 && total.Checked == 0 && len(errs) == 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Die Regel gilt für dieses Postfach nicht"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"checked": total.Checked, "matched": total.Matched, "applied": total.Applied, "errors": errs})
 }

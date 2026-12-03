@@ -80,6 +80,7 @@ Gruppen lassen sich bis **6 Ebenen** tief schachteln, höchstens **40 Knoten**. 
 | `any` | irgendwo: Absender, Empfänger, Betreff, Inhalt |
 | `folder`, `account` | Ordnername, Postfach-ID |
 | `has_attachment`, `is_read`, `is_starred` | Ja/Nein: Vergleich `equals` mit dem Wert `true` oder `false` |
+| `received` | Empfangszeit, **Zeitspanne** (siehe unten) |
 
 | `match` | Bedeutung |
 | --- | --- |
@@ -87,6 +88,18 @@ Gruppen lassen sich bis **6 Ebenen** tief schachteln, höchstens **40 Knoten**. 
 | `equals` | ist genau gleich (ohne Leerraum an den Rändern) |
 | `starts_with`, `ends_with` | beginnt / endet mit |
 | `regex` | passt auf den regulären Ausdruck (Go/RE2-Syntax, höchstens 200 Zeichen) |
+
+**Zeitspanne (`field: "received"`).** Statt der Textvergleiche gelten hier:
+
+| `match` | `value` | trifft zu, wenn die Mail … |
+| --- | --- | --- |
+| `within_days` | Zahl 1–3650, z. B. `"7"` | in den letzten *n* Tagen (24-h-Schritte ab jetzt) empfangen wurde |
+| `older_than_days` | Zahl 1–3650 | vor mehr als *n* Tagen empfangen wurde |
+| `after` | Datum `2026-11-01` | ab 00:00 Uhr (UTC) dieses Tages empfangen wurde |
+| `before` | Datum | vor 00:00 Uhr (UTC) dieses Tages empfangen wurde |
+| `between` | `2026-11-01..2026-11-30` | an einem Tag dieser Spanne (beide Tage eingeschlossen, UTC) empfangen wurde |
+
+Das ist vor allem für das manuelle Anwenden (4.5) nützlich, z. B. „Betreff enthält Klausur UND empfangen in den letzten 14 Tagen“. Bei neuen Mails ist `within_days` immer wahr.
 
 `value` hat höchstens 300 Zeichen. Standardmäßig wird Groß-/Kleinschreibung **nicht** beachtet; `"case_sensitive": true` ändert das (bei `regex` entfällt sonst das `(?i)`, das Tide voranstellt). Reguläre Ausdrücke laufen in linearer Zeit, ein bösartiges Muster kann den Server nicht lahmlegen.
 
@@ -98,6 +111,7 @@ Gruppen lassen sich bis **6 Ebenen** tief schachteln, höchstens **40 Knoten**. 
 | `mark_read` | als gelesen markieren (auch auf dem Server) |
 | `star` | markieren (Stern, auch auf dem Server) |
 | `highlight` | in der Liste farbig hervorheben: `{ "color": "#FACC15", "hours": 24 }` (1–720 Stunden) oder `{ "color": "#FACC15", "until_read": true }` |
+| `save_to_notes` | legt die Mail als **Notiz** in einem Notizordner ab: `{ "safe": "Uni", "folder_id": "<Ordner-ID>" }` (siehe 4.6) |
 | `notify` | Benachrichtigung aufs Gerät (siehe Abschnitt 6) |
 | `show_in_feed` | Karte im Aktivitäts-Feed der Startseite |
 
@@ -107,7 +121,28 @@ Treffen mehrere Regeln zu, werden `mark_read`, `star`, `notify` und `show_in_fee
 
 `POST /mail/rules/test` wertet einen Baum an den neuesten 200 gespeicherten Mails aus und liefert die Zahl der Treffer samt fünf Beispielen. Der Regel-Dialog zeigt sie unter „An letzten Mails testen“. Darunter steht die Regel in Klartext, z. B. *WENN (Absender enthält „schmidt“ UND Betreff passt auf Regex /klausur/) ODER NICHT Inhalt enthält „newsletter“ DANN in den Spam-Ordner verschieben, im Aktivitäts-Feed zeigen*.
 
-### 4.4 Weiterleiten
+### 4.5 Von Hand anwenden
+
+Regeln laufen sonst nur bei neuen Mails im Posteingang. Mit `POST /mail/rules/{id}/apply` lassen sie sich auch auf vorhandene Mails anwenden. Der Body wählt das Ziel:
+
+| Feld | Wirkung |
+| --- | --- |
+| `message_id` | nur diese eine Mail (z. B. die gerade geöffnete) |
+| `account_id`, `folder` | die neuesten 500 gespeicherten Mails dieses Ordners (Standard: Posteingang) eines Postfachs |
+| (nichts) | der Posteingang aller Postfächer, für die die Regel gilt |
+
+Antwort: `{ "checked": 120, "matched": 7, "applied": 5, "errors": [] }`. Dabei gibt es **keine Benachrichtigungen** (die Mails sind nicht neu); der Feed bekommt Karten nur bei `show_in_feed`. Server-Aktionen (Verschieben, gelesen, Stern) öffnen eine IMAP-Verbindung, reine Tide-Aktionen (Hervorheben, Notiz, Feed) nicht. In der Oberfläche: im Regel-Dialog „Jetzt auf vorhandene Mails anwenden“ (Postfach und Ordner wählen) und im Leser der Knopf „Regel auf diese Mail anwenden“.
+
+### 4.6 Mails in Notizordnern
+
+Mit `save_to_notes` entsteht für die Mail eine normale, unverschlüsselte **Notiz** im gewählten Ordner (der Ordner muss schreibbar sein, kein Gruppenordner). Titel ist der Betreff; der Inhalt nennt Absender, Datum und Postfach, zitiert den Anfang der Mail und endet mit dem Link `[In Mail öffnen](tide://mail/<id>)`. Ein Klick darauf öffnet den Mail-Tab mit dieser Mail.
+
+- Pro Mail und Ordner entsteht höchstens eine Notiz (Tabelle `mail_note_links`), auch bei erneutem Anwenden.
+- Eine so abgelegte Mail bekommt **keine eigene Karte im Aktivitäts-Feed**, auch nicht „Notiz erstellt“; kann die Notiz nicht angelegt werden (Ordner gelöscht), erscheint die Mail wie gewohnt im Feed.
+- Als normale Notiz lässt sie sich wie jede andere in Notizen per `@` erwähnen und verlinken.
+- Verschieben/Spam derselben Regel gelten weiter, die Notiz entsteht vorher.
+
+### 4.7 Weiterleiten
 
 Weiterleiten an andere Adressen gibt es nicht: Tide sendet keine Mails. Manche Anbieter (z. B. die HTW Dresden) verbieten die automatische Weiterleitung nach außen ohnehin.
 
@@ -149,6 +184,7 @@ Alle unter `/api/v1/mail`, Anmeldung per Sitzung.
 | `GET` `POST` | `/rules` | Regeln auflisten / anlegen (höchstens 100) |
 | `PATCH` `DELETE` | `/rules/{id}` | ändern (`enabled`, …) / löschen |
 | `POST` | `/rules/test` | Baum an letzten Mails ausprobieren |
+| `POST` | `/rules/{id}/apply` | Regel von Hand anwenden (`message_id` oder `account_id` + `folder`) |
 | `GET` `POST` | `/filters` … | gespeicherte Suchen (ältere einfache Filter, auch mit `show_in_feed`) |
 
 Fehler haben die Form `{ "error": "…" }`; ungültige Regeln liefern `400` mit der Begründung (z. B. „invalid rule: invalid regular expression …“).

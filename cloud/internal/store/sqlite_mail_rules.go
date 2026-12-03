@@ -34,6 +34,13 @@ CREATE TABLE IF NOT EXISTS mail_message_marks (
 	highlight_until DATETIME,
 	until_read INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS mail_note_links (
+	message_id TEXT NOT NULL REFERENCES mail_messages(id) ON DELETE CASCADE,
+	rule_id TEXT NOT NULL,
+	note_id TEXT NOT NULL,
+	created_at DATETIME NOT NULL,
+	PRIMARY KEY (message_id, rule_id)
+);
 CREATE TABLE IF NOT EXISTS mail_account_prefs (
 	account_id TEXT PRIMARY KEY REFERENCES mail_accounts(id) ON DELETE CASCADE,
 	load_images INTEGER NOT NULL DEFAULT 0
@@ -249,6 +256,47 @@ func (s *SQLiteStore) RecentMailMessages(ctx context.Context, userID string, lim
 			m.is_read, m.is_starred, m.has_attachments, m.created_at
 		FROM mail_messages m LEFT JOIN mail_accounts a ON a.id = m.account_id
 		WHERE m.user_id = ? ORDER BY m.received_at DESC LIMIT ?`, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]*MailMessage, 0)
+	for rows.Next() {
+		m, err := scanMailMessage(rows, true)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// MailNoteLinkExists reports whether a mail was already filed into a note by a rule.
+func (s *SQLiteStore) MailNoteLinkExists(ctx context.Context, messageID, ruleID string) (bool, error) {
+	var n int
+	err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM mail_note_links WHERE message_id = ? AND rule_id = ?`, messageID, ruleID).Scan(&n)
+	return n > 0, err
+}
+
+// AddMailNoteLink remembers that a rule filed a mail into a note, so it is not filed twice.
+func (s *SQLiteStore) AddMailNoteLink(ctx context.Context, messageID, ruleID, noteID string) error {
+	_, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO mail_note_links (message_id, rule_id, note_id, created_at) VALUES (?, ?, ?, ?)`,
+		messageID, ruleID, noteID, time.Now().UTC())
+	return err
+}
+
+// MailMessagesInFolder returns up to limit newest cached messages (with bodies) of one mailbox folder.
+func (s *SQLiteStore) MailMessagesInFolder(ctx context.Context, userID, accountID, folder string, limit int) ([]*MailMessage, error) {
+	if limit <= 0 || limit > 1000 {
+		limit = 500
+	}
+	rows, err := s.DB.QueryContext(ctx, `
+		SELECT m.id, m.user_id, m.account_id, COALESCE(a.label, ''), COALESCE(a.color, '#3B82F6'),
+			m.folder, m.uid, m.message_id, m.subject, m.from_name, m.from_address,
+			m.to_addresses, m.snippet, m.body_text, m.body_html, m.received_at,
+			m.is_read, m.is_starred, m.has_attachments, m.created_at
+		FROM mail_messages m LEFT JOIN mail_accounts a ON a.id = m.account_id
+		WHERE m.user_id = ? AND m.account_id = ? AND m.folder = ? ORDER BY m.received_at DESC LIMIT ?`, userID, accountID, folder, limit)
 	if err != nil {
 		return nil, err
 	}

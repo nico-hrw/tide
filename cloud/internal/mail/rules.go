@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/nicoh/tide/internal/store"
 )
@@ -62,7 +64,11 @@ type MessageView struct {
 	HasAttachment         bool
 	IsRead, IsStarred     bool
 	Folder, AccountID     string
+	ReceivedAt            time.Time
 }
+
+// nowFunc is the clock of time-span conditions (replaced in tests).
+var nowFunc = func() time.Time { return time.Now().UTC() }
 
 // ViewOf builds the evaluation view of a stored message.
 func ViewOf(m *store.MailMessage) *MessageView {
@@ -76,6 +82,7 @@ func ViewOf(m *store.MailMessage) *MessageView {
 	return &MessageView{
 		FromName: m.FromName, FromAddress: m.FromAddress, To: m.ToAddresses, Subject: m.Subject, Body: body,
 		HasAttachment: m.HasAttachments, IsRead: m.IsRead, IsStarred: m.IsStarred, Folder: m.Folder, AccountID: m.AccountID,
+		ReceivedAt: m.ReceivedAt,
 	}
 }
 
@@ -207,9 +214,69 @@ func fieldBool(v *MessageView, field string) bool {
 	return false
 }
 
+// Time-span comparisons of the field "received" (when the mail arrived).
+//
+//	within_days      value "7"                       received in the last 7 days
+//	older_than_days  value "30"                      received more than 30 days ago
+//	after            value "2026-11-01"              received on or after that day (UTC)
+//	before           value "2026-12-01"              received before that day (UTC)
+//	between          value "2026-11-01..2026-11-30"  received from the first to the last day, both included
+var timeMatchOps = map[string]bool{"within_days": true, "older_than_days": true, "after": true, "before": true, "between": true}
+
+const maxTimeSpanDays = 3650
+
+func parseDay(s string) (time.Time, error) {
+	return time.ParseInLocation("2006-01-02", strings.TrimSpace(s), time.UTC)
+}
+
+func compileTimeLeaf(e *Expr) (func(*MessageView) bool, error) {
+	if !timeMatchOps[e.Match] {
+		return nil, invalid("\"received\" can be compared with within_days, older_than_days, after, before or between")
+	}
+	switch e.Match {
+	case "within_days", "older_than_days":
+		n, err := strconv.Atoi(strings.TrimSpace(e.Value))
+		if err != nil || n < 1 || n > maxTimeSpanDays {
+			return nil, invalid("the number of days must be between 1 and %d", maxTimeSpanDays)
+		}
+		days := time.Duration(n) * 24 * time.Hour
+		if e.Match == "within_days" {
+			return func(v *MessageView) bool { return !v.ReceivedAt.Before(nowFunc().Add(-days)) }, nil
+		}
+		return func(v *MessageView) bool { return v.ReceivedAt.Before(nowFunc().Add(-days)) }, nil
+	case "after", "before":
+		d, err := parseDay(e.Value)
+		if err != nil {
+			return nil, invalid("the date must look like 2026-11-01")
+		}
+		if e.Match == "after" {
+			return func(v *MessageView) bool { return !v.ReceivedAt.Before(d) }, nil
+		}
+		return func(v *MessageView) bool { return v.ReceivedAt.Before(d) }, nil
+	default: // between
+		parts := strings.SplitN(e.Value, "..", 2)
+		if len(parts) != 2 {
+			return nil, invalid("a range must look like 2026-11-01..2026-11-30")
+		}
+		from, err1 := parseDay(parts[0])
+		to, err2 := parseDay(parts[1])
+		if err1 != nil || err2 != nil {
+			return nil, invalid("the dates of a range must look like 2026-11-01")
+		}
+		if to.Before(from) {
+			return nil, invalid("the end of the range lies before its start")
+		}
+		end := to.Add(24 * time.Hour)
+		return func(v *MessageView) bool { return !v.ReceivedAt.Before(from) && v.ReceivedAt.Before(end) }, nil
+	}
+}
+
 func compileLeaf(e *Expr) (func(*MessageView) bool, error) {
 	if len(e.Value) > maxValueLen {
 		return nil, invalid("a value is too long (max %d characters)", maxValueLen)
+	}
+	if e.Field == "received" {
+		return compileTimeLeaf(e)
 	}
 	if boolFields[e.Field] {
 		want := strings.EqualFold(strings.TrimSpace(e.Value), "true")
@@ -283,6 +350,15 @@ type Actions struct {
 	Notify bool `json:"notify,omitempty"`
 	// ShowInFeed lists the mail in the activity feed on the Home page.
 	ShowInFeed bool `json:"show_in_feed,omitempty"`
+	// SaveToNotes files the mail as an entry (a note with a link back to the mail) in a notes folder. A mail that
+	// was filed this way is not shown as a separate card in the activity feed.
+	SaveToNotes *NoteTarget `json:"save_to_notes,omitempty"`
+}
+
+// NoteTarget is a notes folder: the workspace ("safe") it lives in and its id.
+type NoteTarget struct {
+	Safe     string `json:"safe"`
+	FolderID string `json:"folder_id"`
 }
 
 var highlightColorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -303,7 +379,12 @@ func ValidateActions(a *Actions) error {
 			return invalid("highlight hours must be between 1 and 720, or until read")
 		}
 	}
-	if a.MoveToFolder == "" && !a.MarkRead && !a.Star && a.Highlight == nil && !a.Notify && !a.ShowInFeed {
+	if n := a.SaveToNotes; n != nil {
+		if strings.TrimSpace(n.FolderID) == "" || len(n.FolderID) > 64 || len(n.Safe) > 64 {
+			return invalid("choose a notes folder")
+		}
+	}
+	if a.MoveToFolder == "" && !a.MarkRead && !a.Star && a.Highlight == nil && !a.Notify && !a.ShowInFeed && a.SaveToNotes == nil {
 		return invalid("choose at least one action")
 	}
 	return nil

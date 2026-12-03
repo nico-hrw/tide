@@ -17,6 +17,7 @@ type outcome struct {
 	notify  bool
 	moved   bool
 	spam    bool // moved to the junk folder: never shown in the feed or notified
+	filed   bool // filed into a notes folder: the note stands for the mail, so no separate feed card
 	removed bool // no longer in INBOX locally
 }
 
@@ -77,7 +78,7 @@ func ProcessNewMail(ctx context.Context, s *store.SQLiteStore, acts ImapActions,
 			outcomes[m.ID] = o
 		}
 	}
-	reportMailActivities(ctx, s, acc, msgs, outcomes)
+	reportMailActivities(ctx, s, acc, msgs, outcomes, true)
 }
 
 func applyRules(ctx context.Context, s *store.SQLiteStore, acts ImapActions, acc *store.MailAccount, m *store.MailMessage, rules []compiledRule) *outcome {
@@ -87,6 +88,8 @@ func applyRules(ctx context.Context, s *store.SQLiteStore, acts ImapActions, acc
 		matched  bool
 		merged   Actions
 		hasMerge bool
+		// the rule that asked for the notes entry (links are kept per rule)
+		saveRuleID string
 	)
 	for _, cr := range rules {
 		if !appliesTo(cr.rule, m.AccountID) || !cr.matcher.Matches(view) {
@@ -104,6 +107,10 @@ func applyRules(ctx context.Context, s *store.SQLiteStore, acts ImapActions, acc
 		}
 		if merged.Highlight == nil {
 			merged.Highlight = a.Highlight
+		}
+		if merged.SaveToNotes == nil && a.SaveToNotes != nil {
+			merged.SaveToNotes = a.SaveToNotes
+			saveRuleID = cr.rule.ID
 		}
 		hasMerge = true
 		if cr.rule.StopProcessing {
@@ -141,6 +148,11 @@ func applyRules(ctx context.Context, s *store.SQLiteStore, acts ImapActions, acc
 		}
 		if err := acts.SetFlags(m.UID, read, star); err != nil {
 			log.Printf("[MailRules] remote flags failed: %v", err)
+		}
+	}
+	if merged.SaveToNotes != nil {
+		if id := fileToNotes(ctx, s, saveRuleID, merged.SaveToNotes, m); id != "" {
+			o.filed = true
 		}
 	}
 	if dest := merged.MoveToFolder; dest != "" {

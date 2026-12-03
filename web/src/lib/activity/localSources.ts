@@ -46,7 +46,9 @@ export function deriveLocalActivities(
     const since = nowMs - WINDOW_DAYS * DAY_MS;
     const out: Activity[] = [];
     const byId = new Map(notes.map((n) => [n.id, n]));
-    const visibleNote = (n: DataItem) => !n.isGroup && n.type !== 'folder' && n.type !== 'event' && !(n.title || '').trim().startsWith('.');
+    // Notes a mail rule filed from a mail stand for that mail; they are not news of their own.
+    const isMailNote = (n: DataItem) => Boolean(n.mail ?? (n.metadata as { mail?: unknown } | undefined)?.mail);
+    const visibleNote = (n: DataItem) => !n.isGroup && n.type !== 'folder' && n.type !== 'event' && !isMailNote(n) && !(n.title || '').trim().startsWith('.');
 
     // New notes: from the creation time, so merely opening an old note never shows up.
     for (const note of notes) {

@@ -135,6 +135,17 @@ describe('local activities', () => {
         expect(items[0]).toMatchObject({ type: 'note.created', title: 'Lernplan', summary: 'Erstellt', local: true, read: true });
         expect(items[0].links?.[0].target).toEqual({ type: 'note', id: 'n1' });
     });
+    it('does not announce notes that a mail rule filed for a mail', () => {
+        const items = deriveLocalActivities(
+            [
+                { id: 'm1', title: 'Klausurtermin', type: 'file', created_at: iso(now - 3600_000), mail: { message_id: 'x', account_id: 'a' } },
+                { id: 'm2', title: 'Noch eine', type: 'file', created_at: iso(now - 3600_000), metadata: { mail: { message_id: 'y' } } },
+                { id: 'n1', title: 'Eigene Notiz', type: 'file', created_at: iso(now - 3600_000) },
+            ],
+            [], [], now,
+        );
+        expect(items.map((i) => i.id)).toEqual(['local:note:created:n1']);
+    });
     it('takes edits, shares and deletes from the action log and looks titles up', () => {
         const notes = [{ id: 'n1', title: 'Lernplan', type: 'file' }, { id: 'n2', title: 'Projekt', type: 'file' }];
         const items = deriveLocalActivities(

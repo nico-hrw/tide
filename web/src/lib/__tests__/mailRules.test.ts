@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { checkExpr, describeActions, describeExpr, emptyExpr, highlightBackground } from '@/lib/mailRules';
 import { buildMailSrcDoc, hasRemoteImages, initials, proxyRemoteImages, sanitizeMailHtml, splitTextLinks } from '@/lib/mailHtml';
 import type { MailExpr } from '@/lib/mailApi';
+import { parseTideMailHref, requestOpenMail, takePendingMail } from '@/lib/mailOpenRequest';
 
 const leaf = (field: MailExpr['field'], match: MailExpr['match'], value: string): MailExpr => ({ op: 'match', field, match, value });
 
@@ -107,5 +108,48 @@ describe('mail html', () => {
         expect(initials('Prof. Schmidt')).toBe('PS');
         expect(initials('nico@x.de')).toBe('NX');
         expect(initials('')).toBe('?');
+    });
+});
+
+describe('time span condition', () => {
+    it('is described in plain language', () => {
+        expect(describeExpr(leaf('received', 'within_days', '7'))).toBe('Empfangen in den letzten 7 Tagen');
+        expect(describeExpr(leaf('received', 'within_days', '1'))).toBe('Empfangen in den letzten 1 Tag');
+        expect(describeExpr(leaf('received', 'older_than_days', '30'))).toBe('Empfangen vor mehr als 30 Tagen');
+        expect(describeExpr(leaf('received', 'after', '2026-11-01'))).toBe('Empfangen ab dem 01.11.2026');
+        expect(describeExpr(leaf('received', 'between', '2026-11-01..2026-11-30'))).toBe('Empfangen zwischen 01.11.2026 und 30.11.2026');
+    });
+    it('is checked before sending', () => {
+        expect(checkExpr(leaf('received', 'within_days', '7'))).toBeNull();
+        expect(checkExpr(leaf('received', 'within_days', '0'))).toMatch(/Tage/);
+        expect(checkExpr(leaf('received', 'within_days', 'abc'))).toMatch(/Tage/);
+        expect(checkExpr(leaf('received', 'after', ''))).toMatch(/Datum/);
+        expect(checkExpr(leaf('received', 'between', '2026-11-30..2026-11-01'))).toMatch(/Ende/);
+        expect(checkExpr(leaf('received', 'between', '2026-11-01..2026-11-30'))).toBeNull();
+    });
+    it('can be combined with text conditions', () => {
+        const e: MailExpr = { op: 'and', children: [leaf('subject', 'contains', 'klausur'), leaf('received', 'within_days', '14')] };
+        expect(describeExpr(e)).toBe('Betreff enthält „klausur“ UND Empfangen in den letzten 14 Tagen');
+        expect(checkExpr(e)).toBeNull();
+    });
+});
+
+describe('notes action', () => {
+    it('shows up in the summary of a rule', () => {
+        expect(describeActions({ save_to_notes: { safe: 'Uni', folder_id: 'f1' }, notify: true })).toBe('als Notiz ablegen, Benachrichtigung senden');
+    });
+});
+
+describe('tide://mail links', () => {
+    it('are recognised and nothing else is', () => {
+        expect(parseTideMailHref('tide://mail/abc-123_X')).toBe('abc-123_X');
+        expect(parseTideMailHref('tide://note/abc')).toBeNull();
+        expect(parseTideMailHref('tide://mail/a/b')).toBeNull();
+        expect(parseTideMailHref('https://tide://mail/abc')).toBeNull();
+    });
+    it('wait for the Mail tab until someone takes them', () => {
+        requestOpenMail('m1');
+        expect(takePendingMail()).toBe('m1');
+        expect(takePendingMail()).toBeNull();
     });
 });

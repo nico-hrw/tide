@@ -3,7 +3,7 @@
 import React from 'react';
 import { Plus, X } from 'lucide-react';
 import type { MailExpr, MailField, MailMatch } from '@/lib/mailApi';
-import { FIELD_LABELS, FIELD_ORDER, GROUP_LABELS, MATCH_LABELS, isBoolField, newCondition } from '@/lib/mailRules';
+import { FIELD_LABELS, FIELD_ORDER, GROUP_LABELS, MATCH_LABELS, TEXT_MATCHES, TIME_MATCHES, defaultTimeValue, isBoolField, isDayCountMatch, isTimeField, newCondition } from '@/lib/mailRules';
 
 /**
  * Baut den Regelbaum: WENN (x UND y) ODER NICHT z. Jede Bedingung und jede Gruppe kann mit „NICHT“ umgedreht
@@ -25,6 +25,8 @@ interface NodeProps {
 function ConditionRow({ node, onChange, onRemove }: Omit<NodeProps, 'depth'>) {
     const field = node.field ?? 'from';
     const bool = isBoolField(field);
+    const time = isTimeField(field);
+    const timeMatch = TIME_MATCHES.includes(node.match as never) ? node.match ?? 'within_days' : 'within_days';
     const set = (patch: Partial<MailExpr>) => onChange({ ...node, ...patch });
     return (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -34,14 +36,38 @@ function ConditionRow({ node, onChange, onRemove }: Omit<NodeProps, 'depth'>) {
                 value={field}
                 onChange={(e) => {
                     const next = e.target.value as MailField;
-                    set({ field: next, match: isBoolField(next) ? 'equals' : node.match === 'equals' && bool ? 'contains' : node.match ?? 'contains', value: isBoolField(next) ? 'true' : bool ? '' : node.value });
+                    if (isTimeField(next)) { set({ field: next, match: 'within_days', value: defaultTimeValue('within_days') }); return; }
+                    const wasSpecial = bool || time;
+                    set({ field: next, match: isBoolField(next) ? 'equals' : wasSpecial ? 'contains' : node.match ?? 'contains', value: isBoolField(next) ? 'true' : wasSpecial ? '' : node.value });
                 }}
             >
                 {FIELD_ORDER.map((f) => (
                     <option key={f} value={f}>{FIELD_LABELS[f]}</option>
                 ))}
             </select>
-            {bool ? (
+            {time ? (
+                <>
+                    <select aria-label="Zeitvergleich" className={matchSelect} value={timeMatch} onChange={(e) => set({ match: e.target.value as MailMatch, value: defaultTimeValue(e.target.value as MailMatch) })}>
+                        {TIME_MATCHES.map((m) => (
+                            <option key={m} value={m}>{MATCH_LABELS[m]}</option>
+                        ))}
+                    </select>
+                    {isDayCountMatch(timeMatch) ? (
+                        <>
+                            <input aria-label="Anzahl Tage" type="number" min={1} max={3650} className={`${control} w-[70px]`} value={node.value ?? ''} onChange={(e) => set({ value: e.target.value })} />
+                            <span className="text-xs text-t2-ink-2">Tagen</span>
+                        </>
+                    ) : timeMatch === 'between' ? (
+                        <>
+                            <input aria-label="Von Datum" type="date" className={control} value={(node.value ?? '').split('..')[0] ?? ''} onChange={(e) => set({ value: `${e.target.value}..${(node.value ?? '').split('..')[1] ?? e.target.value}` })} />
+                            <span className="text-xs text-t2-ink-2">und</span>
+                            <input aria-label="Bis Datum" type="date" className={control} value={(node.value ?? '').split('..')[1] ?? ''} onChange={(e) => set({ value: `${(node.value ?? '').split('..')[0] ?? e.target.value}..${e.target.value}` })} />
+                        </>
+                    ) : (
+                        <input aria-label="Datum" type="date" className={control} value={node.value ?? ''} onChange={(e) => set({ value: e.target.value })} />
+                    )}
+                </>
+            ) : bool ? (
                 <select aria-label="Wert" className={control} value={(node.value ?? 'true').toLowerCase() === 'false' ? 'false' : 'true'} onChange={(e) => set({ value: e.target.value })}>
                     <option value="true">ja</option>
                     <option value="false">nein</option>
@@ -49,7 +75,7 @@ function ConditionRow({ node, onChange, onRemove }: Omit<NodeProps, 'depth'>) {
             ) : (
                 <>
                     <select aria-label="Vergleich" className={matchSelect} value={node.match ?? 'contains'} onChange={(e) => set({ match: e.target.value as MailMatch })}>
-                        {(Object.keys(MATCH_LABELS) as MailMatch[]).map((m) => (
+                        {TEXT_MATCHES.map((m) => (
                             <option key={m} value={m}>{MATCH_LABELS[m]}</option>
                         ))}
                     </select>

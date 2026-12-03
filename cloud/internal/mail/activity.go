@@ -113,7 +113,7 @@ func MessageActivity(m *store.MailMessage, filters []store.MailFilterBadge) *db.
 // ReportNewMail reports the freshly synced mails that match a saved filter with show_in_feed as activities
 // (the older, simple filters). Rules with the action "show in feed" go through ProcessNewMail.
 func ReportNewMail(ctx context.Context, s *store.SQLiteStore, userID string, synced []*store.MailMessage) int {
-	return reportMailActivities(ctx, s, &store.MailAccount{UserID: userID}, synced, nil)
+	return reportMailActivities(ctx, s, &store.MailAccount{UserID: userID}, synced, nil, false)
 }
 
 type feedCandidate struct {
@@ -124,7 +124,7 @@ type feedCandidate struct {
 // reportMailActivities reports mails that either match a saved filter with show_in_feed or whose rule says
 // "show in feed". Mails moved to the junk folder are skipped. Only mails of the last 14 days are reported.
 // It also sends the notifications that rules asked for.
-func reportMailActivities(ctx context.Context, s *store.SQLiteStore, acc *store.MailAccount, synced []*store.MailMessage, outcomes map[string]*outcome) int {
+func reportMailActivities(ctx context.Context, s *store.SQLiteStore, acc *store.MailAccount, synced []*store.MailMessage, outcomes map[string]*outcome, notify bool) int {
 	if len(synced) == 0 {
 		return 0
 	}
@@ -151,14 +151,18 @@ func reportMailActivities(ctx context.Context, s *store.SQLiteStore, acc *store.
 		log.Printf("[MailActivity] feed lookup failed: %v", err)
 	} else {
 		for _, item := range items {
-			if isNew[item.ID] != nil {
-				add(&item.MailMessage, item.MatchedFilters)
+			if isNew[item.ID] == nil {
+				continue
 			}
+			if o := outcomes[item.ID]; o != nil && o.filed {
+				continue // lives in a notes folder now
+			}
+			add(&item.MailMessage, item.MatchedFilters)
 		}
 	}
 	// Rules with show_in_feed.
 	for id, o := range outcomes {
-		if o == nil || !o.feed || o.spam {
+		if o == nil || !o.feed || o.spam || o.filed {
 			continue
 		}
 		var badges []store.MailFilterBadge
@@ -192,7 +196,7 @@ func reportMailActivities(ctx context.Context, s *store.SQLiteStore, acc *store.
 	}
 
 	for id, o := range outcomes {
-		if o != nil && o.notify && !o.spam {
+		if notify && o != nil && o.notify && !o.spam {
 			if m := isNew[id]; m != nil && !m.IsRead {
 				reportNotification(userID, acc, m)
 			}

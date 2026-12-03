@@ -2,6 +2,7 @@ import { useDataStore, DataItem, TaskItem } from '@/store/useDataStore';
 import { apiFetch } from '@/lib/api';
 import { encryptFileV2 } from '@/lib/cryptoV2';
 import { encryptMetadata } from '@/lib/crypto';
+import { parseTideMailHref } from '@/lib/mailOpenRequest';
 
 export interface TideBundleItem {
     id: string; // The relative or reference ID inside the bundle
@@ -63,6 +64,7 @@ function isSafeLinkHref(raw: unknown): raw is string {
     const trimmed = raw.trim();
     if (!trimmed || /[\u0000-\u001F\u007F]/.test(trimmed)) return false;
     if (trimmed.startsWith('#')) return true;
+    if (parseTideMailHref(trimmed)) return true; // a mail filed into a note by a rule
     if (/^\/(?![/\\])/.test(trimmed)) return true;
     try {
         const parsed = new URL(trimmed);

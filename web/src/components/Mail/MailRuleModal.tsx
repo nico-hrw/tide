@@ -18,6 +18,8 @@ import {
 import { ensureNotificationPermission } from '@/lib/deviceNotify';
 import { checkExpr, describeActions, describeExpr, emptyExpr, HIGHLIGHT_CHOICES } from '@/lib/mailRules';
 import RuleBuilder from './RuleBuilder';
+import NotesTargetPicker from './NotesTargetPicker';
+import ApplyRulePanel from './ApplyRulePanel';
 
 interface MailRuleModalProps {
     open: boolean;
@@ -92,7 +94,8 @@ export default function MailRuleModal({ open, rule, accounts, onClose, onSaved }
 
     const save = async (e: React.FormEvent) => {
         e.preventDefault();
-        const problem = !name.trim() ? 'Bitte gib der Regel einen Namen.' : checkExpr(expr) ?? (describeActions(actions) ? null : 'Wähle mindestens eine Aktion.');
+        const noteProblem = actions.save_to_notes && (!actions.save_to_notes.safe || !actions.save_to_notes.folder_id) ? 'Wähle Workspace und Ordner für die Notizen.' : null;
+        const problem = noteProblem ?? !name.trim() ? 'Bitte gib der Regel einen Namen.' : checkExpr(expr) ?? (describeActions(actions) ? null : 'Wähle mindestens eine Aktion.');
         if (problem) { setError(problem); return; }
         setSaving(true);
         setError(null);
@@ -253,6 +256,19 @@ export default function MailRuleModal({ open, rule, accounts, onClose, onSaved }
                             <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={Boolean(actions.star)} onChange={(e) => patchActions({ star: e.target.checked })} /> Markieren (Stern)</label>
                         </div>
 
+                        <div className="space-y-2 text-xs text-t2-ink-2">
+                            <label className="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" checked={Boolean(actions.save_to_notes)} onChange={(e) => patchActions({ save_to_notes: e.target.checked ? { safe: '', folder_id: '' } : undefined })} />
+                                Als Notiz in einem Notizordner ablegen
+                            </label>
+                            {actions.save_to_notes && (
+                                <>
+                                    <NotesTargetPicker value={actions.save_to_notes} onChange={(next) => patchActions({ save_to_notes: next })} />
+                                    <p className="pl-6 text-[11px] text-t2-ink-3">Die Mail erscheint dann als Notiz mit Link zur Mail und nicht mehr einzeln im Aktivitäts-Feed. In anderen Notizen kannst du sie per @ verlinken.</p>
+                                </>
+                            )}
+                        </div>
+
                         {notifyHint && <p className="text-[11px] text-amber-600">{notifyHint}</p>}
                         {actions.notify && <p className="text-[11px] text-t2-ink-3">Die Benachrichtigung kommt, solange Tide (oder die Android-App) geöffnet ist. Einen Push bei geschlossener App gibt es noch nicht.</p>}
                         <label className="flex items-center gap-2 text-xs text-t2-ink-2 cursor-pointer">
@@ -260,8 +276,10 @@ export default function MailRuleModal({ open, rule, accounts, onClose, onSaved }
                         </label>
                     </section>
 
+                    {rule && <ApplyRulePanel key={rule.id} rule={rule} accounts={accounts} />}
+
                     <p className="rounded-lg bg-t2-sub px-3 py-2 text-xs leading-relaxed text-t2-ink-2">{summary}</p>
-                    <p className="text-[11px] text-t2-ink-3">Regeln laufen bei neuen Mails im Posteingang. Bereits vorhandene Mails bleiben unverändert.</p>
+                    <p className="text-[11px] text-t2-ink-3">Regeln laufen bei neuen Mails im Posteingang. Auf vorhandene Mails kannst du sie in der Regelliste von Hand anwenden.</p>
 
                     {error && <div role="alert" className="rounded-lg bg-red-500/15 px-3 py-2 text-xs text-red-500">{error}</div>}
 

@@ -1,4 +1,4 @@
-import type { MailExpr, MailField, MailMatch, MailRuleActions } from './mailApi';
+import type { MailExpr, MailField, MailMatch, MailRuleActions, MailTimeMatch } from './mailApi';
 
 /** Helpers for the rule builder: labels, empty trees, a plain-language summary and a client-side check. */
 
@@ -15,10 +15,11 @@ export const FIELD_LABELS: Record<MailField, string> = {
     has_attachment: 'Hat Anhang',
     is_read: 'Ist gelesen',
     is_starred: 'Ist markiert',
+    received: 'Empfangen',
 };
 
 /** Reihenfolge im Auswahlmenü. */
-export const FIELD_ORDER: MailField[] = ['from', 'from_name', 'from_address', 'to', 'subject', 'body', 'any', 'has_attachment', 'is_read', 'is_starred', 'folder'];
+export const FIELD_ORDER: MailField[] = ['from', 'from_name', 'from_address', 'to', 'subject', 'body', 'any', 'has_attachment', 'is_read', 'is_starred', 'received', 'folder'];
 
 export const MATCH_LABELS: Record<MailMatch, string> = {
     contains: 'enthält',
@@ -26,7 +27,40 @@ export const MATCH_LABELS: Record<MailMatch, string> = {
     starts_with: 'beginnt mit',
     ends_with: 'endet mit',
     regex: 'passt auf Regex',
+    within_days: 'in den letzten',
+    older_than_days: 'vor mehr als',
+    after: 'ab dem',
+    before: 'vor dem',
+    between: 'zwischen',
 };
+
+/** Vergleiche für Textfelder bzw. für die Zeitspanne „Empfangen“. */
+export const TEXT_MATCHES: MailMatch[] = ['contains', 'equals', 'starts_with', 'ends_with', 'regex'];
+export const TIME_MATCHES: MailTimeMatch[] = ['within_days', 'older_than_days', 'after', 'before', 'between'];
+
+export const isTimeField = (f: MailField | undefined): boolean => f === 'received';
+export const isDayCountMatch = (m: MailMatch | undefined): boolean => m === 'within_days' || m === 'older_than_days';
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const formatDay = (iso: string): string => (DAY_RE.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : iso);
+
+/** Standardwert für einen Zeitvergleich, wenn man ihn auswählt. */
+export function defaultTimeValue(m: MailMatch): string {
+    if (isDayCountMatch(m)) return '7';
+    const today = new Date().toISOString().slice(0, 10);
+    return m === 'between' ? `${today}..${today}` : today;
+}
+
+function describeTime(e: MailExpr): string {
+    const m = e.match ?? 'within_days';
+    const v = e.value ?? '';
+    if (isDayCountMatch(m)) return `Empfangen ${MATCH_LABELS[m]} ${v} ${v === '1' ? 'Tag' : 'Tagen'}`;
+    if (m === 'between') {
+        const [a, b] = v.split('..');
+        return `Empfangen zwischen ${formatDay(a ?? '')} und ${formatDay(b ?? '')}`;
+    }
+    return `Empfangen ${MATCH_LABELS[m]} ${formatDay(v)}`;
+}
 
 export const GROUP_LABELS = { and: 'UND', or: 'ODER', xor: 'ENTWEDER … ODER' } as const;
 
@@ -47,6 +81,7 @@ function quote(v: string): string {
 
 function describeLeaf(e: MailExpr): string {
     const field = e.field ?? 'any';
+    if (isTimeField(field)) return describeTime(e);
     if (isBoolField(field)) {
         const yes = (e.value ?? '').toLowerCase() === 'true';
         const text = { has_attachment: ['hat einen Anhang', 'hat keinen Anhang'], is_read: ['ist gelesen', 'ist ungelesen'], is_starred: ['ist markiert', 'ist nicht markiert'] }[field as 'has_attachment' | 'is_read' | 'is_starred'];
@@ -74,12 +109,26 @@ export function describeExpr(e: MailExpr, nested = false): string {
     return nested && kids.length > 1 ? `(${joined})` : joined;
 }
 
+function checkTime(e: MailExpr): string | null {
+    const m = e.match ?? 'within_days';
+    const v = (e.value ?? '').trim();
+    if (isDayCountMatch(m)) {
+        const n = Number(v);
+        return Number.isInteger(n) && n >= 1 && n <= 3650 ? null : 'Bei der Zeitspanne muss die Anzahl der Tage zwischen 1 und 3650 liegen.';
+    }
+    const days = m === 'between' ? v.split('..') : [v];
+    if (days.length !== (m === 'between' ? 2 : 1) || !days.every((d) => DAY_RE.test(d) && !Number.isNaN(Date.parse(d)))) return 'Bei der Zeitspanne fehlt ein gültiges Datum.';
+    if (m === 'between' && days[1] < days[0]) return 'Das Ende der Zeitspanne liegt vor ihrem Anfang.';
+    return null;
+}
+
 /** Prüft den Baum, bevor er gesendet wird. Gibt eine Meldung oder null zurück. */
 export function checkExpr(e: MailExpr, depth = 1): string | null {
     if (depth > 6) return 'Die Gruppen sind zu tief verschachtelt (höchstens 6 Ebenen).';
     if (e.op === 'match') {
         const field = e.field ?? 'any';
         if (isBoolField(field)) return null;
+        if (isTimeField(field)) return checkTime(e);
         if (!(e.value ?? '').trim()) return 'Eine Bedingung hat noch keinen Suchbegriff.';
         if (e.match === 'regex') {
             try {
@@ -120,6 +169,7 @@ export function describeActions(a: MailRuleActions): string {
         const h = HIGHLIGHT_CHOICES.find((c) => (a.highlight?.until_read ? c.untilRead : c.hours === a.highlight?.hours));
         parts.push(`hervorheben (${h?.label.toLowerCase() ?? `${a.highlight.hours ?? 0} h`})`);
     }
+    if (a.save_to_notes) parts.push('als Notiz ablegen');
     if (a.notify) parts.push('Benachrichtigung senden');
     if (a.show_in_feed) parts.push('im Aktivitäts-Feed zeigen');
     return parts.join(', ');

@@ -5,6 +5,7 @@ import { Loader2, Mail, Paperclip, RefreshCw, Search, Star, Trash2 } from 'lucid
 import {
     createRemoteFolder,
     deleteMailMessage,
+    applyMailRule,
     getMailMessage,
     listMailAccounts,
     listMailFilters,
@@ -24,6 +25,7 @@ import {
     type MailRule,
 } from '@/lib/mailApi';
 import { highlightBackground } from '@/lib/mailRules';
+import { OPEN_MAIL_EVENT, takePendingMail } from '@/lib/mailOpenRequest';
 import MailAccountModal from './MailAccountModal';
 import MailFilterModal from './MailFilterModal';
 import MailReader from './MailReader';
@@ -64,6 +66,7 @@ export default function MailWorkspace({ isActive }: MailWorkspaceProps) {
     const [acting, setActing] = useState(false);
     const [syncing, setSyncing] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [notice, setNotice] = useState<string | null>(null);
 
     const [accountModalOpen, setAccountModalOpen] = useState(false);
     const [editingAccount, setEditingAccount] = useState<MailAccount | null>(null);
@@ -186,6 +189,28 @@ export default function MailWorkspace({ isActive }: MailWorkspaceProps) {
         }
     };
 
+    // A `tide://mail/<id>` link in a note asks for this message.
+    useEffect(() => {
+        const openPending = () => {
+            const id = takePendingMail();
+            if (!id) return;
+            setLoadingDetail(true);
+            setError(null);
+            getMailMessage(id)
+                .then((detail) => {
+                    setSelectedMessage(detail);
+                    void loadFolders(detail.account_id);
+                    if (!detail.is_read) void updateMailMessageFlags(id, { is_read: true }).catch(() => undefined);
+                })
+                .catch(() => setError('Diese Mail wurde nicht gefunden. Vielleicht wurde sie gelöscht.'))
+                .finally(() => setLoadingDetail(false));
+        };
+        openPending(); // the tab was closed when the link was clicked
+        window.addEventListener(OPEN_MAIL_EVENT, openPending);
+        return () => window.removeEventListener(OPEN_MAIL_EVENT, openPending);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     const toggleRead = async (msg: MailMessageSummary) => {
         const next = !msg.is_read;
         await updateMailMessageFlags(msg.id, { is_read: next });
@@ -235,6 +260,22 @@ export default function MailWorkspace({ isActive }: MailWorkspaceProps) {
             removeFromList(msg.id);
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Verschieben fehlgeschlagen');
+        } finally {
+            setActing(false);
+        }
+    };
+
+    const applyRuleToMessage = async (msg: MailMessageSummary, rule: MailRule) => {
+        setActing(true);
+        setError(null);
+        setNotice(null);
+        try {
+            const r = await applyMailRule(rule.id, { messageId: msg.id });
+            setNotice(r.matched === 0 ? `„${rule.name}“ passt nicht auf diese Mail.` : `„${rule.name}“ wurde auf die Mail angewendet.`);
+            if (r.errors.length) setError(r.errors.join(' '));
+            void loadMessages();
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Regel konnte nicht angewendet werden');
         } finally {
             setActing(false);
         }
@@ -351,6 +392,7 @@ export default function MailWorkspace({ isActive }: MailWorkspaceProps) {
                     </div>
                 </div>
 
+                {notice && <div role="status" className="border-b border-t2-line-soft bg-t2-sub px-3 py-2 text-xs text-t2-ink-2">{notice}</div>}
                 {error && <div role="alert" className="border-b border-t2-line-soft bg-red-500/10 px-3 py-2 text-xs text-red-500">{error}</div>}
 
                 <div className="flex-1 divide-y divide-t2-line-soft overflow-y-auto">
@@ -432,6 +474,8 @@ export default function MailWorkspace({ isActive }: MailWorkspaceProps) {
                         onToggleStar={() => void toggleStar(selectedMessage)}
                         onDelete={() => void deleteMessage(selectedMessage)}
                         onMove={(target) => void moveMessage(selectedMessage, target)}
+                        rules={rules}
+                        onApplyRule={(rule) => void applyRuleToMessage(selectedMessage, rule)}
                     />
                 )}
             </main>

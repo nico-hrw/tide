@@ -242,6 +242,7 @@ func main() {
 	activitiesHandler := api.NewActivitiesHandler(sqliteStore).WithBroker(broker)
 	mailHandler := api.NewMailHandler(sqliteStore, masterKey)
 	mail.SetActivityPublisher(activitiesHandler)
+	mail.SetNoteWriter(api.NewMailNoteWriter(sqliteStore, blobStore, broker))
 
 	// 3. Setup Router
 	trustedProxies := parseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
