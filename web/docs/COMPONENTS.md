@@ -532,3 +532,13 @@ Known gaps vs. the old inline editor in the desktop variant: description, tags, 
 `apiFetch` spiegelt erfolgreiche GET-Antworten (so wie der Server sie liefert, zusätzlich mit dem gerätelokalen Cache-Key aus `offlineCacheCrypto` versiegelt) in IndexedDB unter `api_cache_u:<userId>:<endpoint>`; Wert enthält Zeitstempel. Fällt der Abruf aus (Netzfehler oder 502/503/504), liefert `serveFromMirror` den Stand desselben Nutzers (Header `X-Tide-Offline`, `X-Tide-Cached-At`) und feuert `tide-offline` mit `{ cachedAt }`; `CloudStatusBanner` zeigt "Offline – Stand von ...". Nie gespiegelt: Mutationen, Auth-Endpunkte, URLs mit `token=`. Ohne Nutzer-ID wird weder gespiegelt noch ausgeliefert. `clearAllSessionData` löscht den Spiegel aller Nutzer. `CloudStatusBanner` fordert still `navigator.storage.persist()` an. Schreiben offline: unverändert die bestehende `syncQueue` (keine neue Warteschlange).
 
 **Live-only (`offline: 'never'`):** Teilen, Entziehen, Share-Listen, Kontaktliste im Teilen-Dialog und die Regeldatei der Kalenderfreigaben (`createEncryptedSingletonStorage` mit `liveOnly`) rufen `apiFetch` mit `{ offline: 'never' }` auf: keine Spiegel-Antwort (auch nicht bei 502-504), keine Warteschlange mit erfundener 200-Antwort; bei Netzfehler wird der echte Fehler geworfen. Ein nicht gesendeter Revoke bleibt dadurch in `pendingRevoke` bzw. im Mention-Eintrag und wird beim nächsten Online-Lauf wiederholt.
+
+## Mail Plugin (`web/src/components/Mail/`, `web/src/hooks/useMailFeed.ts`, `web/src/lib/mailApi.ts`)
+
+| Component / Module | File | Role |
+|--------------------|------|------|
+| MailWorkspace | `web/src/components/Mail/MailWorkspace.tsx` | 3-column desktop Mail plugin: unified & per-account inbox switching, saved filters, debounced search, unread/starred/folder filters, manual sync trigger, and sandboxed HTML/text reader. |
+| MailAccountModal | `web/src/components/Mail/MailAccountModal.tsx` | Modal for adding/editing IMAP mailboxes (provider presets, connection test, color swatch, sync toggle, delete). |
+| MailFilterModal | `web/src/components/Mail/MailFilterModal.tsx` | Modal for creating/editing saved mail filters (multi-account scope, sender/subject/query/unread/starred rules, and `show_in_feed` toggle for the Activity Feed). |
+| useMailFeed | `web/src/hooks/useMailFeed.ts` | Reusable polling hook returning `{ items, filters, loading, error, refresh, markRead }` backed by `GET /api/v1/mail/feed` for embedding filtered emails into the Activity Feed. |
+| mailApi | `web/src/lib/mailApi.ts` | Typed `apiFetch` client for `/api/v1/mail/*` endpoints (accounts, sync, messages, folders, filters, feed). |

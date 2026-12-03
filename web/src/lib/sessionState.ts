@@ -70,7 +70,7 @@ export function isFileListComplete(
 }
 
 const TAB_TYPES = [
-    'file', 'calendar', 'todos', 'messages', 'ext_finance', 'profile',
+    'file', 'calendar', 'todos', 'mail', 'messages', 'ext_finance', 'profile',
     'social', 'exams', 'job_planner', 'trash', 'folders',
 ] as const;
 const CALENDAR_VIEW_MODES = ['day', 'week', 'month', 'continuous'] as const;

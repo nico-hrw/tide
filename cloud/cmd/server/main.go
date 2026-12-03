@@ -17,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/joho/godotenv"
 	"github.com/nicoh/tide/internal/api"
+	"github.com/nicoh/tide/internal/mail"
 	"github.com/nicoh/tide/internal/store"
 )
 
@@ -239,6 +240,7 @@ func main() {
 	externalHandler := api.NewExternalHandler(sqliteStore, blobStore).WithBroker(broker)
 	todosHandler := api.NewTodosHandler(sqliteStore).WithBroker(broker)
 	activitiesHandler := api.NewActivitiesHandler(sqliteStore).WithBroker(broker)
+	mailHandler := api.NewMailHandler(sqliteStore, masterKey)
 
 	// 3. Setup Router
 	trustedProxies := parseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
@@ -427,6 +429,10 @@ func main() {
 			r.Use(api.RateLimitMiddleware(apiLimiter))
 			externalHandler.RegisterRoutes(r)
 		})
+		r.Route("/mail", func(r chi.Router) {
+			r.Use(api.RateLimitMiddleware(apiLimiter))
+			mailHandler.RegisterRoutes(r)
+		})
 
 		// SSE Endpoint (Wrapped with AuthMiddleware for security)
 		r.With(api.AuthMiddleware).Get("/events", broker.ServeHTTP)
@@ -445,6 +451,9 @@ func main() {
 		quicknoteHandler.RegisterRoutes(r)
 	})
 	r.Get("/api/ws/quicknotes/{slug}", quicknoteHandler.ServeWs)
+
+	// Start background mail sync worker (every 3 minutes)
+	mail.StartSyncWorker(context.Background(), sqliteStore, masterKey, 3*time.Minute)
 
 	// Start background cleanup worker for trashed files older than 1 week
 	go func() {
