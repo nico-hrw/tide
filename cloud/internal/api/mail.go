@@ -40,6 +40,7 @@ func (h *MailHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/messages/{id}", h.GetMessage)
 	r.Patch("/messages/{id}", h.UpdateMessageFlags)
 	r.Get("/folders", h.ListFolders)
+	h.registerRuleRoutes(r)
 
 	r.Get("/filters", h.ListFilters)
 	r.Post("/filters", h.CreateFilter)
@@ -70,6 +71,8 @@ type accountPayload struct {
 	IMAPUsername string `json:"imap_username"`
 	Password     string `json:"password"`
 	SyncEnabled  *bool  `json:"sync_enabled"`
+	// LoadRemoteImages is the opt-in for images from the sender's servers.
+	LoadRemoteImages *bool `json:"load_remote_images"`
 }
 
 func (h *MailHandler) ListAccounts(w http.ResponseWriter, r *http.Request) {
@@ -82,6 +85,11 @@ func (h *MailHandler) ListAccounts(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, "Failed to list mail accounts", http.StatusInternalServerError)
 		return
+	}
+	if prefs, err := h.Store.MailAccountLoadImages(r.Context(), userID); err == nil {
+		for _, a := range accounts {
+			a.LoadRemoteImages = prefs[a.ID]
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"accounts": accounts})
 }
@@ -112,7 +120,7 @@ func (h *MailHandler) TestAccountConnection(w http.ResponseWriter, r *http.Reque
 		Password: req.Password,
 	})
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": mail.PublicError(err)})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -175,6 +183,11 @@ func (h *MailHandler) CreateAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.LoadRemoteImages != nil {
+		_ = h.Store.SetMailAccountLoadImages(r.Context(), acc.ID, *req.LoadRemoteImages)
+		acc.LoadRemoteImages = *req.LoadRemoteImages
+	}
+
 	// Trigger initial sync asynchronously so UI returns immediately
 	go func(a *store.MailAccount) {
 		_, _ = mail.SyncAccount(context.Background(), h.Store, h.MasterKey, a)
@@ -214,6 +227,16 @@ func (h *MailHandler) UpdateAccount(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(req.Color) != "" {
 		acc.Color = strings.TrimSpace(req.Color)
 	}
+	// The stored password is sent to whatever server the account points at. Pointing it somewhere else must
+	// therefore come with the password again, otherwise a hijacked session could redirect the credentials.
+	serverChanged := (strings.TrimSpace(req.IMAPHost) != "" && !strings.EqualFold(strings.TrimSpace(req.IMAPHost), acc.IMAPHost)) ||
+		(req.IMAPPort > 0 && req.IMAPPort != acc.IMAPPort) ||
+		(req.IMAPTls != nil && *req.IMAPTls != acc.IMAPTls) ||
+		(strings.TrimSpace(req.IMAPUsername) != "" && strings.TrimSpace(req.IMAPUsername) != acc.IMAPUsername)
+	if serverChanged && req.Password == "" {
+		http.Error(w, "password required when the server or user name changes", http.StatusBadRequest)
+		return
+	}
 	if strings.TrimSpace(req.IMAPHost) != "" {
 		acc.IMAPHost = strings.TrimSpace(req.IMAPHost)
 	}
@@ -241,6 +264,12 @@ func (h *MailHandler) UpdateAccount(w http.ResponseWriter, r *http.Request) {
 	if err := h.Store.UpdateMailAccount(r.Context(), acc); err != nil {
 		http.Error(w, "Failed to update account", http.StatusInternalServerError)
 		return
+	}
+	if req.LoadRemoteImages != nil {
+		_ = h.Store.SetMailAccountLoadImages(r.Context(), acc.ID, *req.LoadRemoteImages)
+	}
+	if prefs, err := h.Store.MailAccountLoadImages(r.Context(), userID); err == nil {
+		acc.LoadRemoteImages = prefs[acc.ID]
 	}
 	writeJSON(w, http.StatusOK, acc)
 }
@@ -280,9 +309,14 @@ func (h *MailHandler) SyncAccount(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to load account", http.StatusInternalServerError)
 		return
 	}
-	count, err := mail.SyncAccount(r.Context(), h.Store, h.MasterKey, acc)
+	folder := strings.TrimSpace(r.URL.Query().Get("folder"))
+	if folder != "" && !mail.ValidFolderName(folder) && !strings.EqualFold(folder, "INBOX") {
+		http.Error(w, "Invalid folder", http.StatusBadRequest)
+		return
+	}
+	count, err := mail.SyncFolder(r.Context(), h.Store, h.MasterKey, acc, folder)
 	if err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]any{"synced": 0, "error": err.Error()})
+		writeJSON(w, http.StatusBadGateway, map[string]any{"synced": 0, "error": mail.PublicError(err)})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"synced": count})
@@ -307,7 +341,7 @@ func (h *MailHandler) SyncAllAccounts(w http.ResponseWriter, r *http.Request) {
 		}
 		n, err := mail.SyncAccount(r.Context(), h.Store, h.MasterKey, acc)
 		if err != nil {
-			errs = append(errs, acc.Label+": "+err.Error())
+			errs = append(errs, acc.Label+": "+mail.PublicError(err))
 		} else {
 			total += n
 		}
@@ -359,6 +393,7 @@ func (h *MailHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to list messages", http.StatusInternalServerError)
 		return
 	}
+	_ = h.Store.AttachMailMarks(r.Context(), msgs)
 	writeJSON(w, http.StatusOK, map[string]any{"messages": msgs})
 }
 
@@ -378,6 +413,7 @@ func (h *MailHandler) GetMessage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to load message", http.StatusInternalServerError)
 		return
 	}
+	_ = h.Store.AttachMailMarks(r.Context(), []*store.MailMessage{msg})
 	writeJSON(w, http.StatusOK, msg)
 }
 

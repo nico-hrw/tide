@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"mime"
 	"net"
 	"regexp"
@@ -47,8 +49,11 @@ func dialIMAP(ctx context.Context, cfg ConnectionConfig) (*imapclient.Client, er
 			port = 143
 		}
 	}
+	if err := validateTarget(ctx, cfg.Host, port); err != nil {
+		return nil, err
+	}
 	addr := net.JoinHostPort(cfg.Host, fmt.Sprintf("%d", port))
-	dialer := &net.Dialer{Timeout: 15 * time.Second}
+	dialer := &net.Dialer{Timeout: 15 * time.Second, Control: guardControl}
 	if d, ok := ctx.Deadline(); ok {
 		dialer.Deadline = d
 	}
@@ -61,18 +66,20 @@ func dialIMAP(ctx context.Context, cfg ConnectionConfig) (*imapclient.Client, er
 		WordDecoder: &mime.WordDecoder{CharsetReader: charset.Reader},
 	}
 
+	// Credentials only ever travel over TLS: implicit TLS, or STARTTLS with no fallback to plain text.
 	var client *imapclient.Client
 	var err error
 	if cfg.UseTLS {
 		client, err = imapclient.DialTLS(addr, opts)
 	} else {
 		client, err = imapclient.DialStartTLS(addr, opts)
-		if err != nil {
-			client, err = imapclient.DialInsecure(addr, opts)
-		}
 	}
 	if err != nil {
-		return nil, fmt.Errorf("imap dial failed: %w", err)
+		if errors.Is(err, ErrBlockedHost) {
+			return nil, ErrBlockedHost
+		}
+		log.Printf("[Mail] dial %s failed: %v", addr, err)
+		return nil, ErrUnreachable
 	}
 	if err := client.Login(cfg.Username, cfg.Password).Wait(); err != nil {
 		_ = client.Close()
@@ -97,15 +104,23 @@ func TestConnection(ctx context.Context, cfg ConnectionConfig) error {
 	return nil
 }
 
-// SyncAccount fetches new messages from INBOX and stores them in SQLite.
+// SyncAccount fetches new messages from INBOX, stores them and applies the user's rules.
 func SyncAccount(ctx context.Context, s *store.SQLiteStore, masterKey []byte, acc *store.MailAccount) (int, error) {
+	return SyncFolder(ctx, s, masterKey, acc, "INBOX")
+}
+
+// SyncFolder fetches new messages of one folder. Rules only run for INBOX (that is where mail arrives).
+func SyncFolder(ctx context.Context, s *store.SQLiteStore, masterKey []byte, acc *store.MailAccount, folder string) (int, error) {
+	if folder == "" {
+		folder = "INBOX"
+	}
 	password, err := DecryptSecret(masterKey, acc.EncryptedPassword)
 	if err != nil {
 		_ = s.UpdateMailAccountSyncStatus(ctx, acc.ID, time.Now().UTC(), "failed to decrypt credentials")
 		return 0, err
 	}
 
-	tctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	tctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 
 	client, err := dialIMAP(tctx, ConnectionConfig{
@@ -116,12 +131,13 @@ func SyncAccount(ctx context.Context, s *store.SQLiteStore, masterKey []byte, ac
 		Password: password,
 	})
 	if err != nil {
-		_ = s.UpdateMailAccountSyncStatus(ctx, acc.ID, time.Now().UTC(), err.Error())
+		_ = s.UpdateMailAccountSyncStatus(ctx, acc.ID, time.Now().UTC(), PublicError(err))
 		return 0, err
 	}
 	defer client.Close()
 
-	mbox, err := client.Select("INBOX", &imap.SelectOptions{ReadOnly: true}).Wait()
+	// Read-write, because rules may move messages or set flags.
+	mbox, err := client.Select(folder, nil).Wait()
 	if err != nil {
 		_ = s.UpdateMailAccountSyncStatus(ctx, acc.ID, time.Now().UTC(), err.Error())
 		return 0, err
@@ -133,7 +149,7 @@ func SyncAccount(ctx context.Context, s *store.SQLiteStore, masterKey []byte, ac
 		return 0, nil
 	}
 
-	maxUID, err := s.GetMaxMailUID(ctx, acc.ID, "INBOX")
+	maxUID, err := s.GetMaxMailUID(ctx, acc.ID, folder)
 	if err != nil {
 		return 0, err
 	}
@@ -173,7 +189,9 @@ func SyncAccount(ctx context.Context, s *store.SQLiteStore, masterKey []byte, ac
 		if uint32(buf.UID) <= maxUID && maxUID > 0 {
 			continue
 		}
-		msg := bufferToMailMessage(acc, "INBOX", buf, bodySection)
+		msg := bufferToMailMessage(acc, folder, buf, bodySection)
+		msg.AccountLabel = acc.Label
+		msg.AccountColor = acc.Color
 		parsed = append(parsed, msg)
 	}
 
@@ -182,7 +200,9 @@ func SyncAccount(ctx context.Context, s *store.SQLiteStore, masterKey []byte, ac
 		return 0, err
 	}
 
-	ReportNewMail(ctx, s, acc.UserID, parsed)
+	if folder == "INBOX" {
+		ProcessNewMail(ctx, s, &clientActions{client: client}, acc, parsed)
+	}
 
 	_ = s.UpdateMailAccountSyncStatus(ctx, acc.ID, time.Now().UTC(), "")
 	_ = client.Logout().Wait()

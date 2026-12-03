@@ -25,6 +25,8 @@ type MailAccount struct {
 	LastSyncAt        *time.Time `json:"last_sync_at,omitempty"`
 	LastError         string     `json:"last_error,omitempty"`
 	UnreadCount       int        `json:"unread_count"`
+	// LoadRemoteImages is the opt-in for images from the sender's servers (off by default, set via mail_account_prefs).
+	LoadRemoteImages  bool       `json:"load_remote_images"`
 	CreatedAt         time.Time  `json:"created_at"`
 	UpdatedAt         time.Time  `json:"updated_at"`
 }
@@ -51,6 +53,9 @@ type MailMessage struct {
 	IsStarred      bool      `json:"is_starred"`
 	HasAttachments bool      `json:"has_attachments"`
 	CreatedAt      time.Time `json:"created_at"`
+	// Set by AttachMailMarks: a rule highlighted this mail and the highlight is still active.
+	Highlighted    bool      `json:"highlighted,omitempty"`
+	HighlightColor string    `json:"highlight_color,omitempty"`
 }
 
 // MailQuery defines filter and search parameters for listing cached messages.

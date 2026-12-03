@@ -12,6 +12,7 @@ import (
 type fakePublisher struct {
 	created, updated int
 	deleted          []string
+	notifications    []Notification
 }
 
 func (f *fakePublisher) PublishActivity(_ string, _ *db.Activity, created bool) {
@@ -22,6 +23,9 @@ func (f *fakePublisher) PublishActivity(_ string, _ *db.Activity, created bool) 
 	}
 }
 func (f *fakePublisher) PublishActivityDeleted(_, id string) { f.deleted = append(f.deleted, id) }
+func (f *fakePublisher) PublishNotification(_ string, n Notification) {
+	f.notifications = append(f.notifications, n)
+}
 
 func TestMailActivities(t *testing.T) {
 	ctx := context.Background()

@@ -24,10 +24,22 @@ const (
 	activityGroupPrefix = "mail-account:"
 )
 
-// ActivityPublisher pushes feed changes to open clients (implemented by the activities API handler).
+// Notification is a push notification for the user's devices (Android app, browser).
+type Notification struct {
+	Title  string `json:"title"`
+	Body   string `json:"body"`
+	Source string `json:"source"`
+	// Link is the Tide view that opens when the notification is tapped (e.g. "mail").
+	Link string `json:"link,omitempty"`
+	// Tag lets a device replace an earlier notification about the same thing.
+	Tag string `json:"tag,omitempty"`
+}
+
+// ActivityPublisher pushes feed changes and notifications to open clients (implemented by the activities API handler).
 type ActivityPublisher interface {
 	PublishActivity(userID string, a *db.Activity, created bool)
 	PublishActivityDeleted(userID, activityID string)
+	PublishNotification(userID string, n Notification)
 }
 
 var publisher ActivityPublisher
@@ -98,36 +110,92 @@ func MessageActivity(m *store.MailMessage, filters []store.MailFilterBadge) *db.
 	}
 }
 
-// ReportNewMail reports the freshly synced mails that match a saved filter with show_in_feed as activities.
-// Only mails of the last 14 days are reported. It returns how many activities were created or updated.
+// ReportNewMail reports the freshly synced mails that match a saved filter with show_in_feed as activities
+// (the older, simple filters). Rules with the action "show in feed" go through ProcessNewMail.
 func ReportNewMail(ctx context.Context, s *store.SQLiteStore, userID string, synced []*store.MailMessage) int {
+	return reportMailActivities(ctx, s, &store.MailAccount{UserID: userID}, synced, nil)
+}
+
+type feedCandidate struct {
+	msg     *store.MailMessage
+	filters []store.MailFilterBadge
+}
+
+// reportMailActivities reports mails that either match a saved filter with show_in_feed or whose rule says
+// "show in feed". Mails moved to the junk folder are skipped. Only mails of the last 14 days are reported.
+// It also sends the notifications that rules asked for.
+func reportMailActivities(ctx context.Context, s *store.SQLiteStore, acc *store.MailAccount, synced []*store.MailMessage, outcomes map[string]*outcome) int {
 	if len(synced) == 0 {
 		return 0
 	}
-	isNew := make(map[string]bool, len(synced))
+	userID := acc.UserID
+	isNew := make(map[string]*store.MailMessage, len(synced))
 	for _, m := range synced {
-		isNew[m.ID] = true
-	}
-	items, err := s.ListMailFeed(ctx, userID, store.MailFeedQuery{Limit: 100})
-	if err != nil {
-		log.Printf("[MailActivity] feed lookup failed: %v", err)
-		return 0
+		isNew[m.ID] = m
 	}
 	cutoff := time.Now().UTC().Add(-activityWindow)
-	reported := 0
-	for _, item := range items {
-		if !isNew[item.ID] || item.ReceivedAt.Before(cutoff) {
+
+	cands := map[string]*feedCandidate{}
+	order := []string{}
+	add := func(m *store.MailMessage, badges []store.MailFilterBadge) {
+		if c, ok := cands[m.ID]; ok {
+			c.filters = append(c.filters, badges...)
+			return
+		}
+		cands[m.ID] = &feedCandidate{msg: m, filters: badges}
+		order = append(order, m.ID)
+	}
+
+	// Saved filters with show_in_feed (these read the cached messages, so moved mails are gone already).
+	if items, err := s.ListMailFeed(ctx, userID, store.MailFeedQuery{Limit: 100}); err != nil {
+		log.Printf("[MailActivity] feed lookup failed: %v", err)
+	} else {
+		for _, item := range items {
+			if isNew[item.ID] != nil {
+				add(&item.MailMessage, item.MatchedFilters)
+			}
+		}
+	}
+	// Rules with show_in_feed.
+	for id, o := range outcomes {
+		if o == nil || !o.feed || o.spam {
 			continue
 		}
-		a := MessageActivity(&item.MailMessage, item.MatchedFilters)
+		var badges []store.MailFilterBadge
+		for _, name := range o.rules {
+			badges = append(badges, store.MailFilterBadge{Name: name})
+		}
+		if m := isNew[id]; m != nil {
+			add(m, badges)
+		}
+	}
+
+	reported := 0
+	for _, id := range order {
+		c := cands[id]
+		if c.msg.ReceivedAt.Before(cutoff) {
+			continue
+		}
+		if c.msg.AccountLabel == "" {
+			c.msg.AccountLabel = acc.Label
+		}
+		a := MessageActivity(c.msg, c.filters)
 		created, err := s.UpsertActivity(ctx, userID, a, true)
 		if err != nil {
-			log.Printf("[MailActivity] report %s failed: %v", item.ID, err)
+			log.Printf("[MailActivity] report %s failed: %v", id, err)
 			continue
 		}
 		reported++
 		if publisher != nil {
 			publisher.PublishActivity(userID, a, created)
+		}
+	}
+
+	for id, o := range outcomes {
+		if o != nil && o.notify && !o.spam {
+			if m := isNew[id]; m != nil && !m.IsRead {
+				reportNotification(userID, acc, m)
+			}
 		}
 	}
 	return reported
@@ -158,5 +226,16 @@ func RemoveAccountActivities(ctx context.Context, s *store.SQLiteStore, userID, 
 		for _, id := range ids {
 			publisher.PublishActivityDeleted(userID, id)
 		}
+	}
+}
+
+// RemoveMessageActivity retracts the activity card of a mail that was deleted or moved away.
+func RemoveMessageActivity(ctx context.Context, s *store.SQLiteStore, userID, messageID string) {
+	id, err := s.DeleteActivityByExternalID(ctx, userID, ActivitySource, messageID)
+	if err != nil {
+		return
+	}
+	if publisher != nil {
+		publisher.PublishActivityDeleted(userID, id)
 	}
 }

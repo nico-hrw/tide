@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/nicoh/tide/internal/db"
+	"github.com/nicoh/tide/internal/mail"
 	"github.com/nicoh/tide/internal/store"
 )
 
@@ -53,6 +54,11 @@ func (h *ActivitiesHandler) PublishActivity(userID string, a *db.Activity, creat
 		eventType = "activity_created"
 	}
 	h.broadcast(userID, map[string]interface{}{"type": eventType, "activity_id": a.ID, "activity": a})
+}
+
+// PublishNotification sends a push notification to the user's devices (the Android app, open browser tabs).
+func (h *ActivitiesHandler) PublishNotification(userID string, n mail.Notification) {
+	h.broadcast(userID, map[string]interface{}{"type": "notification", "notification": n})
 }
 
 // PublishActivityDeleted tells open clients that an activity is gone.

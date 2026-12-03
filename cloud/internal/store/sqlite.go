@@ -426,6 +426,9 @@ func (s *SQLiteStore) migrate() error {
 	if err := s.initActivitiesSchema(); err != nil {
 		return err
 	}
+	if err := s.initMailRulesSchema(); err != nil {
+		return err
+	}
 
 	return nil
 }
