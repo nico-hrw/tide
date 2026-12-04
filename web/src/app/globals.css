@@ -673,6 +673,8 @@ ul[data-type="taskList"] li>div>p {
 
 /* Heading numbering (setting "Überschriften nummerieren"). Counters only change the display. */
 /* Numbers come from data-hnum (set in Editor.tsx), not from CSS counters: counters reset per block wrapper. */
+/* A gutter inside the editor, so the numbers are not cut off by the page. */
+.heading-numbered .ProseMirror { padding-left: 2.4em; }
 /* The number hangs in the left margin (absolute), so the heading text never moves.
    The editor wrapper clips horizontally (overflow-x-hidden); lift that clip so the margin number shows. */
 .heading-numbered .overflow-x-hidden { overflow-x: visible; }
@@ -1015,6 +1017,9 @@ span.task-mention-pill,
 .ProseMirror h3:first-child { margin-top: 0; }
 
 /* Quotes (typed as "> " or from the toolbar). The CSS reset removed all styling, so the quote is drawn here. */
+/* Read-only notes: text can still be selected and copied, just not changed. */
+.ProseMirror[contenteditable="false"] { user-select: text; -webkit-user-select: text; cursor: text; }
+
 .ProseMirror blockquote {
     margin: 0.6em 0;
     padding: 0.1em 0 0.1em 1em;

@@ -859,7 +859,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
                                                     initialContent={editorContent}
                                                     dek={activeFileKey}
                                                     keyEpoch={useActiveNoteStore.getState().keyEpoch || 1}
-                                                    editable={(files.find(f => f.id === activeNoteId) as any)?.permission !== 'view' && !readOnlyNote}
+                                                    editable={(files.find(f => f.id === activeNoteId) as any)?.permission !== 'view' && !readOnlyNote && !(files.find(f => f.id === activeNoteId) as any)?.metadata?.readonly}
                                                     onEditorReady={handleEditorReadyWrapper}
                                                     onChange={handleEditorChangeWrapper}
                                                     onLinkClick={handleMagicLinkClick}

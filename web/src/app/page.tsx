@@ -59,6 +59,7 @@ interface ExtendedDecryptedFile extends DecryptedFile {
 }
 
 import { clearMentionShares } from "@/store/useMentionShareStore";
+import { SidebarRail, RAIL_WIDTH } from "@/components/Layout/SidebarRail";
 import { handleSignOut } from "@/components/Layout/sidebar/SidebarUserMenu";
 
 function getInitialTabs(): Tab[] {
@@ -105,6 +106,9 @@ export default function Dashboard() {
     const { width: sidebarWidth, isCollapsed: isSidebarCollapsed, toggleCollapse: toggleSidebarCollapse, startDragging: startSidebarDrag } =
         useSplitViewDrag({ defaultWidth: 256, minWidth: 200, maxWidth: 400, storageKey: "tide_sidebar_width", breakpoint: 1024 });
     const isSidebarOpen = !isSidebarCollapsed;
+    // While the mail page is open the sidebar becomes an icon rail (hover expands it), so mail gets the room.
+    const [railHover, setRailHover] = useState(false);
+    const railMode = activeTabId === "mail" && isSidebarOpen;
 
     const [showBackups, setShowBackups] = useState(false);
     const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null);
@@ -492,11 +496,23 @@ export default function Dashboard() {
                     themes={mobileThemes} />
             ) : (
                 <>
-                    <div style={{ width: shouldShowSidebar ? `${sidebarWidth}px` : "0px" }}
+                    <div style={{ width: railMode ? `${RAIL_WIDTH}px` : shouldShowSidebar ? `${sidebarWidth}px` : "0px" }}
+                        onMouseEnter={railMode ? () => setRailHover(true) : undefined}
+                        onMouseLeave={railMode ? () => setRailHover(false) : undefined}
                         className={`hidden md:flex flex-col h-full bg-[var(--sidebar-bg)] border-r border-[var(--border-color)] shrink-0 z-[100] transition-[width,opacity] duration-300 ease-in-out relative ${
                             shouldShowSidebar ? "opacity-100 overflow-visible" : "opacity-0 border-r-0 pointer-events-none overflow-hidden"
                         }`}>
-                        <div style={{ width: `${sidebarWidth}px` }} className="h-full flex flex-col shrink-0">
+                        {railMode && (
+                            <div className={`absolute inset-y-0 left-0 transition-opacity duration-300 ${railHover ? "opacity-0 pointer-events-none" : "opacity-100"}`}>
+                                <SidebarRail activeTabId={activeTabId} onSelect={(id) => (id === "home" ? setActiveTabId("home") : handleTabSelect(id, id as Tab["type"]))}
+                                    onSettings={() => setSettingsModalOpen(true)} />
+                            </div>
+                        )}
+                        {/* In rail mode the full sidebar floats over the page on hover, so the mail view keeps its width. */}
+                        <div style={{ width: `${sidebarWidth}px` }}
+                            className={railMode
+                                ? `absolute inset-y-0 left-0 z-[120] bg-[var(--sidebar-bg)] shadow-xl border-r border-[var(--border-color)] transition-[opacity,transform] duration-300 ease-in-out ${railHover ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-2 pointer-events-none"}`
+                                : "h-full flex flex-col shrink-0"}>
                             <Sidebar userProfile={userProfile || undefined} files={sidebarFiles} onFileSelect={handleFileSelect}
                                 onNewNote={handleNewNote} onNewCanvasNote={handleNewCanvasNote} onDeleteNote={handleDeleteNote}
                                 onRenameNote={handleRenameNote} onToggleVisibility={handleToggleVisibility} onShare={handleShare}

@@ -53,7 +53,7 @@ func (w *MailNoteWriter) CreateMailNote(ctx context.Context, userID string, n ma
 	}
 	safe := normSafeName(n.Safe)
 	meta := map[string]interface{}{
-		"title": title, "unencrypted": true, "author": "mail", "safe": safe, "icon": "✉️",
+		"title": title, "unencrypted": true, "author": "mail", "safe": safe, "icon": "✉️", "readonly": true,
 		"mail": map[string]string{"message_id": n.MessageID, "account_id": n.AccountID},
 	}
 	metaBytes, _ := json.Marshal(meta)

@@ -2,6 +2,7 @@ package mail
 
 import (
 	"bytes"
+	"encoding/base64"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -24,6 +25,10 @@ import (
 
 const (
 	maxBodyBytes      = 256 * 1024
+	// The HTML body of a mail is shown in full; only a very large one is cut.
+	maxHTMLBodyBytes = 8 * 1024 * 1024
+	// Inline pictures (cid:) are embedded in the HTML as data URIs, up to this size each.
+	maxInlineImageBytes = 3 * 1024 * 1024
 	initialFetchLimit = 100
 	maxSnippetLen     = 240
 )
@@ -327,11 +332,13 @@ func parseMIMEBody(raw []byte) (textBody, htmlBody string, hasAttachments bool) 
 	mr, err := gomail.CreateReader(bytes.NewReader(raw))
 	if err != nil {
 		s := string(raw)
-		if len(s) > maxBodyBytes {
-			s = s[:maxBodyBytes]
+		if len(s) > maxHTMLBodyBytes {
+			s = s[:maxHTMLBodyBytes]
 		}
 		return strings.TrimSpace(s), "", false
 	}
+	// Inline pictures by Content-ID, so that cid: references in the HTML can be resolved.
+	cidImages := map[string]string{}
 	for {
 		p, err := mr.NextPart()
 		if err == io.EOF {
@@ -343,7 +350,15 @@ func parseMIMEBody(raw []byte) (textBody, htmlBody string, hasAttachments bool) 
 		switch h := p.Header.(type) {
 		case *gomail.InlineHeader:
 			ct, _, _ := h.ContentType()
-			b, _ := io.ReadAll(io.LimitReader(p.Body, maxBodyBytes))
+			if strings.HasPrefix(ct, "image/") && ct != "image/svg+xml" {
+				cid := strings.Trim(strings.TrimSpace(p.Header.Get("Content-Id")), "<>")
+				b, _ := io.ReadAll(io.LimitReader(p.Body, maxInlineImageBytes+1))
+				if cid != "" && len(b) > 0 && len(b) <= maxInlineImageBytes {
+					cidImages[cid] = "data:" + ct + ";base64," + base64.StdEncoding.EncodeToString(b)
+				}
+				continue
+			}
+			b, _ := io.ReadAll(io.LimitReader(p.Body, maxHTMLBodyBytes))
 			s := strings.TrimSpace(string(b))
 			if strings.HasPrefix(ct, "text/plain") && textBody == "" {
 				textBody = s
@@ -355,7 +370,25 @@ func parseMIMEBody(raw []byte) (textBody, htmlBody string, hasAttachments bool) 
 			_, _ = io.Copy(io.Discard, p.Body)
 		}
 	}
+	if htmlBody != "" && len(cidImages) > 0 {
+		htmlBody = resolveCIDImages(htmlBody, cidImages)
+	}
 	return textBody, htmlBody, hasAttachments
+}
+
+var cidRefRE = regexp.MustCompile(`(?i)cid:([^"'\s>)]+)`)
+
+// resolveCIDImages replaces cid: references with the embedded picture; unknown ones are left alone.
+func resolveCIDImages(html string, images map[string]string) string {
+	return cidRefRE.ReplaceAllStringFunc(html, func(m string) string {
+		id := strings.TrimPrefix(strings.ToLower(m), "cid:")
+		for k, v := range images {
+			if strings.ToLower(k) == id {
+				return v
+			}
+		}
+		return m
+	})
 }
 
 func makeSnippet(textBody, htmlBody string) string {
