@@ -346,7 +346,7 @@ func (h *MailHandler) TestRule(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": strings.TrimPrefix(err.Error(), mail.ErrInvalidRule.Error()+": ")})
 		return
 	}
-	msgs, err := h.Store.RecentMailMessages(r.Context(), userID, 200)
+	msgs, err := h.Store.RecentMailMessagesFor(r.Context(), userID, p.AccountIDs, 200)
 	if err != nil {
 		http.Error(w, "Failed to load messages", http.StatusInternalServerError)
 		return

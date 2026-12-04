@@ -92,6 +92,20 @@ export default function MailRuleModal({ open, rule, accounts, onClose, onSaved }
         }
     };
 
+    /** Saves the dialog's current state in place; returns a problem text or null. */
+    const saveDraft = async (): Promise<string | null> => {
+        if (!rule) return 'Speichere die Regel zuerst.';
+        const problem = checkExpr(expr) ?? (actions.save_to_notes && (!actions.save_to_notes.safe || !actions.save_to_notes.folder_id) ? 'Wähle Workspace und Ordner für die Notizen.' : null);
+        if (problem) return problem;
+        try {
+            await updateMailRule(rule.id, { name: name.trim() || rule.name, color, account_ids: accountIds, expression: expr, actions, stop_processing: stop });
+            onSaved();
+            return null;
+        } catch (err) {
+            return err instanceof Error ? err.message : 'Regel konnte nicht gespeichert werden';
+        }
+    };
+
     const save = async (e: React.FormEvent) => {
         e.preventDefault();
         const noteProblem = actions.save_to_notes && (!actions.save_to_notes.safe || !actions.save_to_notes.folder_id) ? 'Wähle Workspace und Ordner für die Notizen.' : null;
@@ -276,7 +290,7 @@ export default function MailRuleModal({ open, rule, accounts, onClose, onSaved }
                         </label>
                     </section>
 
-                    {rule && <ApplyRulePanel key={rule.id} rule={rule} accounts={accounts} />}
+                    {rule && <ApplyRulePanel key={rule.id} rule={rule} accounts={accounts} beforeApply={saveDraft} />}
 
                     <p className="rounded-lg bg-t2-sub px-3 py-2 text-xs leading-relaxed text-t2-ink-2">{summary}</p>
                     <p className="text-[11px] text-t2-ink-3">Regeln laufen bei neuen Mails im Posteingang. Auf vorhandene Mails kannst du sie in der Regelliste von Hand anwenden.</p>

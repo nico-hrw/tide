@@ -246,16 +246,32 @@ func (s *SQLiteStore) SetMailAccountLoadImages(ctx context.Context, accountID st
 
 // RecentMailMessages returns the newest cached messages of a user (with bodies), used to try a rule.
 func (s *SQLiteStore) RecentMailMessages(ctx context.Context, userID string, limit int) ([]*MailMessage, error) {
+	return s.RecentMailMessagesFor(ctx, userID, nil, limit)
+}
+
+// RecentMailMessagesFor is RecentMailMessages limited to some mailboxes (none given: all of them).
+func (s *SQLiteStore) RecentMailMessagesFor(ctx context.Context, userID string, accountIDs []string, limit int) ([]*MailMessage, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
+	filter := ""
+	args := []any{userID}
+	if len(accountIDs) > 0 {
+		marks := make([]string, len(accountIDs))
+		for i, id := range accountIDs {
+			marks[i] = "?"
+			args = append(args, id)
+		}
+		filter = " AND m.account_id IN (" + strings.Join(marks, ",") + ")"
+	}
+	args = append(args, limit)
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT m.id, m.user_id, m.account_id, COALESCE(a.label, ''), COALESCE(a.color, '#3B82F6'),
 			m.folder, m.uid, m.message_id, m.subject, m.from_name, m.from_address,
 			m.to_addresses, m.snippet, m.body_text, m.body_html, m.received_at,
 			m.is_read, m.is_starred, m.has_attachments, m.created_at
 		FROM mail_messages m LEFT JOIN mail_accounts a ON a.id = m.account_id
-		WHERE m.user_id = ? ORDER BY m.received_at DESC LIMIT ?`, userID, limit)
+		WHERE m.user_id = ?`+filter+` ORDER BY m.received_at DESC LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}
