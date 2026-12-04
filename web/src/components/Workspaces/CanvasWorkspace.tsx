@@ -5,6 +5,7 @@ import { notifyError } from '@/lib/feedback';
 import dynamic from 'next/dynamic';
 import { GraduationCap, Copy, Download, MoreHorizontal, UploadCloud, Share2, Sigma } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { useReadOnlyNote } from '@/lib/readOnlyNotes';
 import { useDataStore } from '@/store/useDataStore';
 import { useActiveNoteStore } from '@/store/activeNoteStore';
 import { getTranslation } from '@/lib/i18n';
@@ -336,6 +337,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
     const [showNoteSettingsMenu, setShowNoteSettingsMenu] = useState(false);
     const settingsMenu = usePresence(showNoteSettingsMenu, 160);
     const paperPattern = useDataStore((s) => s.paperPattern);
+    const readOnlyNote = useReadOnlyNote(activeNoteId);
 
     // An inline image asked to float: it becomes a canvas element anchored to its paragraph.
     useEffect(() => {
@@ -857,7 +859,7 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
                                                     initialContent={editorContent}
                                                     dek={activeFileKey}
                                                     keyEpoch={useActiveNoteStore.getState().keyEpoch || 1}
-                                                    editable={(files.find(f => f.id === activeNoteId) as any)?.permission !== 'view'}
+                                                    editable={(files.find(f => f.id === activeNoteId) as any)?.permission !== 'view' && !readOnlyNote}
                                                     onEditorReady={handleEditorReadyWrapper}
                                                     onChange={handleEditorChangeWrapper}
                                                     onLinkClick={handleMagicLinkClick}
