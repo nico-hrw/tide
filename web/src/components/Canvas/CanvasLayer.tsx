@@ -365,6 +365,35 @@ export default function CanvasLayer({
         handleBind(id, rect);
     }, [pendingBindBlockId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // While choosing an anchor, a click on any line, heading, list item or floating element sets it.
+    // Captured on the document so the editor does not take the click.
+    useEffect(() => {
+        if (pendingBindBlockId !== '__pending_rebind__') return;
+        const onClick = (e: MouseEvent) => {
+            const target = e.target as HTMLElement | null;
+            if (!target || target.closest('[role="menu"]')) return;
+            const element = target.closest<HTMLElement>('[data-element-id]');
+            const block = element ? null : target.closest<HTMLElement>('[data-block-id]');
+            const host = element ?? block;
+            if (!host) return;
+            const id = element ? element.getAttribute('data-element-id') : block?.getAttribute('data-block-id');
+            if (!id) return;
+            e.preventDefault();
+            e.stopPropagation();
+            void handleBind(id, host.getBoundingClientRect());
+        };
+        document.addEventListener('click', onClick, true);
+        return () => document.removeEventListener('click', onClick, true);
+    }, [pendingBindBlockId, handleBind]);
+
+    // Last pointer position: pasted images are placed where the pointer is.
+    const lastPointer = useRef({ x: 0, y: 0 });
+    useEffect(() => {
+        const onMove = (e: PointerEvent) => { lastPointer.current = { x: e.clientX, y: e.clientY }; };
+        window.addEventListener('pointermove', onMove, { passive: true });
+        return () => window.removeEventListener('pointermove', onMove);
+    }, []);
+
     const handleRequestRebind = useCallback((elementId: string, elementRect: DOMRect | null) => {
         rebindTarget.current = { id: elementId, rect: elementRect };
         window.dispatchEvent(new CustomEvent('canvas:requestRebind', { detail: { elementId } }));
@@ -491,7 +520,7 @@ export default function CanvasLayer({
             }
             if (!images.length) return;
             e.preventDefault();
-            for (const f of images) await uploadImage(f);
+            for (const f of images) await uploadImage(f, lastPointer.current.x, lastPointer.current.y);
         };
         window.addEventListener('paste', handlePaste);
         return () => window.removeEventListener('paste', handlePaste);
@@ -622,7 +651,7 @@ export default function CanvasLayer({
             {/* Binding mode toast */}
             {isBindingMode && (
                 <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] px-4 py-2 rounded-full bg-t2-ink text-t2-bg text-sm shadow-xl pointer-events-none">
-                    {rebindTarget.current ? 'Select text → Connect to change anchor · Esc to cancel' : 'Click an image to connect it · Esc to cancel'}
+                    {rebindTarget.current ? 'Klicke eine Zeile, Überschrift, Liste oder ein Element als neuen Anker · Esc bricht ab' : 'Klicke ein Element, um es zu verbinden · Esc bricht ab'}
                 </div>
             )}
         </div>

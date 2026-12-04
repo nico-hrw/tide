@@ -3,6 +3,7 @@ import { ReactNodeViewRenderer, NodeViewWrapper } from '@tiptap/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { Move, Trash2 } from 'lucide-react';
 import { loadNoteImage } from '@/lib/noteImageAssets';
+import { ElementMenu, ElementMenuItem, ElementMenuSeparator } from '@/components/Canvas/ElementMenu';
 
 /** Props the node view needs from TipTap (typed here so no `any` is added). */
 interface ImageNodeViewProps {
@@ -181,19 +182,11 @@ const ImageNodeView = ({ node, updateAttributes, selected, getPos, editor, delet
             }}
         >
             {menu && (
-                <div
-                    className="fixed z-[10000] rounded-xl overflow-hidden shadow-2xl border border-white/20"
-                    style={{ left: menu.x, top: menu.y, minWidth: 170, background: 'rgba(20,20,30,0.93)', backdropFilter: 'blur(14px)' }}
-                    contentEditable={false}
-                    onMouseLeave={() => setMenu(null)}
-                >
-                    <button type="button" className="w-full text-left px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 flex items-center gap-2 cursor-pointer" onClick={(e) => { e.stopPropagation(); floatFree(); }}>
-                        <Move size={13} /> Frei schweben
-                    </button>
-                    <button type="button" className="w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2 cursor-pointer" onClick={(e) => { e.stopPropagation(); setMenu(null); deleteNode?.(); }}>
-                        <Trash2 size={13} /> Entfernen
-                    </button>
-                </div>
+                <ElementMenu x={menu.x} y={menu.y} minWidth={200} onClose={() => setMenu(null)}>
+                    <ElementMenuItem icon={<Move size={14} />} label="Frei schweben" onSelect={floatFree} />
+                    <ElementMenuSeparator />
+                    <ElementMenuItem icon={<Trash2 size={14} />} label="Entfernen" danger onSelect={() => { setMenu(null); deleteNode?.(); }} />
+                </ElementMenu>
             )}
 
             {displaySrc ? (
@@ -216,12 +209,15 @@ const ImageNodeView = ({ node, updateAttributes, selected, getPos, editor, delet
                         display: 'block'
                     }}
                 />
+            ) : assetId && !assetFailed ? (
+                // Still loading: a plain placeholder, no icon and no border.
+                <span className="inline-block rounded bg-t2-sub" style={{ width: cssWidth === 'auto' ? 240 : cssWidth, height: 120 }} />
             ) : (
                 <span
                     className="inline-flex items-center px-3 py-2 text-xs opacity-70 border rounded"
                     style={{ lineHeight: 'normal' }}
                 >
-                    {assetId && !assetFailed ? 'Bild lädt …' : assetId ? 'Bild konnte nicht geladen werden' : (alt || 'Unsafe image blocked')}
+                    {assetId ? 'Bild konnte nicht geladen werden' : (alt || 'Unsafe image blocked')}
                 </span>
             )}
 

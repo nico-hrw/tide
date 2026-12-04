@@ -5,7 +5,8 @@ import { CanvasElement, ImageElement, TextWidgetElement, isImageElement, isTextW
 import { CanvasImageWidget } from './CanvasImageWidget';
 import { PageEdgeHatch } from './PageEdgeHatch';
 import { snapToPage, resolveSnappedLeft, type SnapEdge } from '@/lib/canvasSnap';
-import { X, GripVertical, MoveUp, MoveDown, Move, AlignJustify, Anchor } from 'lucide-react';
+import { X, GripVertical, MoveUp, MoveDown, Move, AlignJustify, Anchor, Trash2 } from 'lucide-react';
+import { ElementMenu, ElementMenuItem, ElementMenuSeparator } from './ElementMenu';
 import { insertImageInline, insertTextInline } from './inlineElement';
 
 interface CanvasElementProps {
@@ -185,66 +186,58 @@ function AnchorLine({ anchorBlockId, elementRef, isDragging, posTop, posLeft }: 
     );
 }
 
+// ─── Snapping helpers ─────────────────────────────────────────────────────────
+
+/** Rotation snaps to 15° steps within 3°. With Shift it is exact to 1°. */
+export function snapAngle(raw: number, exact: boolean): number {
+    if (exact) return Math.round(raw);
+    const nearest = Math.round(raw / 15) * 15;
+    return Math.abs(nearest - raw) <= 3 ? nearest : raw;
+}
+
+/** Smallest shift (within threshold px) that puts one of our edges/centres on one of theirs. */
+export function nearestAlignDelta(ours: number[], theirs: number[], threshold = 6): number {
+    let best: number | null = null;
+    for (const a of ours) {
+        for (const b of theirs) {
+            const d = b - a;
+            if (Math.abs(d) <= threshold && (best === null || Math.abs(d) < Math.abs(best))) best = d;
+        }
+    }
+    return best ?? 0;
+}
+
 // ─── Context menu ─────────────────────────────────────────────────────────────
 
 function ContextMenu({ x, y, mode, canInline, onSetMode, onChangeAnchor, onMoveLayer, onRemove, onClose }: {
     x: number; y: number;
     mode: 'free' | 'inline';
-    /** False where switching to inline is not supported yet (images). */
+    /** False where switching to inline is not possible (images without their own key). */
     canInline: boolean;
     onSetMode: (mode: 'free' | 'inline') => void;
     onChangeAnchor: () => void;
     onMoveLayer: (dir: 'front' | 'back') => void;
     onRemove: () => void; onClose: () => void;
 }) {
-    const menuRef = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        const handler = (e: MouseEvent) => {
-            if (menuRef.current?.contains(e.target as Node)) return;
-            onClose();
-        };
-        const t = setTimeout(() => window.addEventListener('click', handler), 50);
-        return () => { clearTimeout(t); window.removeEventListener('click', handler); };
-    }, [onClose]);
-
-    const item = 'w-full text-left px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 flex items-center gap-2 transition-colors cursor-pointer';
-    const iconBtn = (active: boolean, disabled: boolean) =>
-        `flex-1 flex items-center justify-center py-2 rounded-lg transition-colors ${active ? 'bg-white/20 text-white' : 'text-white/70 hover:bg-white/10'} ${disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`;
-
     return (
-        <div ref={menuRef} className="fixed z-[10000] rounded-xl overflow-hidden shadow-2xl border border-white/20"
-            style={{ left: x, top: y, minWidth: 190, background: 'rgba(20,20,30,0.93)', backdropFilter: 'blur(14px)', pointerEvents: 'auto' }}>
-            <div className="px-3 pt-2.5 pb-1 text-[11px] uppercase tracking-wide text-white/50">Anordnung</div>
-            <div className="flex gap-1 px-2 pb-2">
-                <button type="button" title="Frei schweben" aria-label="Frei schweben" aria-pressed={mode === 'free'}
-                    className={iconBtn(mode === 'free', false)}
-                    onClick={(e) => { e.stopPropagation(); onSetMode('free'); onClose(); }}>
-                    <Move size={15} />
-                </button>
-                <button type="button" title={canInline ? 'Inline einfügen' : 'Dieses Bild hat keinen eigenen Schlüssel und kann nicht inline eingefügt werden'} aria-label="Inline einfügen" aria-pressed={mode === 'inline'}
-                    disabled={!canInline}
-                    className={iconBtn(mode === 'inline', !canInline)}
-                    onClick={(e) => { e.stopPropagation(); if (canInline) { onSetMode('inline'); onClose(); } }}>
-                    <AlignJustify size={15} />
-                </button>
-            </div>
-            <div className="h-px bg-white/10 mx-2" />
-            <button className={item} onClick={(e) => { e.stopPropagation(); onChangeAnchor(); onClose(); }}>
-                <Anchor size={13} className="text-[#6699cc]" /> Anker setzen …
-            </button>
-            <div className="h-px bg-white/10 mx-2" />
-            <button className={item} onClick={(e) => { e.stopPropagation(); onMoveLayer('front'); onClose(); }}>
-                <MoveUp size={13} className="text-green-400" /> In den Vordergrund
-            </button>
-            <button className={item} onClick={(e) => { e.stopPropagation(); onMoveLayer('back'); onClose(); }}>
-                <MoveDown size={13} className="text-amber-400" /> In den Hintergrund
-            </button>
-            <div className="h-px bg-white/10 mx-2" />
-            <button className="w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2 transition-colors cursor-pointer"
-                onClick={(e) => { e.stopPropagation(); onRemove(); onClose(); }}>
-                <X size={13} /> Entfernen
-            </button>
-        </div>
+        <ElementMenu x={x} y={y} minWidth={210} onClose={onClose}>
+            <ElementMenuItem icon={<Move size={14} />} label="Frei schweben" active={mode === 'free'}
+                onSelect={() => { onSetMode('free'); onClose(); }} />
+            <ElementMenuItem icon={<AlignJustify size={14} />} label="Inline einfügen" active={mode === 'inline'} disabled={!canInline}
+                title={canInline ? undefined : 'Dieses Bild hat keinen eigenen Schlüssel und kann nicht inline eingefügt werden'}
+                onSelect={() => { onSetMode('inline'); onClose(); }} />
+            <ElementMenuSeparator />
+            <ElementMenuItem icon={<Anchor size={14} />} label="Anker setzen …"
+                onSelect={() => { onChangeAnchor(); onClose(); }} />
+            <ElementMenuSeparator />
+            <ElementMenuItem icon={<MoveUp size={14} />} label="In den Vordergrund"
+                onSelect={() => { onMoveLayer('front'); onClose(); }} />
+            <ElementMenuItem icon={<MoveDown size={14} />} label="In den Hintergrund"
+                onSelect={() => { onMoveLayer('back'); onClose(); }} />
+            <ElementMenuSeparator />
+            <ElementMenuItem icon={<Trash2 size={14} />} label="Entfernen" danger
+                onSelect={() => { onRemove(); onClose(); }} />
+        </ElementMenu>
     );
 }
 
@@ -471,10 +464,28 @@ export default function CanvasElementComponent({
         const ownW = own?.offsetWidth ?? 0;
 
         // Where the element would end up for a given pointer position: kept inside the page, pulled onto an edge.
+        // Other floating elements: their edges and centres, measured once at the start of the drag.
+        const ownStart = own?.getBoundingClientRect();
+        const others = Array.from(document.querySelectorAll<HTMLElement>('[data-element-id]'))
+            .filter((n) => n !== own && n.getAttribute('data-element-id') !== element.id)
+            .map((n) => n.getBoundingClientRect());
+        const alignTo = (left: number, top: number) => {
+            if (!ownStart || others.length === 0) return { left, top };
+            const vx = ownStart.left + (left - startLeft);
+            const vy = ownStart.top + (top - startTop);
+            const dx = nearestAlignDelta([vx, vx + ownStart.width / 2, vx + ownStart.width], others.flatMap((r) => [r.left, r.left + r.width / 2, r.right]));
+            const dy = nearestAlignDelta([vy, vy + ownStart.height / 2, vy + ownStart.height], others.flatMap((r) => [r.top, r.top + r.height / 2, r.bottom]));
+            return { left: left + dx, top: top + dy };
+        };
+
+        // Where the element would end up for a given pointer position: kept inside the page, pulled onto an edge,
+        // and aligned with other elements.
         const target = (clientX: number, clientY: number) => {
             const rawLeft = startLeft + (clientX - dragState.current!.startX);
             const rawTop = startTop + (clientY - dragState.current!.startY);
-            return shellW > 0 ? snapToPage(rawLeft, rawTop, ownW, shellW) : { left: rawLeft, top: rawTop, edges: [] as SnapEdge[] };
+            const page = shellW > 0 ? snapToPage(rawLeft, rawTop, ownW, shellW) : { left: rawLeft, top: rawTop, edges: [] as SnapEdge[] };
+            const aligned = alignTo(page.left, page.top);
+            return { ...page, left: aligned.left, top: aligned.top };
         };
 
         const onMv = (me: MouseEvent) => {
@@ -523,13 +534,13 @@ export default function CanvasElementComponent({
         const onMv = (me: MouseEvent) => {
             if (!rotateState.current || !elRef.current) return;
             const angle = Math.atan2(me.clientY - rotateState.current.centerY, me.clientX - rotateState.current.centerX) * 180 / Math.PI;
-            const newRotation = rotateState.current.initRotation + (angle - startAngle);
+            const newRotation = snapAngle(rotateState.current.initRotation + (angle - startAngle), me.shiftKey);
             elRef.current.style.transform = `rotate(${newRotation}deg)`;
         };
         const onUp = (me: MouseEvent) => {
             if (!rotateState.current || !elRef.current) return;
             const angle = Math.atan2(me.clientY - rotateState.current.centerY, me.clientX - rotateState.current.centerX) * 180 / Math.PI;
-            const newRotation = rotateState.current.initRotation + (angle - startAngle);
+            const newRotation = snapAngle(rotateState.current.initRotation + (angle - startAngle), me.shiftKey);
             // Normalize to (-180, 180]
             let normalized = ((newRotation % 360) + 360) % 360;
             if (normalized > 180) normalized -= 360;

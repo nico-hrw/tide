@@ -71,9 +71,7 @@ export function CanvasImageWidget({ element, privateKey, imageBlobCache }: Canva
 
     if (state.status === 'loading') {
         return (
-            <div style={{ width, height: 120 }} className="flex items-center justify-center rounded-[10px] bg-t2-sub ring-1 ring-t2-line">
-                <div className="w-5 h-5 rounded-full border-2 border-t2-ink-3 border-t-transparent animate-spin" />
-            </div>
+            <div style={{ width, height: 120 }} className="rounded-[10px] bg-t2-sub ring-1 ring-t2-line" />
         );
     }
     if (state.status === 'error') {
