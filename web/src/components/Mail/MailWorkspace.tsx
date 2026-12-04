@@ -310,6 +310,26 @@ export default function MailWorkspace({ isActive }: MailWorkspaceProps) {
         }
     };
 
+    // While the mail page is open, look for new mail every 5 s. Hidden tabs and overlapping checks are skipped.
+    const pollBusyRef = useRef(false);
+    useEffect(() => {
+        if (!isActive) return;
+        const tick = async () => {
+            if (pollBusyRef.current || document.visibilityState !== 'visible') return;
+            pollBusyRef.current = true;
+            try {
+                const res = await syncAllMailAccounts();
+                if (res.synced > 0) await Promise.all([loadMeta(), loadMessages()]);
+            } catch {
+                // A failed check is retried on the next tick.
+            } finally {
+                pollBusyRef.current = false;
+            }
+        };
+        const id = window.setInterval(() => { void tick(); }, 5000);
+        return () => window.clearInterval(id);
+    }, [isActive, loadMeta, loadMessages]);
+
     // Delete key removes the open mail.
     useEffect(() => {
         if (!isActive || !selectedMessage) return;

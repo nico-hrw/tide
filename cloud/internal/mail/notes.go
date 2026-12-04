@@ -48,7 +48,8 @@ func NoteMarkdown(m *store.MailMessage) string {
 	if m.AccountLabel != "" {
 		fmt.Fprintf(&b, " · **Postfach:** %s", m.AccountLabel)
 	}
-	b.WriteString("\n\n")
+	// Header, separator, quoted preview and link are separate blocks, so they do not run into each other.
+	b.WriteString("\n\n---\n\n")
 	if snip := strings.TrimSpace(m.Snippet); snip != "" {
 		b.WriteString("> " + strings.ReplaceAll(truncateRunes(snip, 600), "\n", " ") + "\n\n")
 	}

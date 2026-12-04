@@ -454,8 +454,9 @@ func main() {
 	})
 	r.Get("/api/ws/quicknotes/{slug}", quicknoteHandler.ServeWs)
 
-	// Start background mail sync worker (every 3 minutes)
-	mail.StartSyncWorker(context.Background(), sqliteStore, masterKey, 3*time.Minute)
+	// Background mail sync (every minute, also while no browser is open: feed and notifications keep getting updates).
+	// With the mail page open the client asks every 5 s on top of this.
+	mail.StartSyncWorker(context.Background(), sqliteStore, masterKey, 1*time.Minute)
 
 	// Start background cleanup worker for trashed files older than 1 week
 	go func() {

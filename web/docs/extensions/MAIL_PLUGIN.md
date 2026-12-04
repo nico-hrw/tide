@@ -27,7 +27,7 @@ Unter **Plugins → Mail → +** ein Postfach anlegen: Bezeichnung, E-Mail-Adres
 | Gmail | `imap.gmail.com` | 993 | Nur mit **App-Passwort** (zwei Schritte müssen aktiv sein), das normale Passwort lehnt Google ab |
 | HTW Dresden (Studierende) | `groupware.htw-dresden.de` | 993 | Benutzername `dom\sXXXXX` (S-Nummer), HTW-Passwort; „Passwort, normal“ laut ZID |
 
-Mail wird alle 3 Minuten für Postfächer mit „Automatisch synchronisieren“ abgeholt und beim ersten Abruf auf die letzten 100 Mails des Posteingangs begrenzt. Weitere Ordner werden beim ersten Öffnen geholt.
+Mail wird jede Minute im Hintergrund abgeholt (für Postfächer mit „Automatisch synchronisieren“), damit Feed und Benachrichtigungen auch bei geschlossenem Tab aktuell bleiben. Ist die Mail-Seite offen, wird alle 5 Sekunden nachgesehen (nur bei sichtbarem Tab, ohne Überlappung). und beim ersten Abruf auf die letzten 100 Mails des Posteingangs begrenzt. Weitere Ordner werden beim ersten Öffnen geholt.
 
 ## 2. Sicherheit der Verbindung
 

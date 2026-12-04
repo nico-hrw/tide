@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import {
-    Archive, FileText, Filter, Folder, FolderPlus, Inbox, Mail, Pencil, Plus, Rss, Send, ShieldAlert, Trash2, Workflow,
+    Archive, ChevronRight, FileText, Filter, Folder, FolderPlus, Inbox, Mail, Pencil, Plus, Rss, Send, ShieldAlert, Trash2, Workflow,
 } from 'lucide-react';
 import type { MailAccount, MailFilter, MailFolderInfo, MailRule } from '@/lib/mailApi';
 import { describeActions } from '@/lib/mailRules';
@@ -51,6 +51,7 @@ const addButton = 'rounded p-1 hover:bg-t2-hover hover:text-t2-ink cursor-pointe
 
 export default function MailSidebar(p: MailSidebarProps) {
     const [creating, setCreating] = useState(false);
+    const [showCustom, setShowCustom] = useState(false);
     const [folderName, setFolderName] = useState('');
     const [folderError, setFolderError] = useState<string | null>(null);
 
@@ -102,16 +103,36 @@ export default function MailSidebar(p: MailSidebarProps) {
 
                                 {active && (
                                     <div className="ml-3 mt-0.5 space-y-0.5 border-l border-t2-line-soft pl-2">
-                                        {sortFolders(p.folders).map((f) => {
-                                            const Icon = FOLDER_ICON[f.special ?? ''] ?? Folder;
-                                            const on = (p.folder || 'INBOX').toLowerCase() === f.name.toLowerCase();
+                                        {(() => {
+                                            const current = (p.folder || 'INBOX').toLowerCase();
+                                            const sorted = sortFolders(p.folders);
+                                            const system = sorted.filter((f) => f.special);
+                                            const custom = sorted.filter((f) => !f.special);
+                                            // Custom folders stay behind a toggle unless the open one is among them.
+                                            const customOpen = showCustom || custom.some((f) => f.name.toLowerCase() === current);
+                                            const renderFolder = (f: MailFolderInfo) => {
+                                                const Icon = FOLDER_ICON[f.special ?? ''] ?? Folder;
+                                                const on = current === f.name.toLowerCase();
+                                                return (
+                                                    <button key={f.name} type="button" onClick={() => p.onFolder(f.name)} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs cursor-pointer ${on ? 'bg-t2-sub font-medium text-t2-ink' : 'text-t2-ink-2 hover:bg-t2-hover'}`}>
+                                                        <Icon size={12} className="shrink-0 text-t2-ink-3" />
+                                                        <span className="truncate">{FOLDER_LABEL[f.special ?? ''] ?? f.name}</span>
+                                                    </button>
+                                                );
+                                            };
                                             return (
-                                                <button key={f.name} type="button" onClick={() => p.onFolder(f.name)} className={`flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs cursor-pointer ${on ? 'bg-t2-sub font-medium text-t2-ink' : 'text-t2-ink-2 hover:bg-t2-hover'}`}>
-                                                    <Icon size={12} className="shrink-0 text-t2-ink-3" />
-                                                    <span className="truncate">{FOLDER_LABEL[f.special ?? ''] ?? f.name}</span>
-                                                </button>
+                                                <>
+                                                    {system.map(renderFolder)}
+                                                    {custom.length > 0 && (
+                                                        <button type="button" onClick={() => setShowCustom((v) => !v)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-[11px] text-t2-ink-3 hover:bg-t2-hover hover:text-t2-ink cursor-pointer">
+                                                            <ChevronRight size={12} className={`shrink-0 transition-transform ${customOpen ? 'rotate-90' : ''}`} />
+                                                            {customOpen ? 'Weniger anzeigen' : `${custom.length} weitere Ordner`}
+                                                        </button>
+                                                    )}
+                                                    {customOpen && custom.map(renderFolder)}
+                                                </>
                                             );
-                                        })}
+                                        })()}
                                         {creating ? (
                                             <form onSubmit={submitFolder} className="px-1 pb-1">
                                                 <input
