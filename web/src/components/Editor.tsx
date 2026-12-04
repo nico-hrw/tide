@@ -547,6 +547,27 @@ function CollaborativeEditor(props: EditorProps) {
         };
     }, [editor]);
 
+    // Heading numbers (1, 1.1, 1.1.1). Computed in document order because CSS counters break across
+    // the per-block wrappers, so a new H1 did not reset the H2 count. CSS only renders data-hnum.
+    const headingNumbering = useDataStore((s) => s.headingNumbering);
+    useEffect(() => {
+        if (!editor) return;
+        const apply = () => {
+            const heads = editor.view.dom.querySelectorAll<HTMLElement>('h1, h2, h3');
+            let a = 0, b = 0, c = 0;
+            heads.forEach((h) => {
+                if (h.tagName === 'H1') { a++; b = 0; c = 0; }
+                else if (h.tagName === 'H2') { b++; c = 0; }
+                else { c++; }
+                if (!headingNumbering) { delete h.dataset.hnum; return; }
+                h.dataset.hnum = h.tagName === 'H1' ? `${a}` : h.tagName === 'H2' ? `${a}.${b}` : `${a}.${b}.${c}`;
+            });
+        };
+        apply();
+        editor.on('update', apply);
+        return () => { editor.off('update', apply); };
+    }, [editor, headingNumbering]);
+
     const [tableMenuData, setTableMenuData] = useState<{ x: number; y: number } | null>(null);
 
     useEffect(() => {

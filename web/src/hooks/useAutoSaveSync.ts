@@ -50,7 +50,7 @@ export interface UseAutoSaveSyncOptions {
     ydoc?: Y.Doc | null;
 }
 
-const IDLE_COMPACTION_MS = 15000; // 15 seconds idle inactivity trigger
+const IDLE_COMPACTION_MS = 2500; // idle inactivity trigger: status icon flips to "saved" after ~2-3s
 const OVERLAY_COMPACTION_MS = 3000; // images/strokes are deliberate actions: save sooner
 
 export function useAutoSaveSync(options: UseAutoSaveSyncOptions = {}) {
