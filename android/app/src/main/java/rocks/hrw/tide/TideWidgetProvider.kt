@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -14,7 +15,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Zeigt ausschließlich, was die Webapp über TideAndroid.updateWidget() geliefert hat.
+ * Heute-Widget im Figma-Stil: Karte, orange Überschrift, darunter Termine (mit Farbbalken) und offene Todos
+ * mit Trennlinien. Zeigt ausschließlich, was die Webapp über TideAndroid.updateWidget() geliefert hat.
  * Format: {"events":[{"title","start","end","allDay"}], "todos":[{"title","due"}]} (Zeiten = Epoch ms).
  * "Heute" wird beim Zeichnen gefiltert, damit das Widget über Mitternacht stimmt.
  */
@@ -27,6 +29,9 @@ class TideWidgetProvider : AppWidgetProvider() {
         private const val PREFS = "tide_widget"
         private const val KEY = "data"
         private const val MAX_STORED = 50_000
+        private const val MAX_EVENTS = 3
+        private const val MAX_TODOS = 3
+        private val EVENT_COLORS = intArrayOf(0xFF71B548.toInt(), 0xFFB54896.toInt())
 
         fun store(ctx: Context, json: String) {
             if (json.length > MAX_STORED) return
@@ -55,16 +60,18 @@ class TideWidgetProvider : AppWidgetProvider() {
 
         private fun build(ctx: Context): RemoteViews {
             val v = RemoteViews(ctx.packageName, R.layout.widget_today)
-            val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
             val open = PendingIntent.getActivity(
                 ctx, 1, Intent(ctx, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             v.setOnClickPendingIntent(R.id.widget_root, open)
+            v.removeAllViews(R.id.widget_events)
+            v.removeAllViews(R.id.widget_todos)
 
+            val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
             if (raw == null) {
-                v.setTextViewText(R.id.widget_events, ctx.getString(R.string.widget_empty))
-                v.setTextViewText(R.id.widget_todos, "")
+                showEmpty(v, R.id.widget_events_empty, ctx.getString(R.string.widget_empty))
+                showEmpty(v, R.id.widget_todos_empty, "")
                 return v
             }
             val data = JSONObject(raw)
@@ -76,28 +83,45 @@ class TideWidgetProvider : AppWidgetProvider() {
             val dayEnd = dayStart + 24L * 3600 * 1000
             val tf = SimpleDateFormat("HH:mm", Locale.GERMANY)
 
-            val events = StringBuilder()
             val ev = data.optJSONArray("events")
-            if (ev != null) {
-                val rows = (0 until ev.length()).mapNotNull { ev.optJSONObject(it) }
-                    .filter { it.optLong("start") < dayEnd && maxOf(it.optLong("end"), it.optLong("start")) >= dayStart }
-                    .sortedBy { it.optLong("start") }
-                for (o in rows) {
+            val rows = if (ev == null) emptyList() else (0 until ev.length()).mapNotNull { ev.optJSONObject(it) }
+                .filter { it.optLong("start") < dayEnd && maxOf(it.optLong("end"), it.optLong("start")) >= dayStart }
+                .sortedBy { it.optLong("start") }
+            if (rows.isEmpty()) {
+                showEmpty(v, R.id.widget_events_empty, "Keine Termine")
+            } else {
+                showEmpty(v, R.id.widget_events_empty, "")
+                rows.take(MAX_EVENTS).forEachIndexed { i, o ->
                     val time = if (o.optBoolean("allDay")) "ganztägig" else tf.format(Date(o.optLong("start")))
-                    events.append(time).append("  ").append(o.optString("title")).append('\n')
+                    val r = RemoteViews(ctx.packageName, R.layout.widget_cal_event)
+                    r.setTextViewText(R.id.ev_title, o.optString("title"))
+                    r.setTextViewText(R.id.ev_time, time)
+                    r.setInt(R.id.ev_bar, "setBackgroundColor", EVENT_COLORS[i % EVENT_COLORS.size])
+                    v.addView(R.id.widget_events, r)
                 }
             }
-            val todos = StringBuilder()
+
             val td = data.optJSONArray("todos")
-            if (td != null) {
-                for (i in 0 until td.length()) {
-                    val o = td.optJSONObject(i) ?: continue
-                    todos.append("• ").append(o.optString("title")).append('\n')
+            val todos = if (td == null) emptyList() else (0 until td.length()).mapNotNull { td.optJSONObject(it) }
+            if (todos.isEmpty()) {
+                showEmpty(v, R.id.widget_todos_empty, "Alles erledigt")
+            } else {
+                showEmpty(v, R.id.widget_todos_empty, "")
+                todos.take(MAX_TODOS).forEach { o ->
+                    val r = RemoteViews(ctx.packageName, R.layout.widget_todo_row)
+                    r.setTextViewText(R.id.row_title, o.optString("title"))
+                    r.setViewVisibility(R.id.row_sub, View.GONE)
+                    r.setOnClickPendingIntent(R.id.row_root, open)
+                    v.addView(R.id.widget_todos, r)
                 }
             }
-            v.setTextViewText(R.id.widget_events, events.toString().trimEnd().ifEmpty { "Keine Termine" })
-            v.setTextViewText(R.id.widget_todos, todos.toString().trimEnd().ifEmpty { "Alles erledigt" })
             return v
+        }
+
+        /** Shows a muted line in place of an empty list, or hides it when the text is blank. */
+        private fun showEmpty(v: RemoteViews, id: Int, text: String) {
+            v.setTextViewText(id, text)
+            v.setViewVisibility(id, if (text.isEmpty()) View.GONE else View.VISIBLE)
         }
     }
 }

@@ -61,8 +61,11 @@ class TideCalendarWidgetProvider : AppWidgetProvider() {
             val config = WidgetStore.config(ctx, widgetId)
             val events = eventsOf(WidgetStore.data(ctx)).filter { config.tags.isEmpty() || it.tags.any { t -> t in config.tags } }
 
-            v.setTextViewText(R.id.cal_weekday, dayName(now))
-            v.setTextViewText(R.id.cal_day, now.get(Calendar.DAY_OF_MONTH).toString())
+            // The medium layout has no date header; setting its views would make the launcher reject the widget.
+            if (size != WidgetSize.MEDIUM) {
+                v.setTextViewText(R.id.cal_weekday, dayName(now))
+                v.setTextViewText(R.id.cal_day, now.get(Calendar.DAY_OF_MONTH).toString())
+            }
 
             val upcoming = events.filter { it.start >= dayStart(now) }.sortedBy { it.start }
             when (size) {

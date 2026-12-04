@@ -2,6 +2,7 @@ package rocks.hrw.tide
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.Intent
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.Button
@@ -19,10 +20,11 @@ class TideWidgetConfigActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setResult(RESULT_CANCELED)
         widgetId = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) { finish(); return }
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) { setResult(RESULT_CANCELED); finish(); return }
+        // The widget is placed even when the user leaves this screen without saving: it then shows all tags.
+        setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
         val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)
         isCalendar = info?.provider?.className == TideCalendarWidgetProvider::class.java.name
         val config = WidgetStore.config(this, widgetId)
@@ -52,7 +54,6 @@ class TideWidgetConfigActivity : Activity() {
             val mgr = AppWidgetManager.getInstance(this)
             mgr.updateAppWidget(widgetId, if (isCalendar) TideCalendarWidgetProvider.build(this, widgetId)
                 else TideTodoWidgetProvider.build(this, widgetId))
-            setResult(RESULT_OK, intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
             finish()
         }
         root.addView(save, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))

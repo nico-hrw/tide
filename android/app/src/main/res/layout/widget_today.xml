@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Light Figma-kit card: the rows are added in code (widget_cal_event, widget_todo_row). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -20,35 +21,43 @@
         android:id="@+id/widget_events_head"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="10dp"
         android:text="@string/widget_events"
         android:textColor="@color/w_grey"
         android:textSize="11sp" />
 
-    <TextView
+    <LinearLayout
         android:id="@+id/widget_events"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/w_ink"
-        android:textSize="13sp"
-        android:maxLines="4"
-        android:ellipsize="end" />
+        android:orientation="vertical" />
+
+    <TextView
+        android:id="@+id/widget_events_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/w_grey"
+        android:textSize="12sp" />
 
     <TextView
         android:id="@+id/widget_todos_head"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="10dp"
         android:text="@string/widget_todos"
         android:textColor="@color/w_grey"
         android:textSize="11sp" />
 
-    <TextView
+    <LinearLayout
         android:id="@+id/widget_todos"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/w_ink"
-        android:textSize="13sp"
-        android:maxLines="4"
-        android:ellipsize="end" />
+        android:orientation="vertical" />
+
+    <TextView
+        android:id="@+id/widget_todos_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/w_grey"
+        android:textSize="12sp" />
 </LinearLayout>
