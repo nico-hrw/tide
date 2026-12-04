@@ -776,7 +776,8 @@ ul[data-type="taskList"] li>div>p {
 .paper-ruled .ProseMirror > * { margin-top: 0; margin-bottom: 0; }
 .paper-ruled .ProseMirror p,
 .paper-ruled .ProseMirror li { min-height: 28px; }
-.paper-ruled .ProseMirror h1 { font-size: 1.35rem; line-height: 56px; margin-top: 28px; }
+/* One 28px row per heading: a two-row box (56px) would put the text baseline between two rulings. */
+.paper-ruled .ProseMirror h1 { font-size: 1.35rem; line-height: 28px; margin-top: 28px; }
 .paper-ruled .ProseMirror h2 { font-size: 1.15rem; line-height: 28px; margin-top: 28px; }
 .paper-ruled .ProseMirror h3 { font-size: 1.02rem; line-height: 28px; margin-top: 0; }
 .paper-ruled .ProseMirror h1:first-child,
