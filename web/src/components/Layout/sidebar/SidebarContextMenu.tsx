@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Plus, FolderPlus, Upload, Paperclip } from "lucide-react";
 import { UPLOAD_FILE_EVENT } from "@/components/Files/FileViewer";
 import { usePopupTimer } from "@/hooks/usePopupTimer";
-import { PopupTimerBar } from "@/components/Popup/PopupTimerBar";
+import { PopupTimerRing } from "@/components/Popup/PopupTimerRing";
 import FileContextMenu from "./FileContextMenu";
 import PullFromWorkspace from "./PullFromWorkspace";
 import type { DecryptedFile, SidebarProps } from "./types";
@@ -29,7 +29,7 @@ function BackgroundMenu({ menu, close, onNewNote, onCreateFolder, handleImport }
     close: () => void;
 } & Pick<SidebarProps, 'onNewNote' | 'onCreateFolder'> & Pick<ContextMenuProps, 'handleImport'>) {
     const rootRef = useRef<HTMLDivElement>(null);
-    const { fillRef, restRef } = usePopupTimer({ refs: [rootRef], onExpire: close });
+    const { reactiveRef, ceilingRef } = usePopupTimer({ refs: [rootRef], onExpire: close });
     const row = "w-full flex items-center gap-3 whitespace-nowrap px-3 py-2 text-sm text-t2-ink hover:bg-t2-hover rounded-lg transition-colors cursor-pointer";
     return createPortal(
         <div
@@ -37,7 +37,7 @@ function BackgroundMenu({ menu, close, onNewNote, onCreateFolder, handleImport }
             className="context-menu fixed z-[9999] w-[272px] rounded-xl border border-t2-line bg-t2-surface pt-3 pb-1 shadow-2xl animate-in fade-in zoom-in-95 duration-100"
             style={{ left: menu.x, top: menu.y }}
         >
-            <PopupTimerBar fillRef={fillRef} restRef={restRef} />
+            <PopupTimerRing reactiveRef={reactiveRef} ceilingRef={ceilingRef} />
             <div className="flex flex-col gap-0.5 px-2 py-1">
                 <button type="button" onClick={() => { close(); onNewNote(); }} className={row}>
                     <Plus size={16} className="text-t2-ink-3" />

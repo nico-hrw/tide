@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Calendar, ChevronDown, GraduationCap, LayoutGrid, ListTodo, Mail, Puzzle, Settings, Users, Variable } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { usePopupTimer } from '@/hooks/usePopupTimer';
-import { PopupTimerBar } from '@/components/Popup/PopupTimerBar';
+import { PopupTimerRing } from '@/components/Popup/PopupTimerRing';
 import { announceSidebarDropdown, onOtherSidebarDropdown } from '@/lib/sidebarDropdown';
 import type { Tab } from './TabList';
 
@@ -37,7 +37,7 @@ export default function PluginsMenu({ variant = 'pill', activeTabId, enabledExte
     const ref = useRef<HTMLDivElement>(null);
     const popRef = useRef<HTMLDivElement>(null);
     // The panel closes when the mouse stays away from the button and the panel; the bar on top shows the time left.
-    const { fillRef, restRef } = usePopupTimer({ refs: [ref, popRef], enabled: open, onExpire: () => setOpen(false) });
+    const { reactiveRef, ceilingRef } = usePopupTimer({ refs: [ref, popRef], enabled: open, onExpire: () => setOpen(false) });
 
     useEffect(() => onOtherSidebarDropdown('plugins', () => setOpen(false)), []);
 
@@ -98,7 +98,7 @@ export default function PluginsMenu({ variant = 'pill', activeTabId, enabledExte
                         : 'absolute right-0 top-[calc(100%+10px)] z-[150] w-[320px] overflow-hidden rounded-2xl border border-t2-line bg-t2-surface shadow-[0_18px_44px_rgba(0,0,0,0.16)] animate-in fade-in zoom-in-95 duration-100'}
                     style={variant === 'row' && pos ? { top: pos.top, left: pos.left } : undefined}
                 >
-                    <PopupTimerBar fillRef={fillRef} restRef={restRef} />
+                    <PopupTimerRing reactiveRef={reactiveRef} ceilingRef={ceilingRef} />
                     <div className="px-4 pb-2 pt-5">
                         <div className="text-[13px] font-semibold text-t2-ink">Plugins</div>
                         <div className="text-[12px] text-t2-ink-3">Werkzeuge, die du mit Tide nutzen kannst</div>

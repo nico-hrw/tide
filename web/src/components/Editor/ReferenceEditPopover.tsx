@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePopupTimer } from '@/hooks/usePopupTimer';
-import { PopupTimerBar } from '@/components/Popup/PopupTimerBar';
+import { PopupTimerRing } from '@/components/Popup/PopupTimerRing';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import { useReferenceStore, getReferenceById } from '@/store/useReferenceStore';
@@ -32,7 +32,7 @@ export default function ReferenceEditPopover({ editor }: { editor: Editor | null
 
     const close = useCallback(() => setTarget(null), []);
     const popupRef = useRef<HTMLDivElement>(null);
-    const { fillRef, restRef } = usePopupTimer({ refs: [popupRef], enabled: !!target, duration: 3000, onExpire: close });
+    const { reactiveRef, ceilingRef } = usePopupTimer({ refs: [popupRef], enabled: !!target, duration: 3000, onExpire: close });
 
     useEffect(() => {
         if (!target) return;
@@ -89,7 +89,7 @@ export default function ReferenceEditPopover({ editor }: { editor: Editor | null
 
     return createPortal(
         <div ref={popupRef} data-reference-popover className="fixed z-[1100]" style={style}>
-            <PopupTimerBar fillRef={fillRef} restRef={restRef} />
+            <PopupTimerRing reactiveRef={reactiveRef} ceilingRef={ceilingRef} />
             <ReferenceForm
                 mode="edit"
                 term={reference.term}

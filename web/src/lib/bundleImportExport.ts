@@ -599,6 +599,15 @@ function scanForTaskIds(node: any, taskIds: Set<string>): void {
 /**
  * Converts a TipTap document AST into clean Markdown with frontmatter.
  */
+/** A loosely typed ProseMirror node as stored in a note (only the parts the exporter reads). */
+type MdNode = {
+    type?: string;
+    text?: string;
+    attrs?: Record<string, unknown>;
+    content?: MdNode[];
+    marks?: TipTapMark[];
+};
+
 export function tipTapToMarkdown(arg1: any, arg2?: any): string {
     let title = '';
     let doc = arg1;
@@ -615,6 +624,19 @@ export function tipTapToMarkdown(arg1: any, arg2?: any): string {
     }
 
     const lines: string[] = title ? [`# ${title}\n`] : [];
+
+    /** Inline text of a block (paragraph, cell): one line, no trailing blank line. */
+    function inlineOf(node: MdNode): string {
+        return (node.content ?? []).map((k) => renderNode(k)).join('').replace(/\s*\n\s*/g, ' ').trim();
+    }
+
+    /** Text of a list item or table cell: its paragraphs flattened into one line. */
+    function itemText(node: MdNode): string {
+        return (node.content ?? [])
+            .map((k) => (k.type === 'paragraph' ? inlineOf(k) : renderNode(k).replace(/\s+/g, ' ').trim()))
+            .filter(Boolean)
+            .join(' ');
+    }
 
     function renderNode(node: any): string {
         if (!node) return '';
@@ -647,7 +669,7 @@ export function tipTapToMarkdown(arg1: any, arg2?: any): string {
         }
 
         if (node.type === 'mathBlock') {
-            return `\n$$\n${node.attrs?.latex || ''}\n$$\n`;
+            return `$$\n${node.attrs?.latex || ''}\n$$\n\n`;
         }
 
         if (node.type === 'inlineMath') {
@@ -659,35 +681,46 @@ export function tipTapToMarkdown(arg1: any, arg2?: any): string {
         }
 
         if (node.type === 'horizontalRule') {
-            return '\n---\n\n';
+            return '---\n\n';
         }
 
+        // Lists: one line per item (no blank lines inside a list), one blank line after it.
         if (node.type === 'orderedList') {
             const start = typeof node.attrs?.start === 'number' ? node.attrs.start : 1;
-            const items: unknown[] = Array.isArray(node.content) ? node.content : [];
-            const rendered = items
-                .map((item, idx) => {
-                    const itemContent = isPlainRecord(item) && Array.isArray(item.content) ? item.content : [];
-                    const itemInner = itemContent.map(renderNode).join('');
-                    return `${start + idx}. ${itemInner}`;
-                })
-                .join('');
-            return `${rendered}\n`;
+            const items: MdNode[] = node.content ?? [];
+            return `${items.map((item, idx) => `${start + idx}. ${itemText(item)}`).join('\n')}\n\n`;
+        }
+
+        if (node.type === 'table') {
+            const rows: MdNode[] = (node.content ?? []).filter((r: MdNode) => r.type === 'tableRow');
+            const grid = rows.map((r) => (r.content ?? []).map((cell) => itemText(cell).replace(/\|/g, '\\|')));
+            if (grid.length === 0) return '';
+            const width = Math.max(...grid.map((r) => r.length));
+            const fmt = (cells: string[]) => `| ${Array.from({ length: width }, (_, c) => cells[c] ?? '').join(' | ')} |`;
+            const sep = `| ${Array.from({ length: width }, () => '---').join(' | ')} |`;
+            return `${[fmt(grid[0]), sep, ...grid.slice(1).map(fmt)].join('\n')}\n\n`;
         }
 
         const inner = Array.isArray(node.content) ? node.content.map(renderNode).join('') : '';
 
         if (node.type === 'heading') {
             const prefix = '#'.repeat(node.attrs?.level || 1);
-            return `\n${prefix} ${inner}\n`;
+            return `${prefix} ${inner}\n\n`;
         }
 
+        // An empty paragraph is a single blank line (see markdownToTipTap: it keeps the gap).
         if (node.type === 'paragraph') {
-            return `${inner}\n\n`;
+            return inner ? `${inner}\n\n` : '\n';
         }
 
         if (node.type === 'bulletList') {
-            return `${inner}\n`;
+            const items: MdNode[] = node.content ?? [];
+            return `${items.map((item) => `- ${itemText(item)}`).join('\n')}\n\n`;
+        }
+
+        if (node.type === 'taskList') {
+            const items: MdNode[] = node.content ?? [];
+            return `${items.map((item) => `- [${item.attrs?.checked ? 'x' : ' '}] ${itemText(item)}`).join('\n')}\n\n`;
         }
 
         if (node.type === 'listItem') {
@@ -700,11 +733,12 @@ export function tipTapToMarkdown(arg1: any, arg2?: any): string {
         }
 
         if (node.type === 'codeBlock') {
-            return `\n\`\`\`${node.attrs?.language || ''}\n${inner}\n\`\`\`\n`;
+            return `\`\`\`${node.attrs?.language || ''}\n${inner}\n\`\`\`\n\n`;
         }
 
         if (node.type === 'blockquote') {
-            return `> ${inner}\n\n`;
+            const paras: MdNode[] = node.content ?? [];
+            return `${paras.map((p) => `> ${inlineOf(p)}`.trimEnd()).join('\n>\n')}\n\n`;
         }
 
         return inner;
@@ -747,6 +781,29 @@ const HEADING_RE = /^(#{1,6})\s+(.*)$/;
 const FENCE_OPEN_RE = /^```(.*)$/;
 const FENCE_CLOSE_RE = /^```\s*$/;
 const BLOCKQUOTE_RE = /^>(?:\s?(.*))?$/;
+const TABLE_SEP_RE = /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$/;
+
+/** Cells of a GFM table row; `\|` stays a literal pipe inside a cell. */
+function splitTableRow(line: string): string[] {
+    let s = line.trim();
+    if (s.startsWith('|')) s = s.slice(1);
+    if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
+    const cells: string[] = [];
+    let cur = '';
+    for (let k = 0; k < s.length; k++) {
+        if (s[k] === '\\' && s[k + 1] === '|') {
+            cur += '|';
+            k++;
+        } else if (s[k] === '|') {
+            cells.push(cur.trim());
+            cur = '';
+        } else {
+            cur += s[k];
+        }
+    }
+    cells.push(cur.trim());
+    return cells;
+}
 
 function marksEqual(a?: TipTapMark[], b?: TipTapMark[]): boolean {
     const lenA = a?.length ?? 0;
@@ -976,7 +1033,43 @@ export function markdownToTipTap(md: string): TipTapDoc {
         const trimmed = rawLine.trim();
 
         if (!trimmed) {
-            i++;
+            // Blank lines keep their gaps: k blank lines between blocks = k-1 empty paragraphs (the first one only
+            // separates the blocks). Blank lines at the very end are not content.
+            let run = 0;
+            while (i < lines.length && !lines[i].trim()) {
+                run++;
+                i++;
+            }
+            if (i < lines.length) {
+                for (let k = 1; k < run; k++) {
+                    content.push({ type: 'paragraph', attrs: { blockId: crypto.randomUUID() }, content: [] });
+                }
+            }
+            continue;
+        }
+
+        // GFM table: header row, separator row, body rows.
+        if (trimmed.includes('|') && i + 1 < lines.length && TABLE_SEP_RE.test(lines[i + 1].trim())) {
+            const header = splitTableRow(trimmed);
+            const width = header.length;
+            const bodyRows: string[][] = [];
+            i += 2;
+            while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+                bodyRows.push(splitTableRow(lines[i].trim()));
+                i++;
+            }
+            const cellNode = (type: 'tableHeader' | 'tableCell', text: string): TipTapBlockNode => ({
+                type,
+                content: [{ type: 'paragraph', attrs: { blockId: crypto.randomUUID() }, content: parseInlineMarkdown(text) }],
+            });
+            const rowNode = (cells: string[], type: 'tableHeader' | 'tableCell'): TipTapBlockNode => ({
+                type: 'tableRow',
+                content: Array.from({ length: width }, (_, c) => cellNode(type, cells[c] ?? '')),
+            });
+            content.push({
+                type: 'table',
+                content: [rowNode(header, 'tableHeader'), ...bodyRows.map((r) => rowNode(r, 'tableCell'))],
+            });
             continue;
         }
 

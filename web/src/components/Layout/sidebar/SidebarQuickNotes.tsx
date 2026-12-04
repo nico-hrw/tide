@@ -5,7 +5,7 @@ import { normalizeSafe } from "@/lib/todoSafes";
 import { workspaceTone } from "@/lib/workspaceColor";
 import { workspaceBadgeText } from "@/lib/workspaceBadge";
 import { usePopupTimer } from "@/hooks/usePopupTimer";
-import { PopupTimerBar } from "@/components/Popup/PopupTimerBar";
+import { PopupTimerRing } from "@/components/Popup/PopupTimerRing";
 import {
     Plus,
     Archive,
@@ -66,7 +66,7 @@ const SidebarQuickNotes: React.FC<QuickNotesProps> = ({ className, compact = fal
     const [ctxMenu, setCtxMenu] = useState<WorkspaceMenuState | null>(null);
     // Compact (sidebar row): the list closes when the mouse stays away from it and the row (the bar on top shows the time);
     // it holds while a context menu of a workspace is open.
-    const { fillRef, restRef } = usePopupTimer({
+    const { reactiveRef, ceilingRef } = usePopupTimer({
         refs: [rootRef, popRef],
         enabled: compact && isOpen && !ctxMenu,
         onExpire: () => setIsOpen(false),
@@ -176,7 +176,7 @@ const SidebarQuickNotes: React.FC<QuickNotesProps> = ({ className, compact = fal
                             ? 'fixed z-[700] w-[260px] p-1.5 pt-3 rounded-2xl bg-[var(--sidebar-bg)] border border-t2-line  shadow-[0_12px_32px_-12px_rgba(0,0,0,0.35)] space-y-0.5 overflow-hidden'
                             : 'mx-2 mb-2 p-1.5 rounded-lg bg-[var(--sidebar-bg)] border border-t2-line  space-y-1 overflow-hidden'}
                     >
-                        {compact && <PopupTimerBar fillRef={fillRef} restRef={restRef} />}
+                        {compact && <PopupTimerRing reactiveRef={reactiveRef} ceilingRef={ceilingRef} />}
                         {/* List of safes */}
                         <div className="flex flex-col gap-0.5 max-h-48 overflow-y-auto no-scrollbar">
                             {allSafes.map((safe, idx) => {

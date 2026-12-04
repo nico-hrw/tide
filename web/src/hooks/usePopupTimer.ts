@@ -7,12 +7,16 @@ import { defaultPopupTimerConfig, initialPopupTimer, popupTimerProgress, stepPop
 interface UsePopupTimerOptions {
     /** The popup element(s). Flyouts inside them mark themselves with `data-popup-part` and count as part of the popup. */
     refs: RefObject<HTMLElement | null>[];
-    /** Called once when the time has run out. */
+    /** Called when a timer has run out or the user clicks outside. May refuse by doing nothing; the timer then restarts. */
     onExpire: () => void;
     enabled?: boolean;
-    /** ms from "mouse far away" until the popup closes */
+    /** Timer A (reactive) in ms: from "mouse far away" until closing */
     duration?: number;
+    /** Timer B (ceiling) in ms: total open time, independent of the mouse */
+    ceiling?: number;
 }
+
+export const POPUP_RING_RADIUS = { reactive: 7, ceiling: 3.5 } as const;
 
 function isTextField(el: Element | null): boolean {
     if (!el) return false;
@@ -29,14 +33,14 @@ function rectsOf(el: HTMLElement): DOMRect[] {
 }
 
 /**
- * Position based close timer for a popup: runs down while the mouse is away from it, refills while it is near and
- * wins time back while the mouse heads towards it (see lib/popupTimer.ts). Put `fillRef` / `restRef` on the two
- * segments of <PopupTimerBar>; they are updated every frame without re-rendering. Holds while a text field inside
- * the popup has focus, and never expires without a mouse (touch).
+ * The one close-timer system for popups, menus and messages (see lib/popupTimer.ts). Two timers: A reacts to the
+ * mouse, B is a lenient ceiling. Put `reactiveRef` / `ceilingRef` on the two circles of <PopupTimerRing>; they are
+ * updated every frame without re-rendering. Holds while a text field inside the popup has focus, never expires
+ * without a mouse (touch), and a click outside the popup closes it right away.
  */
-export function usePopupTimer({ refs, onExpire, enabled = true, duration = 2200 }: UsePopupTimerOptions) {
-    const fillRef = useRef<HTMLDivElement>(null);
-    const restRef = useRef<HTMLDivElement>(null);
+export function usePopupTimer({ refs, onExpire, enabled = true, duration = 2200, ceiling = 5000 }: UsePopupTimerOptions) {
+    const reactiveRef = useRef<SVGCircleElement>(null);
+    const ceilingRef = useRef<SVGCircleElement>(null);
     const latest = useRef({ refs, onExpire });
     useEffect(() => {
         latest.current = { refs, onExpire };
@@ -45,11 +49,31 @@ export function usePopupTimer({ refs, onExpire, enabled = true, duration = 2200 
     useEffect(() => {
         if (!enabled) return;
         trackMouse();
-        const cfg = defaultPopupTimerConfig(duration);
-        let state = initialPopupTimer(duration);
-        let shown = 1; // eased bar value, so it glides instead of jumping
+        const cfg = defaultPopupTimerConfig(duration, ceiling);
+        let state = initialPopupTimer(cfg);
+        let shownA = 1; // eased ring values, so they glide instead of jumping
+        let shownB = 1;
         let last = performance.now();
         let raf = 0;
+
+        const setRing = (el: SVGCircleElement | null, r: number, value: number) => {
+            if (!el) return;
+            const c = 2 * Math.PI * r;
+            el.style.strokeDasharray = String(c);
+            el.style.strokeDashoffset = String(c * (1 - value));
+        };
+
+        const onPointerDown = (e: MouseEvent) => {
+            const target = e.target as Node | null;
+            const inside = latest.current.refs.some((r) => {
+                const el = r.current;
+                return el !== null && target !== null && el.contains(target);
+            });
+            const inPart = target instanceof Element && target.closest(PART_SELECTOR) !== null;
+            if (!inside && !inPart) latest.current.onExpire();
+        };
+        document.addEventListener('mousedown', onPointerDown, true);
+
         const tick = (now: number) => {
             const dt = Math.min(now - last, 100); // a background tab must not burn the timer in one step
             last = now;
@@ -64,20 +88,26 @@ export function usePopupTimer({ refs, onExpire, enabled = true, duration = 2200 
             const r = stepPopupTimer(state, dt, distance, cfg, hold);
             state = r.state;
             if (r.expired) {
-                // Closing may be refused (e.g. a question is pending); then the timer starts over instead of freezing.
+                // Closing may be refused (e.g. a question is pending); then the timers start over instead of freezing.
                 latest.current.onExpire();
-                state = initialPopupTimer(duration);
-                shown = 1;
+                state = initialPopupTimer(cfg);
+                shownA = 1;
+                shownB = 1;
             }
             const target = popupTimerProgress(state, cfg);
-            shown += (target - shown) * (1 - Math.exp(-dt / 120));
-            if (fillRef.current) fillRef.current.style.flexGrow = String(shown);
-            if (restRef.current) restRef.current.style.flexGrow = String(1 - shown);
+            const ease = 1 - Math.exp(-dt / 120);
+            shownA += (target.reactive - shownA) * ease;
+            shownB += (target.ceiling - shownB) * ease;
+            setRing(reactiveRef.current, POPUP_RING_RADIUS.reactive, shownA);
+            setRing(ceilingRef.current, POPUP_RING_RADIUS.ceiling, shownB);
             raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(raf);
-    }, [enabled, duration]);
+        return () => {
+            cancelAnimationFrame(raf);
+            document.removeEventListener('mousedown', onPointerDown, true);
+        };
+    }, [enabled, duration, ceiling]);
 
-    return { fillRef, restRef };
+    return { reactiveRef, ceilingRef };
 }

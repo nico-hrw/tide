@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronRight, Copy, Download, Edit3, FileText, FolderPlus, KeyRound, LogOut, Plus, Send, ShieldCheck, Trash2, Upload, Archive } from "lucide-react";
 import { useDataStore } from "@/store/useDataStore";
 import { usePopupTimer } from "@/hooks/usePopupTimer";
-import { PopupTimerBar } from "@/components/Popup/PopupTimerBar";
+import { PopupTimerRing } from "@/components/Popup/PopupTimerRing";
 import { normalizeSafe } from "@/lib/todoSafes";
 import { workspaceLabel, workspaceTone } from "@/lib/workspaceColor";
 import type { DecryptedFile, SidebarProps } from "./types";
@@ -77,7 +77,7 @@ export default function FileContextMenu({
     const setNoteSafe = useDataStore((s) => s.setNoteSafe);
 
     const close = useCallback(() => setContextMenu(null), [setContextMenu]);
-    const { fillRef, restRef } = usePopupTimer({ refs: [rootRef], onExpire: close });
+    const { reactiveRef, ceilingRef } = usePopupTimer({ refs: [rootRef], onExpire: close });
 
     if (typeof document === 'undefined') return null;
 
@@ -103,7 +103,7 @@ export default function FileContextMenu({
             className="context-menu fixed z-[9999] rounded-xl border border-t2-line bg-t2-surface pt-3 pb-1 shadow-2xl animate-in fade-in zoom-in-95 duration-100"
             style={{ left, top, width: MENU_W }}
         >
-            <PopupTimerBar fillRef={fillRef} restRef={restRef} />
+            <PopupTimerRing reactiveRef={reactiveRef} ceilingRef={ceilingRef} />
             <div className="flex flex-col gap-0.5 px-2 py-1">
                 <Item icon={<Edit3 size={15} />} label="Umbenennen" onClick={(e) => { setContextMenu(null); onRenameNote(e, contextMenu.id, ""); }} />
 

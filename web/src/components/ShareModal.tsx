@@ -3,8 +3,6 @@
 import { ChevronDown, X, Eye, Edit3, Share2, Link2, Check, Loader2, Variable, Search, Plus } from "lucide-react";
 import { askConfirm, notifyError } from '@/lib/feedback';
 import { useState, useEffect, useCallback, useRef } from "react";
-import { usePopupTimer } from '@/hooks/usePopupTimer';
-import { PopupTimerBar } from '@/components/Popup/PopupTimerBar';
 import * as Y from "yjs";
 import { apiFetch } from "@/lib/api";
 import { useDataStore } from "@/store/useDataStore";
@@ -79,7 +77,6 @@ export default function ShareModal({
     const [searchResult, setSearchResult] = useState<Contact | null>(null);
     const [loading, setLoading] = useState(false);
     const [sharing, setSharing] = useState(false);
-    const { fillRef, restRef } = usePopupTimer({ refs: [dialogRef], enabled: !sharing, duration: 3000, onExpire: onClose });
     const [sharedContactId, setSharedContactId] = useState<string | null>(null);
     const [permission, setPermission] = useState<SharePermission>(callerPermission === 'view' ? 'view' : 'view');
     const [canReshare, setCanReshare] = useState(false);
@@ -550,7 +547,6 @@ export default function ShareModal({
                 aria-labelledby="share-modal-title"
                 onClick={(e) => e.stopPropagation()}
             >
-                <PopupTimerBar fillRef={fillRef} restRef={restRef} />
                 {/* Header */}
                 <div className="px-5 pt-4 pb-3 flex items-center justify-between">
                     <div>
