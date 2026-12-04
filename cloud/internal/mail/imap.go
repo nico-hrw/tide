@@ -29,6 +29,8 @@ const (
 	maxHTMLBodyBytes = 8 * 1024 * 1024
 	// Inline pictures (cid:) are embedded in the HTML as data URIs, up to this size each.
 	maxInlineImageBytes = 3 * 1024 * 1024
+	// All embedded pictures of one mail together.
+	maxInlineTotalBytes = 6 * 1024 * 1024
 	initialFetchLimit = 100
 	maxSnippetLen     = 240
 )
@@ -339,6 +341,7 @@ func parseMIMEBody(raw []byte) (textBody, htmlBody string, hasAttachments bool) 
 	}
 	// Inline pictures by Content-ID, so that cid: references in the HTML can be resolved.
 	cidImages := map[string]string{}
+	inlineTotal := 0
 	for {
 		p, err := mr.NextPart()
 		if err == io.EOF {
@@ -353,7 +356,8 @@ func parseMIMEBody(raw []byte) (textBody, htmlBody string, hasAttachments bool) 
 			if strings.HasPrefix(ct, "image/") && ct != "image/svg+xml" {
 				cid := strings.Trim(strings.TrimSpace(p.Header.Get("Content-Id")), "<>")
 				b, _ := io.ReadAll(io.LimitReader(p.Body, maxInlineImageBytes+1))
-				if cid != "" && len(b) > 0 && len(b) <= maxInlineImageBytes {
+				if cid != "" && len(b) > 0 && len(b) <= maxInlineImageBytes && inlineTotal+len(b) <= maxInlineTotalBytes {
+					inlineTotal += len(b)
 					cidImages[cid] = "data:" + ct + ";base64," + base64.StdEncoding.EncodeToString(b)
 				}
 				continue
@@ -378,17 +382,28 @@ func parseMIMEBody(raw []byte) (textBody, htmlBody string, hasAttachments bool) 
 
 var cidRefRE = regexp.MustCompile(`(?i)cid:([^"'\s>)]+)`)
 
-// resolveCIDImages replaces cid: references with the embedded picture; unknown ones are left alone.
+// resolveCIDImages replaces cid: references with the embedded picture. Unknown references stay as they are.
+// The output is capped: a picture referenced many times is expanded each time, so the total growth is bounded
+// by maxHTMLBodyBytes; references beyond that are left unresolved.
 func resolveCIDImages(html string, images map[string]string) string {
-	return cidRefRE.ReplaceAllStringFunc(html, func(m string) string {
-		id := strings.TrimPrefix(strings.ToLower(m), "cid:")
-		for k, v := range images {
-			if strings.ToLower(k) == id {
-				return v
-			}
+	lookup := make(map[string]string, len(images))
+	for k, v := range images {
+		lookup[strings.ToLower(k)] = v
+	}
+	var out strings.Builder
+	last := 0
+	for _, loc := range cidRefRE.FindAllStringSubmatchIndex(html, -1) {
+		id := strings.ToLower(html[loc[2]:loc[3]])
+		data, ok := lookup[id]
+		if !ok || out.Len()+(loc[0]-last)+len(data) > maxHTMLBodyBytes {
+			continue
 		}
-		return m
-	})
+		out.WriteString(html[last:loc[0]])
+		out.WriteString(data)
+		last = loc[1]
+	}
+	out.WriteString(html[last:])
+	return out.String()
 }
 
 func makeSnippet(textBody, htmlBody string) string {
