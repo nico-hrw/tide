@@ -769,6 +769,20 @@ ul[data-type="taskList"] li>div>p {
   background-size: 100% 28px;
 }
 
+/* Ruled paper: text sits on the 28px ruling. The ruling starts at the content box so it lines up with the text.
+   Every block is a whole number of 28px rows, so headings and paragraphs never move the lines. The font stays the same. */
+.paper-ruled { background-origin: content-box; }
+.paper-ruled .ProseMirror { line-height: 28px; }
+.paper-ruled .ProseMirror > * { margin-top: 0; margin-bottom: 0; }
+.paper-ruled .ProseMirror p,
+.paper-ruled .ProseMirror li { min-height: 28px; }
+.paper-ruled .ProseMirror h1 { font-size: 1.35rem; line-height: 56px; margin-top: 28px; }
+.paper-ruled .ProseMirror h2 { font-size: 1.15rem; line-height: 28px; margin-top: 28px; }
+.paper-ruled .ProseMirror h3 { font-size: 1.02rem; line-height: 28px; margin-top: 0; }
+.paper-ruled .ProseMirror h1:first-child,
+.paper-ruled .ProseMirror h2:first-child,
+.paper-ruled .ProseMirror h3:first-child { margin-top: 0; }
+
 .paper-grid {
   background-size: 20px 20px;
   background-image:
