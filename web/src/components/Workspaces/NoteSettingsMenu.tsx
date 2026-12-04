@@ -26,11 +26,13 @@ import {
     Ruler,
     ListOrdered,
     ChevronDown,
+    ChevronsUpDown,
     type LucideIcon,
 } from 'lucide-react';
 import { DT } from '@/lib/designTokens';
 import { apiFetch, getApiBase } from '@/lib/api';
 import { useReadOnlyNote, setReadOnlyNote } from '@/lib/readOnlyNotes';
+import { useHeadingCollapse, setHeadingCollapseOverride } from '@/lib/headingCollapse';
 import { useDataStore } from '@/store/useDataStore';
 import type { NoteLayout, NoteMargin, PaperPattern } from '@/store/slices/types';
 import { tipTapToMarkdown, exportTideBundle } from '@/lib/bundleImportExport';
@@ -215,6 +217,7 @@ export const NoteSettingsMenu: React.FC<NoteSettingsMenuProps> = ({
     const enabledExtensions = useDataStore((s) => s.enabledExtensions ?? []);
     const activeNoteId = useDataStore((s) => s.activeNoteId);
     const readOnlyHere = useReadOnlyNote(activeNoteId);
+    const headingCollapseHere = useHeadingCollapse(activeNoteId);
     const notes = useDataStore((s) => s.notes);
 
     const activeLayout: NoteLayout = propNoteLayout ?? storeNoteLayout ?? 'normal';
@@ -613,6 +616,7 @@ export const NoteSettingsMenu: React.FC<NoteSettingsMenuProps> = ({
                     { on: activeShowBreaks, label: "Hilfslinien", Icon: Ruler, onClick: handleToggleGuidelines },
                     { on: a4SideBorders, label: "Seitenränder", Icon: Square, onClick: () => setA4SideBorders(!a4SideBorders) },
                     { on: headingNumbering, label: "Nummerierung", Icon: ListOrdered, onClick: () => setHeadingNumbering(!headingNumbering) },
+                    { on: headingCollapseHere, label: "Einklappen", Icon: ChevronsUpDown, onClick: () => setHeadingCollapseOverride(activeNoteId as string, !headingCollapseHere) },
                     { on: showNoteTitle, label: "Titel", Icon: Type, onClick: () => setShowNoteTitle(!showNoteTitle) },
                     { on: showNoteTags, label: "Tags", Icon: Tag, onClick: () => setShowNoteTags(!showNoteTags) },
                     { on: readOnlyHere, label: "Schreibschutz", Icon: Lock, onClick: () => setReadOnlyNote(activeNoteId as string, !readOnlyHere) },

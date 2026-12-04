@@ -209,6 +209,9 @@ export interface UiSlice {
     showNoteTags: boolean;
     setShowNoteTags: (on: boolean) => void;
     setHeadingNumbering: (on: boolean) => void;
+    /** Default for "Überschriften einklappen" in every note; a note can override it in its settings. */
+    headingCollapseDefault: boolean;
+    setHeadingCollapseDefault: (on: boolean) => void;
     /** Shows the left and right edges of the A4 sheet. Off: only the top and bottom edge is drawn. */
     a4SideBorders: boolean;
     setA4SideBorders: (on: boolean) => void;

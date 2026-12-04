@@ -21,7 +21,7 @@ export interface ServerAppearanceSettings {
 
 export interface ServerNotesSettings {
     note_layout?: NoteLayout; note_margin?: NoteMargin; paper_pattern?: PaperPattern;
-    show_page_breaks?: boolean; heading_numbering?: boolean; a4_side_borders?: boolean;
+    show_page_breaks?: boolean; heading_numbering?: boolean; heading_collapse_default?: boolean; a4_side_borders?: boolean;
     animated_emoji?: boolean; graph_animation?: boolean; date_detection_mode?: 'auto' | 'manual';
     event_mention_style?: EventMentionStyle; event_mention_preview?: EventMentionPreview;
 }
@@ -119,6 +119,7 @@ export function applyServerSettings(settings: ServerSettings, options?: { preser
             if (n.paper_pattern !== undefined) store.setPaperPattern(n.paper_pattern);
             if (n.show_page_breaks !== undefined) store.setShowPageBreaks(n.show_page_breaks);
             if (n.heading_numbering !== undefined) store.setHeadingNumbering(n.heading_numbering);
+            if (n.heading_collapse_default !== undefined) store.setHeadingCollapseDefault(n.heading_collapse_default);
             if (n.a4_side_borders !== undefined) store.setA4SideBorders(n.a4_side_borders);
             if (n.event_mention_style !== undefined) store.setEventMentionStyle(n.event_mention_style);
             if (n.event_mention_preview !== undefined) store.setEventMentionPreview(n.event_mention_preview);

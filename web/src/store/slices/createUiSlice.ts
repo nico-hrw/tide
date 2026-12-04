@@ -122,6 +122,11 @@ function getInitialHeadingNumbering(): boolean {
     return localStorage.getItem('tide_heading_numbering') === 'true';
 }
 
+function getInitialHeadingCollapseDefault(): boolean {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('tide_heading_collapse_default') === 'true';
+}
+
 function getInitialGraphAnimation(): boolean {
     if (typeof window === 'undefined') return true;
     try { return localStorage.getItem('tide_graph_animation') !== 'false'; } catch { return true; }
@@ -196,6 +201,13 @@ export const createUiSlice: DataStoreSlice<UiSlice> = (set, get) => ({
             if (typeof window !== 'undefined') localStorage.setItem('tide_heading_numbering', String(on));
             pushSettingsPatch({ notes: { heading_numbering: on } });
             return { headingNumbering: on };
+        }),
+    headingCollapseDefault: getInitialHeadingCollapseDefault(),
+    setHeadingCollapseDefault: (on: boolean) =>
+        set(() => {
+            if (typeof window !== 'undefined') localStorage.setItem('tide_heading_collapse_default', String(on));
+            pushSettingsPatch({ notes: { heading_collapse_default: on } });
+            return { headingCollapseDefault: on };
         }),
     a4SideBorders: getInitialA4SideBorders(),
     setA4SideBorders: (on: boolean) =>

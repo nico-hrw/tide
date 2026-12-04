@@ -8,7 +8,7 @@ export class FormulaError extends Error {
 }
 
 export interface ErrorValue { error: ErrorCode; detail?: string }
-export type Value = number | string | ErrorValue;
+export type Value = number | string | boolean | ErrorValue;
 
 export const isErr = (v: unknown): v is ErrorValue =>
     typeof v === 'object' && v !== null && 'error' in v;
@@ -25,6 +25,7 @@ export interface CellRef {
 export type Expr =
     | { k: 'num'; v: number }
     | { k: 'str'; v: string }
+    | { k: 'bool'; v: boolean }
     | { k: 'ref'; table?: string; col: number; row: number }
     | { k: 'range'; table?: string; from: CellRef; to: CellRef }
     | { k: 'var'; name: string }

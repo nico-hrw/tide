@@ -36,6 +36,35 @@ export function parseDefinitions(text: string): Definition[] {
     return parseDefinitionLines(text).map((l) => l.def);
 }
 
+const INLINE_DEF_RE = /^(@)?\s*([A-Za-zÄÖÜäöüß_][A-Za-zÄÖÜäöüß0-9_]*)\s*->\s*(.+)$/;
+/**
+ * Inline formula span `==...==` in prose (the content may not contain "=" or a line break).
+ * Returns a new global regex per call: a shared one keeps `lastIndex` between scans and skips matches.
+ */
+export const inlineSpanPattern = (): RegExp => /==([^=\n]+)==/g;
+
+/**
+ * Inline definition written as `==name -> expr==` or `==@name -> expr==` (the "@" publishes it globally).
+ * A single-quoted whole expression (`'text'`) is a text value; the tokenizer reads `'…'` as a table name otherwise.
+ */
+export function parseInlineDefinition(raw: string): Definition | null {
+    const m = INLINE_DEF_RE.exec(raw.trim());
+    if (!m || LOOKS_LIKE_CELL.test(m[2])) return null;
+    const quoted = /^'([^'"]*)'$/.exec(m[3].trim());
+    const expr = quoted ? `"${quoted[1]}"` : m[3].trim();
+    return { name: m[2], expr, global: m[1] === '@' };
+}
+
+/** Every inline definition in a text, in order of appearance. */
+export function inlineDefinitionsInText(text: string): Definition[] {
+    const out: Definition[] = [];
+    for (const m of text.matchAll(inlineSpanPattern())) {
+        const def = parseInlineDefinition(m[1]);
+        if (def) out.push(def);
+    }
+    return out;
+}
+
 /** Sets or clears the "@" (global) marker on one line of a variables block. */
 export function setGlobalAtLine(text: string, line: number, global: boolean): string {
     const lines = text.split('\n');

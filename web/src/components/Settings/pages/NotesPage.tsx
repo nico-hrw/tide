@@ -17,7 +17,7 @@ const LAYOUTS = ['a4', 'thin', 'normal', 'wide', 'extra-wide'] as const;
 export function NotesPage({ noteLayout, onSetNoteLayout }: NotesPageProps) {
     const t = useT();
     const animatedEmoji = useAnimatedEmojiEnabled();
-    const { eventMentionStyle, setEventMentionStyle, eventMentionPreview, setEventMentionPreview, graphAnimation, setGraphAnimation } = useDataStore();
+    const { eventMentionStyle, setEventMentionStyle, eventMentionPreview, setEventMentionPreview, graphAnimation, setGraphAnimation, headingCollapseDefault, setHeadingCollapseDefault } = useDataStore();
 
     return (
         <div>
@@ -35,6 +35,9 @@ export function NotesPage({ noteLayout, onSetNoteLayout }: NotesPageProps) {
                         </SettingsRow>
                         <SettingsRow title={t('notes.emoji')} description={t('notes.emojiDesc')}>
                             <Toggle checked={animatedEmoji} onChange={setAnimatedEmojiEnabled} label={t('notes.emoji')} />
+                        </SettingsRow>
+                        <SettingsRow title={t('notes.headingCollapse')} description={t('notes.headingCollapseDesc')}>
+                            <Toggle checked={headingCollapseDefault} onChange={setHeadingCollapseDefault} label={t('notes.headingCollapse')} />
                         </SettingsRow>
                     </SettingsCard>
                 </SettingsSection>

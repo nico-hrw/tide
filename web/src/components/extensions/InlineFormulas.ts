@@ -13,18 +13,24 @@ import {
     type TableEntry,
 } from '@/lib/formula/tableCalc';
 import { FormulaError, err, isErr, refKey, type Value } from '@/lib/formula/types';
+import { type Definition, inlineSpanPattern, parseInlineDefinition } from '@/lib/formula/scope';
+import { collectDocDefinitions } from './variablesScope';
 
 export interface InlineFormulasOptions {
     /** Variables and functions available to formulas in this document; called on every recalculation. */
     getScope: (doc: PmNode) => CalcScope;
     /** Called when variables changed outside the document (e.g. the registry finished loading). Returns an unsubscribe function. */
     subscribe?: (onUpdate: () => void) => () => void;
+    /**
+     * Called when the globals ("@") of the note changed. Receives all local definitions of the note
+     * (variables blocks and inline definitions) and whether the note had globals before.
+     */
+    onGlobalsChange?: (defs: Definition[], hadGlobals: boolean) => void;
 }
 
 export const inlineFormulasKey = new PluginKey<DecorationSet>('inlineFormulas');
 
 const SKIP_NODES = new Set(['codeBlock', 'mathBlock', 'variablesBlock']);
-const INLINE_FORMULA_RE = /==([^=\n]+)==/g;
 const HIDE_STYLE =
     'font-size: 0; line-height: 0; opacity: 0; display: inline-block; width: 0; overflow: hidden; pointer-events: none;';
 
@@ -93,9 +99,9 @@ function buildInlineFormulaDecorations(
         if (SKIP_NODES.has(node.type.name)) return false;
         if (!node.isText || !node.text) return true;
 
-        INLINE_FORMULA_RE.lastIndex = 0;
+        const spans = inlineSpanPattern();
         let match: RegExpExecArray | null;
-        while ((match = INLINE_FORMULA_RE.exec(node.text)) !== null) {
+        while ((match = spans.exec(node.text)) !== null) {
             const matchStart = pos + match.index;
             const matchEnd = matchStart + match[0].length;
 
@@ -103,7 +109,9 @@ function buildInlineFormulaDecorations(
             if (selection.from <= matchEnd && selection.to >= matchStart) continue;
 
             const raw = match[1].trim();
-            const cleanExpr = raw.replace(/^@\s*/, '');
+            const def = parseInlineDefinition(raw);
+            // A definition `==a -> expr==` shows only its value; `==expr==` shows the result as before.
+            const cleanExpr = def ? def.expr : raw.replace(/^@\s*/, '');
             scope ??= getScope(doc);
             const val = evalInlineFormula(cleanExpr, doc, scope);
 
@@ -116,7 +124,7 @@ function buildInlineFormulaDecorations(
                         span.className = isErr(val)
                             ? 'text-t2-late font-semibold tabular-nums cursor-pointer'
                             : 'text-t2-ink-2 font-normal tabular-nums cursor-pointer hover:underline';
-                        span.title = isErr(val) ? val.detail || val.error : `==${cleanExpr}==`;
+                        span.title = isErr(val) ? val.detail || val.error : `==${raw}==`;
                         span.textContent = isErr(val) ? val.error : formatResult(val);
                         span.onclick = (e) => {
                             e.preventDefault();
@@ -153,7 +161,9 @@ export const InlineFormulas = Extension.create<InlineFormulasOptions>({
     },
 
     addProseMirrorPlugins() {
-        const { getScope, subscribe } = this.options;
+        const { getScope, subscribe, onGlobalsChange } = this.options;
+        const globalsKey = (doc: PmNode): string =>
+            JSON.stringify(collectDocDefinitions(doc).local.filter((d) => d.global));
 
         return [
             new Plugin<DecorationSet>({
@@ -178,7 +188,18 @@ export const InlineFormulas = Extension.create<InlineFormulasOptions>({
                         if (editorView.isDestroyed) return;
                         editorView.dispatch(editorView.state.tr.setMeta(inlineFormulasKey, 'refresh'));
                     });
-                    return { destroy: () => unsubscribe?.() };
+                    let lastGlobals = onGlobalsChange ? globalsKey(editorView.state.doc) : '[]';
+                    return {
+                        update: (view, prevState) => {
+                            if (!onGlobalsChange || view.state.doc.eq(prevState.doc)) return;
+                            const key = globalsKey(view.state.doc);
+                            if (key === lastGlobals) return;
+                            const hadGlobals = lastGlobals !== '[]';
+                            lastGlobals = key;
+                            onGlobalsChange(collectDocDefinitions(view.state.doc).local, hadGlobals);
+                        },
+                        destroy: () => unsubscribe?.(),
+                    };
                 },
                 props: {
                     decorations(state) {

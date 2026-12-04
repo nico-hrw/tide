@@ -345,6 +345,8 @@ export const settingsCoreDe = {
     'notes.emojiDesc': 'Spielt die Animation beim Überfahren und alle 20 Sekunden ab.',
     'notes.graph': 'Verknüpfungen',
     'notes.graphHint': 'Wie deine Notizen miteinander verlinkt sind. Die Liste entsteht auf diesem Gerät aus den Notizen, die du öffnest oder bearbeitest, und wird nie an den Server gesendet.',
+    'notes.headingCollapse': 'Überschriften einklappen',
+    'notes.headingCollapseDesc': 'Standard für alle Notizen: Zeigt an jeder Überschrift einen Pfeil, mit dem sich der Inhalt darunter ausblenden lässt. Jede Notiz kann in ihren Einstellungen davon abweichen.',
     'notes.graphAnimation': 'Graph-Animation',
     'notes.graphAnimationDesc': 'Zeigt in der Island kurz die Umgebung einer Notiz, wenn du eine Notiz erstellst oder verlinkst, und ab und zu beim Start, welche Notizen neu dazugekommen sind.',
     'notes.graphEmpty': 'Noch keine Verknüpfungen. Verlinke Notizen mit @ im Text, dann erscheinen sie hier.',

@@ -1,5 +1,5 @@
 import type { Node as PmNode } from '@tiptap/pm/model';
-import { buildScope, isDefinition, parseDefinitions, type Definition } from '@/lib/formula/scope';
+import { buildScope, inlineDefinitionsInText, isDefinition, parseDefinitions, type Definition } from '@/lib/formula/scope';
 import type { CalcScope } from '@/lib/formula/tableCalc';
 
 export const VARIABLES_NODE = 'variablesBlock';
@@ -12,6 +12,11 @@ export function collectDocDefinitions(doc: PmNode): { local: Definition[]; snaps
     const local: Definition[] = [];
     const snapshot: Definition[] = [];
     doc.descendants((node) => {
+        if (node.isText) {
+            if (node.text) local.push(...inlineDefinitionsInText(node.text));
+            return false;
+        }
+        if (node.type.name === 'codeBlock' || node.type.name === 'mathBlock') return false;
         if (node.type.name !== VARIABLES_NODE) return true;
         local.push(...parseDefinitions(String(node.attrs.code ?? '')));
         const snap: unknown = node.attrs.snapshot;

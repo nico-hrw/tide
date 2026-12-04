@@ -214,6 +214,8 @@ class Parser {
             this.expectOp(')');
             return { k: 'call', name: t.v.toUpperCase(), args };
         }
+        if (/^(WAHR|TRUE)$/i.test(t.v)) return { k: 'bool', v: true };
+        if (/^(FALSCH|FALSE)$/i.test(t.v)) return { k: 'bool', v: false };
         const ref = toRef(t.v);
         if (ref) {
             if (this.peekOp(':')) {

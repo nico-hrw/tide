@@ -48,6 +48,7 @@ export function formatGermanNumber(value: number, options?: GermanNumberOptions)
 export function formatResult(v: Value, options?: GermanNumberOptions): string {
     if (isErr(v)) return v.error;
     if (typeof v === 'string') return v;
+    if (typeof v === 'boolean') return v ? 'WAHR' : 'FALSCH';
     if (options && (options.decimals !== undefined || options.currency !== undefined)) {
         return formatGermanNumber(v, options);
     }

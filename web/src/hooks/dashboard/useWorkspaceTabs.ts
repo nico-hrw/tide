@@ -1,6 +1,7 @@
 "use client";
 
 import { emitGraphEvent } from "@/lib/graphEvents";
+import { createNoteAtTarget } from "@/lib/noteTarget";
 import { useCallback, useEffect, useRef } from "react";
 import { notifyError } from '@/lib/feedback';
 import type { Editor, JSONContent } from "@tiptap/react";
@@ -402,15 +403,17 @@ export function useWorkspaceTabs({
 
         if (target.id && target.id.startsWith("ghost-")) {
             const ghostId = target.id;
-            const title = target.title || target.id.replace("ghost-", "");
-            const newId = await useDataStore.getState().createNote(title);
+            // The placeholder text may carry a path and a workspace ("Arbeit:Ordner/Notiz"), like the search.
+            const created = await createNoteAtTarget(target.title || target.id.replace("ghost-", ""));
+            const newId = created.id;
+            const title = created.title;
 
             if (activeNoteId && editorInstance) {
                 const { tr } = editorInstance.state;
                 let ghostOccurrences = 0;
                 editorInstance.state.doc.descendants((node: ProseMirrorNode, pos: number) => {
                     if (node.type.name === "mention" && node.attrs.id === ghostId) {
-                        tr.setNodeMarkup(pos, null, { ...node.attrs, id: newId, isGhost: false });
+                        tr.setNodeMarkup(pos, null, { ...node.attrs, id: newId, label: title, safe: created.safe ?? node.attrs.safe, isGhost: false });
                         ghostOccurrences++;
                     }
                 });

@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { headingNumbersKey } from './extensions/HeadingNumbers';
+import { headingCollapseKey } from './extensions/HeadingCollapse';
+import { useHeadingCollapse } from '@/lib/headingCollapse';
 import { EditorContent } from '@tiptap/react';
 import * as Y from 'yjs';
 import { YjsE2EEProvider } from '@/lib/yjsE2EEProvider';
@@ -565,6 +567,24 @@ function CollaborativeEditor(props: EditorProps) {
         editor.on('create', sync);
         return () => { editor.off('create', sync); };
     }, [editor, headingNumbering]);
+
+    // Collapsible headings: the note's own setting, or the default from the general settings.
+    const headingCollapse = useHeadingCollapse(activeTabId);
+    useEffect(() => {
+        if (!editor) return;
+        const sync = () => {
+            try {
+                if (editor.isDestroyed) return;
+                const tr = editor.state.tr.setMeta(headingCollapseKey, headingCollapse).setMeta('addToHistory', false);
+                editor.view.dispatch(tr);
+            } catch {
+                // The view is not mounted yet; 'create' runs the sync again.
+            }
+        };
+        sync();
+        editor.on('create', sync);
+        return () => { editor.off('create', sync); };
+    }, [editor, headingCollapse]);
 
     const [tableMenuData, setTableMenuData] = useState<{ x: number; y: number } | null>(null);
 

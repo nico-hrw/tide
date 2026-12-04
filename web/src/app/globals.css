@@ -674,6 +674,36 @@ ul[data-type="taskList"] li>div>p {
 /* Heading numbering (setting "Überschriften nummerieren"). Counters only change the display. */
 /* Numbers come from data-hnum (set in Editor.tsx), not from CSS counters: counters reset per block wrapper. */
 /* A gutter inside the editor, so the numbers are not cut off by the page. */
+/* Collapsible headings (extensions/HeadingCollapse.ts): the arrow sits at the end of the line, outside the text flow. */
+.ProseMirror h1,
+.ProseMirror h2,
+.ProseMirror h3,
+.ProseMirror h4,
+.ProseMirror h5,
+.ProseMirror h6 { position: relative; }
+.ProseMirror .hc-toggle {
+    position: absolute;
+    right: -1.5em;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 1.25em;
+    height: 1.25em;
+    line-height: 1;
+    font-size: 0.8em;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    opacity: 0.35;
+    cursor: pointer;
+    user-select: none;
+}
+.ProseMirror h1:hover .hc-toggle,
+.ProseMirror h2:hover .hc-toggle,
+.ProseMirror h3:hover .hc-toggle,
+.ProseMirror h4:hover .hc-toggle,
+.ProseMirror h5:hover .hc-toggle,
+.ProseMirror h6:hover .hc-toggle,
+.ProseMirror .hc-toggle:focus-visible { opacity: 1; }
 .heading-numbered .ProseMirror { padding-left: 2.4em; }
 /* The number hangs in the left margin (absolute), so the heading text never moves.
    The editor wrapper clips horizontally (overflow-x-hidden); lift that clip so the margin number shows. */

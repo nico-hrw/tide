@@ -1,6 +1,6 @@
 import type { Editor, JSONContent } from '@tiptap/core';
 import { parseFormula } from './parser';
-import { parseDefinitions, type Definition } from './scope';
+import { parseDefinitions, parseInlineDefinition, type Definition } from './scope';
 import { isFormulaText } from './tableCalc';
 import type { Expr } from './types';
 
@@ -58,10 +58,15 @@ function extractNodeText(node: unknown): string {
     return node.content.map(extractNodeText).join(sep);
 }
 
-function extractInlineFormulas(text: string, formulaTexts: string[]): void {
+function extractInlineFormulas(text: string, formulaTexts: string[], localDefs: Definition[]): void {
     const re = /(?:^|[^=])==([^=\n]+)==/g;
     let match: RegExpExecArray | null;
     while ((match = re.exec(text)) !== null) {
+        const def = parseInlineDefinition(match[1].trim());
+        if (def) {
+            localDefs.push(def);
+            continue;
+        }
         const cleanExpr = match[1].trim().replace(/^@\s*/, '');
         if (cleanExpr) formulaTexts.push('=' + cleanExpr);
     }
@@ -84,12 +89,12 @@ function walkJsonNode(node: unknown, formulaTexts: string[], localDefs: Definiti
     if (node.type === 'tableCell' || node.type === 'tableHeader') {
         const text = extractNodeText(node);
         if (isFormulaText(text)) formulaTexts.push(text);
-        else extractInlineFormulas(text, formulaTexts);
+        else extractInlineFormulas(text, formulaTexts, localDefs);
         return;
     }
 
     if (node.type === 'text' && typeof node.text === 'string') {
-        extractInlineFormulas(node.text, formulaTexts);
+        extractInlineFormulas(node.text, formulaTexts, localDefs);
         return;
     }
 
@@ -132,11 +137,11 @@ function extractFromInput(docJsonOrText: unknown): { formulaTexts: string[]; loc
                     const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
                     let current = walker.nextNode();
                     while (current) {
-                        if (current.nodeValue) extractInlineFormulas(current.nodeValue, formulaTexts);
+                        if (current.nodeValue) extractInlineFormulas(current.nodeValue, formulaTexts, localDefs);
                         current = walker.nextNode();
                     }
                 } else {
-                    extractInlineFormulas(doc.body.textContent ?? '', formulaTexts);
+                    extractInlineFormulas(doc.body.textContent ?? '', formulaTexts, localDefs);
                 }
             }
             return { formulaTexts, localDefs };
@@ -145,7 +150,7 @@ function extractFromInput(docJsonOrText: unknown): { formulaTexts: string[]; loc
         localDefs.push(...parseDefinitions(trimmed));
         for (const line of trimmed.split('\n')) {
             if (isFormulaText(line)) formulaTexts.push(line);
-            else extractInlineFormulas(line, formulaTexts);
+            else extractInlineFormulas(line, formulaTexts, localDefs);
         }
         return { formulaTexts, localDefs };
     }

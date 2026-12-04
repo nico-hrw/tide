@@ -8,6 +8,7 @@ export type BuiltinFn = (args: Arg[]) => Value;
 /** Number coercion for arithmetic: "" is 0, numeric text is parsed, errors propagate, other text is #WERT. */
 export function toNum(v: Value): number {
     if (isErr(v)) throw new FormulaError(v.error, v.detail);
+    if (typeof v === 'boolean') return v ? 1 : 0;
     if (typeof v === 'number') {
         if (!Number.isFinite(v)) throw new FormulaError('#WERT', 'Ungültige Zahl');
         return v;
@@ -26,6 +27,7 @@ function numbers(args: Arg[]): number[] {
             for (const v of a) {
                 if (isErr(v)) throw new FormulaError(v.error, v.detail);
                 if (typeof v === 'number') out.push(v);
+                else if (typeof v === 'boolean') continue;
                 else if (v.trim() !== '') {
                     const n = parseNumber(v);
                     if (n !== null) out.push(n);

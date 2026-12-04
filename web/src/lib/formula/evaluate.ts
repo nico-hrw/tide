@@ -31,6 +31,7 @@ function expandRange(e: Extract<Expr, { k: 'range' }>, ctx: EvalContext): Value[
 function asNumberOrNull(v: Value): number | null {
     if (isErr(v)) throw new FormulaError(v.error, v.detail);
     if (typeof v === 'number') return v;
+    if (typeof v === 'boolean') return v ? 1 : 0;
     if (v.trim() === '') return 0;
     return parseNumber(v);
 }
@@ -43,13 +44,13 @@ function compare(op: string, l: Value, r: Value): number {
 }
 
 /** Text view of a scalar for concatenation: numbers German-formatted, text unchanged. */
-function toText(v: number | string): string {
-    return typeof v === 'number' ? formatResult(v) : v;
+function toText(v: Value): string {
+    return typeof v === 'string' ? v : formatResult(v as number | boolean);
 }
 
 /** True when `v` is non-empty text that `toNum` does not accept as a number (empty text stays numeric 0). */
-function isPlainText(v: number | string): v is string {
-    if (typeof v === 'number') return false;
+function isPlainText(v: Value): v is string {
+    if (typeof v !== 'string') return false;
     if (v.trim() === '') return false;
     try { toNum(v); return false; } catch { return true; }
 }
@@ -63,6 +64,7 @@ function evalRaw(e: Expr, ctx: EvalContext): Value | Value[] {
     switch (e.k) {
         case 'num': return e.v;
         case 'str': return e.v;
+        case 'bool': return e.v;
         case 'ref': return ctx.cell(e.col, e.row, e.table);
         case 'range': return expandRange(e, ctx);
         case 'var': {

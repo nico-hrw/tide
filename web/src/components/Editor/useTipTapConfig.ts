@@ -62,6 +62,7 @@ import { parseTideMailHref, requestOpenMail } from '@/lib/mailOpenRequest';
 import { MentionNodeView } from './MentionNodeView';
 import { storeNoteImage } from '@/lib/noteImageAssets';
 import { HeadingNumbers } from '@/components/extensions/HeadingNumbers';
+import { HeadingCollapse } from '@/components/extensions/HeadingCollapse';
 import { PLACELHODER_QUOTES, COLORS } from './editorConstants';
 import { isDocEmpty, getCleanDocContent } from './editorUtils';
 
@@ -243,7 +244,7 @@ export function useTipTapConfig({
             TiptapItalic.extend({ addInputRules: () => [], addPasteRules: () => [] }).configure({ HTMLAttributes: { class: 'italic' } }),
             TiptapBold.extend({ addInputRules: () => [], addPasteRules: () => [] }).configure({ HTMLAttributes: { class: 'font-bold' } }),
             TiptapStrike.extend({ addInputRules: () => [], addPasteRules: () => [] }).configure({ HTMLAttributes: { class: 'line-through' } }),
-            TextStyle, Color, Highlight.configure({ multicolor: true }), FontSize, DoubleTabPageBreak, PageBreakNode, CleanClipboard, MarkdownTaskInput, AnimatedEmoji, HeadingNumbers,
+            TextStyle, Color, Highlight.configure({ multicolor: true }), FontSize, DoubleTabPageBreak, PageBreakNode, CleanClipboard, MarkdownTaskInput, AnimatedEmoji, HeadingNumbers, HeadingCollapse,
             Mention.extend({
                 addAttributes: () => ({
                     id: { default: null, parseHTML: el => el.getAttribute('data-id') },
@@ -277,16 +278,15 @@ export function useTipTapConfig({
             InlineFormulas.configure({
                 getScope: (doc) => scopeForDoc(doc, () => getVariableRegistry().definitions(), noteSheet(activeTabIdRef.current)),
                 subscribe: subscribeFormulaSources,
+                // Block and inline globals share one registry entry per note, so both are synced from the document here.
+                onGlobalsChange: (defs, hadGlobals) => {
+                    if (!canEditRef.current || isSharedRef.current) return;
+                    const noteId = activeTabIdRef.current;
+                    if (noteId) void getVariableRegistry().syncNote(noteId, defs, { force: hadGlobals });
+                },
             }),
             VariablesBlock.configure({
                 getGlobals: () => getVariableRegistry().definitions(),
-                onDefinitionsChange: (defs, prev) => {
-                    if (!canEditRef.current || isSharedRef.current) return;
-                    const noteId = activeTabIdRef.current;
-                    if (noteId) {
-                        void getVariableRegistry().syncNote(noteId, defs, { force: !!prev?.some((d) => d.global) });
-                    }
-                },
             }),
             FormulaSuggestion.configure({
                 getActiveNoteId: () => activeTabIdRef.current ?? null,
