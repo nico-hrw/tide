@@ -552,10 +552,10 @@ export function useTipTapConfig({
                     }
                 }
 
-                // Images dropped into a note are placed at the drop point (GIF included).
+                // GIFs dropped into a note are placed inline at the drop point. Other images stay free-floating (canvas layer).
                 if (!moved && !isQuicknote && event.dataTransfer?.files?.length) {
                     const noteId = activeTabIdRef.current;
-                    const dropImage = Array.from(event.dataTransfer.files).find(f => f.type.startsWith('image/'));
+                    const dropImage = Array.from(event.dataTransfer.files).find(f => f.type === 'image/gif');
                     if (noteId && dropImage) {
                         event.preventDefault();
                         userHasTyped.current = true;
