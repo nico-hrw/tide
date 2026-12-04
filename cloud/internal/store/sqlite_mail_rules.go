@@ -327,3 +327,13 @@ func (s *SQLiteStore) MailMessagesInFolder(ctx context.Context, userID, accountI
 	}
 	return out, rows.Err()
 }
+
+// MailFolderCacheStats returns how many mails of a folder are cached and the smallest cached UID (0 if none).
+func (s *SQLiteStore) MailFolderCacheStats(ctx context.Context, accountID, folder string) (count int, minUID uint32, err error) {
+	var min sql.NullInt64
+	err = s.DB.QueryRowContext(ctx, `SELECT COUNT(*), MIN(uid) FROM mail_messages WHERE account_id = ? AND folder = ?`, accountID, folder).Scan(&count, &min)
+	if min.Valid {
+		minUID = uint32(min.Int64)
+	}
+	return count, minUID, err
+}

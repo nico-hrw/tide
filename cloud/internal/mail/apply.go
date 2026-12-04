@@ -10,13 +10,15 @@ import (
 )
 
 // Rules normally run on new mail. ApplyRule runs one rule by hand on mail that is already there: on a single
-// open mail, or on the cached mails of a folder (the newest 500).
+// open mail, or on the cached mails of a folder (the newest `limit`, default 500, at most MaxApplyMails).
 
 // ApplyResult tells what a manual run did.
 type ApplyResult struct {
 	Checked int `json:"checked"`
 	Matched int `json:"matched"`
 	Applied int `json:"applied"`
+	// Warning is set when older mail could not be fetched from the server; the cached mails were still checked.
+	Warning string `json:"warning,omitempty"`
 }
 
 // ErrRuleNotForAccount is returned when a rule is limited to other mailboxes.
@@ -32,7 +34,19 @@ func (offlineActions) ResolveFolder(string) (string, error) { return "", fmt.Err
 func needsServer(a Actions) bool { return a.MoveToFolder != "" || a.MarkRead || a.Star }
 
 // ApplyRule applies one rule to a message (onlyMessageID) or to a folder of a mailbox.
-func ApplyRule(ctx context.Context, s *store.SQLiteStore, masterKey []byte, acc *store.MailAccount, rule *store.MailRule, folder, onlyMessageID string) (*ApplyResult, error) {
+// Bounds for how many cached mails one manual run looks at.
+const (
+	DefaultApplyMails = 500
+	MaxApplyMails     = 1000
+)
+
+func ApplyRule(ctx context.Context, s *store.SQLiteStore, masterKey []byte, acc *store.MailAccount, rule *store.MailRule, folder, onlyMessageID string, limit int) (*ApplyResult, error) {
+	if limit <= 0 {
+		limit = DefaultApplyMails
+	}
+	if limit > MaxApplyMails {
+		limit = MaxApplyMails // keeps the cache small; more needs a real client app
+	}
 	if !appliesTo(rule, acc.ID) {
 		return nil, ErrRuleNotForAccount
 	}
@@ -50,6 +64,7 @@ func ApplyRule(ctx context.Context, s *store.SQLiteStore, masterKey []byte, acc 
 		folder = "INBOX"
 	}
 	var msgs []*store.MailMessage
+	var backfillWarning string
 	if onlyMessageID != "" {
 		m, err := s.GetMailMessage(ctx, acc.UserID, onlyMessageID)
 		if err != nil || m.AccountID != acc.ID {
@@ -59,13 +74,20 @@ func ApplyRule(ctx context.Context, s *store.SQLiteStore, masterKey []byte, acc 
 		msgs = []*store.MailMessage{m}
 		folder = m.Folder
 	} else {
-		msgs, err = s.MailMessagesInFolder(ctx, acc.UserID, acc.ID, folder, 500)
+		var warning string
+		if masterKey != nil {
+			if _, berr := BackfillFolder(ctx, s, masterKey, acc, folder, limit); berr != nil {
+				warning = "Ältere Mails konnten nicht vom Server geholt werden: " + PublicError(berr)
+			}
+		}
+		backfillWarning = warning
+		msgs, err = s.MailMessagesInFolder(ctx, acc.UserID, acc.ID, folder, limit)
 		if err != nil {
 			return nil, err
 		}
 	}
 
-	res := &ApplyResult{Checked: len(msgs)}
+	res := &ApplyResult{Checked: len(msgs), Warning: backfillWarning}
 	var matched []*store.MailMessage
 	for _, m := range msgs {
 		if matcher.Matches(ViewOf(m)) {

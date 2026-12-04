@@ -120,7 +120,7 @@ func TestApplyRuleManually(t *testing.T) {
 		Actions: mustJSON(t, Actions{Highlight: &Highlight{Color: "#FACC15", Hours: 24}, ShowInFeed: true, Notify: true})}
 	_ = s.CreateMailRule(ctx, rule)
 
-	res, err := ApplyRule(ctx, s, nil, acc, rule, "", "")
+	res, err := ApplyRule(ctx, s, nil, acc, rule, "", "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,14 +143,22 @@ func TestApplyRuleManually(t *testing.T) {
 	}
 
 	// One mail only (the open one), also on a mail that is not part of a folder listing.
-	res, err = ApplyRule(ctx, s, nil, acc, rule, "", "m-old")
+	res, err = ApplyRule(ctx, s, nil, acc, rule, "", "m-old", 0)
 	if err != nil || res.Checked != 1 || res.Matched != 0 {
 		t.Errorf("single mail: %+v %v", res, err)
 	}
 
+	// Only the newest N mails are looked at; absurd values are capped.
+	if res, err = ApplyRule(ctx, s, nil, acc, rule, "", "", 2); err != nil || res.Checked != 2 {
+		t.Errorf("limit 2: %+v %v", res, err)
+	}
+	if res, _ = ApplyRule(ctx, s, nil, acc, rule, "", "", 1_000_000); res.Checked != 3 {
+		t.Errorf("huge limit should be capped, still all 3 here: %+v", res)
+	}
+
 	// A rule for another mailbox is refused.
 	rule.AccountIDs = []string{"somewhere-else"}
-	if _, err := ApplyRule(ctx, s, nil, acc, rule, "", ""); !errors.Is(err, ErrRuleNotForAccount) {
+	if _, err := ApplyRule(ctx, s, nil, acc, rule, "", "", 0); !errors.Is(err, ErrRuleNotForAccount) {
 		t.Errorf("want ErrRuleNotForAccount, got %v", err)
 	}
 }

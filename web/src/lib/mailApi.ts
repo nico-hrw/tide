@@ -430,11 +430,11 @@ export interface MailRuleApplyResult {
 }
 
 /** Wendet eine Regel von Hand an: auf eine Mail, einen Ordner eines Postfachs oder alle Postfächer der Regel. */
-export async function applyMailRule(id: string, target: { messageId?: string; accountId?: string; folder?: string }): Promise<MailRuleApplyResult> {
+export async function applyMailRule(id: string, target: { messageId?: string; accountId?: string; folder?: string; limit?: number }): Promise<MailRuleApplyResult> {
     const res = await apiFetch(`/api/v1/mail/rules/${encodeURIComponent(id)}/apply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message_id: target.messageId, account_id: target.accountId, folder: target.folder }),
+        body: JSON.stringify({ message_id: target.messageId, account_id: target.accountId, folder: target.folder, limit: target.limit }),
     });
     if (!res.ok) throw new Error(await readErrorMessage(res, 'Regel konnte nicht angewendet werden'));
     const data = (await res.json()) as Partial<MailRuleApplyResult>;

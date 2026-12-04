@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Loader2, Play } from 'lucide-react';
 import { applyMailRule, listRemoteFolders, type MailAccount, type MailFolderInfo, type MailRule } from '@/lib/mailApi';
 
+const MAX_MAILS = 1000;
 const select = 'rounded-lg border border-t2-line bg-t2-sub px-2 py-1 text-xs text-t2-ink outline-none focus:border-t2-ink-3';
 
 /** Apply a saved rule by hand to a mailbox folder (rules otherwise only run on new mail). */
@@ -12,6 +13,7 @@ export default function ApplyRulePanel({ rule, accounts, beforeApply }: { rule: 
     const [accountId, setAccountId] = useState(candidates[0]?.id ?? '');
     const [folder, setFolder] = useState('INBOX');
     const [folders, setFolders] = useState<MailFolderInfo[]>([]);
+    const [limit, setLimit] = useState(100);
     const [running, setRunning] = useState(false);
     const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
 
@@ -30,7 +32,7 @@ export default function ApplyRulePanel({ rule, accounts, beforeApply }: { rule: 
         try {
             const problem = await beforeApply(); // saves what the dialog shows, so the saved rule is the one applied
             if (problem) { setMessage({ text: problem, error: true }); return; }
-            const r = await applyMailRule(rule.id, { accountId, folder });
+            const r = await applyMailRule(rule.id, { accountId, folder, limit: Math.min(MAX_MAILS, Math.max(1, Math.round(limit) || 1)) });
             const base = `${r.checked} Mails geprüft, ${r.matched} passen, bei ${r.applied} wurde etwas geändert.`;
             setMessage({ text: r.errors.length ? `${base} ${r.errors.join(' ')}` : base, error: r.errors.length > 0 });
         } catch (err) {
@@ -51,11 +53,16 @@ export default function ApplyRulePanel({ rule, accounts, beforeApply }: { rule: 
                     <option value="INBOX">Posteingang</option>
                     {folders.filter((f) => f.special !== 'inbox' && f.name.toUpperCase() !== 'INBOX').map((f) => (<option key={f.name} value={f.name}>{f.name}</option>))}
                 </select>
+                <label className="flex items-center gap-1.5 text-xs text-t2-ink-2">
+                    die letzten
+                    <input aria-label="Anzahl Mails" type="number" min={1} max={MAX_MAILS} value={limit} onChange={(e) => setLimit(Number(e.target.value))} className={`${select} w-[72px]`} />
+                    Mails
+                </label>
                 <button type="button" onClick={() => void run()} disabled={running} className="flex items-center gap-1.5 rounded-lg border border-t2-line px-3 py-1 text-xs font-medium text-t2-ink hover:bg-t2-hover disabled:opacity-50 cursor-pointer">
                     {running ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />} Anwenden
                 </button>
             </div>
-            <p className="text-[11px] text-t2-ink-3">Geprüft werden die neuesten 500 Mails des Ordners. Es gibt dabei keine Benachrichtigungen. Die Regel wird vorher mit deinen aktuellen Änderungen gespeichert.</p>
+            <p className="text-[11px] text-t2-ink-3">Fehlende ältere Mails holt Tide dafür vom Server (höchstens 1000, damit der Speicher klein bleibt). Für alle Mails braucht es eine richtige Mail-App. Es gibt dabei keine Benachrichtigungen. Die Regel wird vorher mit deinen aktuellen Änderungen gespeichert.</p>
             {message && <p role="status" className={`text-[11px] ${message.error ? 'text-red-500' : 'text-t2-ink-2'}`}>{message.text}</p>}
         </section>
     );

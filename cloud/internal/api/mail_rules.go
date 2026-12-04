@@ -420,6 +420,7 @@ func (h *MailHandler) ApplyRule(w http.ResponseWriter, r *http.Request) {
 		MessageID string `json:"message_id"`
 		AccountID string `json:"account_id"`
 		Folder    string `json:"folder"`
+		Limit     int    `json:"limit"` // newest mails to look at; default 500, at most 1000
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
@@ -463,11 +464,14 @@ func (h *MailHandler) ApplyRule(w http.ResponseWriter, r *http.Request) {
 	total := mail.ApplyResult{}
 	var errs []string
 	for _, acc := range accounts {
-		res, err := mail.ApplyRule(r.Context(), h.Store, h.MasterKey, acc, rule, strings.TrimSpace(req.Folder), req.MessageID)
+		res, err := mail.ApplyRule(r.Context(), h.Store, h.MasterKey, acc, rule, strings.TrimSpace(req.Folder), req.MessageID, req.Limit)
 		if res != nil {
 			total.Checked += res.Checked
 			total.Matched += res.Matched
 			total.Applied += res.Applied
+			if res.Warning != "" {
+				errs = append(errs, acc.Label+": "+res.Warning)
+			}
 		}
 		switch {
 		case errors.Is(err, mail.ErrRuleNotForAccount):

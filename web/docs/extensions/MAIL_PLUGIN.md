@@ -128,7 +128,8 @@ Regeln laufen sonst nur bei neuen Mails im Posteingang. Mit `POST /mail/rules/{i
 | Feld | Wirkung |
 | --- | --- |
 | `message_id` | nur diese eine Mail (z. B. die gerade geöffnete) |
-| `account_id`, `folder` | die neuesten 500 gespeicherten Mails dieses Ordners (Standard: Posteingang) eines Postfachs |
+| `account_id`, `folder` | die neuesten gespeicherten Mails dieses Ordners (Standard: Posteingang) eines Postfachs |
+| `limit` | wie viele der neuesten Mails (Standard 500, **höchstens 1000**, damit der Cache klein bleibt; „alle“ gibt es nicht). Fehlende ältere Mails des Ordners werden dafür vom Server nachgeladen und bleiben im Cache; das löst keine Regeln und keine Benachrichtigungen aus. Schlägt das fehl, werden die vorhandenen Mails geprüft und `errors` nennt den Grund |
 | (nichts) | der Posteingang aller Postfächer, für die die Regel gilt |
 
 Antwort: `{ "checked": 120, "matched": 7, "applied": 5, "errors": [] }`. Dabei gibt es **keine Benachrichtigungen** (die Mails sind nicht neu); der Feed bekommt Karten nur bei `show_in_feed`. Server-Aktionen (Verschieben, gelesen, Stern) öffnen eine IMAP-Verbindung, reine Tide-Aktionen (Hervorheben, Notiz, Feed) nicht. In der Oberfläche: im Regel-Dialog „Jetzt auf vorhandene Mails anwenden“ (Postfach und Ordner wählen) und im Leser der Knopf „Regel auf diese Mail anwenden“.
