@@ -501,12 +501,20 @@ export function useDashboardListeners({
             const { noteId, tab } = (e as CustomEvent<{ noteId?: string; tab?: string }>).detail || {};
             if (tab === "todos") {
                 (switchTabRef?.current ?? latestSwitchTabRef.current)("todos", "todos", "Todos");
+            } else if (tab === "mail") {
+                (switchTabRef?.current ?? latestSwitchTabRef.current)("mail", "mail", "Mail");
             } else if (noteId) {
                 (switchTabRef?.current ?? latestSwitchTabRef.current)(noteId, "file");
             }
         };
+        // `tide://mail/<id>` links in notes: show the Mail tab, the workspace there opens the message.
+        const handleOpenMail = () => (switchTabRef?.current ?? latestSwitchTabRef.current)("mail", "mail", "Mail");
         window.addEventListener("tide:navigate", handleNavigate);
-        return () => window.removeEventListener("tide:navigate", handleNavigate);
+        window.addEventListener("tide:open-mail", handleOpenMail);
+        return () => {
+            window.removeEventListener("tide:navigate", handleNavigate);
+            window.removeEventListener("tide:open-mail", handleOpenMail);
+        };
     }, [switchTabRef]);
 
     // 13b. Contact mention chip: open the person's profile tab

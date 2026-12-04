@@ -310,9 +310,72 @@ func (s *SQLiteStore) migrate() error {
 		preferences TEXT NOT NULL DEFAULT '{}',
 		updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 	);
+
+	CREATE TABLE IF NOT EXISTS mail_accounts (
+		id TEXT PRIMARY KEY,
+		user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		label TEXT NOT NULL,
+		email TEXT NOT NULL,
+		color TEXT NOT NULL DEFAULT '#3B82F6',
+		imap_host TEXT NOT NULL,
+		imap_port INTEGER NOT NULL DEFAULT 993,
+		imap_tls INTEGER NOT NULL DEFAULT 1,
+		imap_username TEXT NOT NULL,
+		encrypted_password TEXT NOT NULL,
+		sync_enabled INTEGER NOT NULL DEFAULT 1,
+		last_sync_at DATETIME,
+		last_error TEXT NOT NULL DEFAULT '',
+		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS mail_messages (
+		id TEXT PRIMARY KEY,
+		user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		account_id TEXT NOT NULL REFERENCES mail_accounts(id) ON DELETE CASCADE,
+		folder TEXT NOT NULL DEFAULT 'INBOX',
+		uid INTEGER NOT NULL,
+		message_id TEXT NOT NULL DEFAULT '',
+		subject TEXT NOT NULL DEFAULT '',
+		from_name TEXT NOT NULL DEFAULT '',
+		from_address TEXT NOT NULL DEFAULT '',
+		to_addresses TEXT NOT NULL DEFAULT '[]',
+		snippet TEXT NOT NULL DEFAULT '',
+		body_text TEXT NOT NULL DEFAULT '',
+		body_html TEXT NOT NULL DEFAULT '',
+		received_at DATETIME NOT NULL,
+		is_read INTEGER NOT NULL DEFAULT 0,
+		is_starred INTEGER NOT NULL DEFAULT 0,
+		has_attachments INTEGER NOT NULL DEFAULT 0,
+		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		UNIQUE(account_id, folder, uid)
+	);
+
+	CREATE TABLE IF NOT EXISTS mail_filters (
+		id TEXT PRIMARY KEY,
+		user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		name TEXT NOT NULL,
+		color TEXT NOT NULL DEFAULT '#6366F1',
+		account_ids TEXT NOT NULL DEFAULT '[]',
+		folder TEXT NOT NULL DEFAULT '',
+		from_contains TEXT NOT NULL DEFAULT '',
+		subject_contains TEXT NOT NULL DEFAULT '',
+		query TEXT NOT NULL DEFAULT '',
+		only_unread INTEGER NOT NULL DEFAULT 0,
+		only_starred INTEGER NOT NULL DEFAULT 0,
+		show_in_feed INTEGER NOT NULL DEFAULT 1,
+		sort_order INTEGER NOT NULL DEFAULT 0,
+		condition TEXT NOT NULL DEFAULT '',
+		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
 	`
 	if _, err := s.DB.Exec(tables); err != nil {
 		return err
+	}
+	// Search conditions (rule tree) for saved searches; test-phase schema, so no compatibility shims beyond this.
+	if _, err := s.DB.Exec(`ALTER TABLE mail_filters ADD COLUMN condition TEXT NOT NULL DEFAULT ''`); err != nil && !isDuplicateColumnError(err) {
+		return fmt.Errorf("failed to add mail_filters.condition: %w", err)
 	}
 
 	// 2. Robust Migrations (Handle legacy encrypted_data column by recreation)
@@ -355,8 +418,20 @@ func (s *SQLiteStore) migrate() error {
 	CREATE INDEX IF NOT EXISTS idx_files_owner_type_updated ON files(owner_id, type, updated_at DESC);
 	CREATE INDEX IF NOT EXISTS idx_files_owner_parent ON files(owner_id, parent_id);
 	CREATE INDEX IF NOT EXISTS idx_todos_user_completed_due ON todos(user_id, is_completed, due_date);
+	CREATE INDEX IF NOT EXISTS idx_mail_accounts_user ON mail_accounts(user_id);
+	CREATE INDEX IF NOT EXISTS idx_mail_messages_user_received ON mail_messages(user_id, received_at DESC);
+	CREATE INDEX IF NOT EXISTS idx_mail_messages_account_folder_received ON mail_messages(user_id, account_id, folder, received_at DESC);
+	CREATE INDEX IF NOT EXISTS idx_mail_filters_user ON mail_filters(user_id, sort_order);
 	`
 	if _, err := s.DB.Exec(indices); err != nil {
+		return err
+	}
+
+	// 5. Activity feed (own table, defined in sqlite_activities.go)
+	if err := s.initActivitiesSchema(); err != nil {
+		return err
+	}
+	if err := s.initMailRulesSchema(); err != nil {
 		return err
 	}
 
@@ -758,6 +833,71 @@ func (s *SQLiteStore) runDeterministicMigrations() error {
 			stmts: []string{
 				"ALTER TABLE todos ADD COLUMN safe TEXT DEFAULT '';",
 				"ALTER TABLE todos ADD COLUMN linked_safes TEXT DEFAULT '[]';",
+			},
+		},
+		{
+			version: 18,
+			name:    "mail_plugin_tables",
+			stmts: []string{
+				`CREATE TABLE IF NOT EXISTS mail_accounts (
+					id TEXT PRIMARY KEY,
+					user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+					label TEXT NOT NULL,
+					email TEXT NOT NULL,
+					color TEXT NOT NULL DEFAULT '#3B82F6',
+					imap_host TEXT NOT NULL,
+					imap_port INTEGER NOT NULL DEFAULT 993,
+					imap_tls INTEGER NOT NULL DEFAULT 1,
+					imap_username TEXT NOT NULL,
+					encrypted_password TEXT NOT NULL,
+					sync_enabled INTEGER NOT NULL DEFAULT 1,
+					last_sync_at DATETIME,
+					last_error TEXT NOT NULL DEFAULT '',
+					created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+					updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+				);`,
+				`CREATE TABLE IF NOT EXISTS mail_messages (
+					id TEXT PRIMARY KEY,
+					user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+					account_id TEXT NOT NULL REFERENCES mail_accounts(id) ON DELETE CASCADE,
+					folder TEXT NOT NULL DEFAULT 'INBOX',
+					uid INTEGER NOT NULL,
+					message_id TEXT NOT NULL DEFAULT '',
+					subject TEXT NOT NULL DEFAULT '',
+					from_name TEXT NOT NULL DEFAULT '',
+					from_address TEXT NOT NULL DEFAULT '',
+					to_addresses TEXT NOT NULL DEFAULT '[]',
+					snippet TEXT NOT NULL DEFAULT '',
+					body_text TEXT NOT NULL DEFAULT '',
+					body_html TEXT NOT NULL DEFAULT '',
+					received_at DATETIME NOT NULL,
+					is_read INTEGER NOT NULL DEFAULT 0,
+					is_starred INTEGER NOT NULL DEFAULT 0,
+					has_attachments INTEGER NOT NULL DEFAULT 0,
+					created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+					UNIQUE(account_id, folder, uid)
+				);`,
+				`CREATE TABLE IF NOT EXISTS mail_filters (
+					id TEXT PRIMARY KEY,
+					user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+					name TEXT NOT NULL,
+					color TEXT NOT NULL DEFAULT '#6366F1',
+					account_ids TEXT NOT NULL DEFAULT '[]',
+					folder TEXT NOT NULL DEFAULT '',
+					from_contains TEXT NOT NULL DEFAULT '',
+					subject_contains TEXT NOT NULL DEFAULT '',
+					query TEXT NOT NULL DEFAULT '',
+					only_unread INTEGER NOT NULL DEFAULT 0,
+					only_starred INTEGER NOT NULL DEFAULT 0,
+					show_in_feed INTEGER NOT NULL DEFAULT 1,
+					sort_order INTEGER NOT NULL DEFAULT 0,
+					created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+					updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+				);`,
+				"CREATE INDEX IF NOT EXISTS idx_mail_accounts_user ON mail_accounts(user_id);",
+				"CREATE INDEX IF NOT EXISTS idx_mail_messages_user_received ON mail_messages(user_id, received_at DESC);",
+				"CREATE INDEX IF NOT EXISTS idx_mail_messages_account_folder_received ON mail_messages(user_id, account_id, folder, received_at DESC);",
+				"CREATE INDEX IF NOT EXISTS idx_mail_filters_user ON mail_filters(user_id, sort_order);",
 			},
 		},
 	}

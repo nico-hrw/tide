@@ -6,6 +6,7 @@ export type ScopeGroupId =
     | 'events'
     | 'notes'
     | 'todos'
+    | 'activities'
     | 'organization'
     | 'settings'
     | 'storage'
@@ -28,6 +29,8 @@ export const SCOPE_DEFINITIONS: readonly ScopeDefinition[] = [
     { key: 'todos:edit', group: 'todos', implemented: true },
     { key: 'todos:delete', group: 'todos', implemented: true },
     { key: 'todos:write', group: 'todos', implemented: true },
+    { key: 'activities:read', group: 'activities', implemented: true },
+    { key: 'activities:write', group: 'activities', implemented: true },
     { key: 'folders:read', group: 'organization', implemented: true },
     { key: 'folders:write', group: 'organization', implemented: true },
     { key: 'tags:read', group: 'organization', implemented: true },
@@ -44,6 +47,7 @@ export const SCOPE_GROUP_ORDER: readonly ScopeGroupId[] = [
     'events',
     'notes',
     'todos',
+    'activities',
     'organization',
     'settings',
     'storage',

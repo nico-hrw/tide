@@ -17,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/joho/godotenv"
 	"github.com/nicoh/tide/internal/api"
+	"github.com/nicoh/tide/internal/mail"
 	"github.com/nicoh/tide/internal/store"
 )
 
@@ -238,6 +239,10 @@ func main() {
 	apiTokenHandler := api.NewAPITokenHandler(sqliteStore)
 	externalHandler := api.NewExternalHandler(sqliteStore, blobStore).WithBroker(broker)
 	todosHandler := api.NewTodosHandler(sqliteStore).WithBroker(broker)
+	activitiesHandler := api.NewActivitiesHandler(sqliteStore).WithBroker(broker)
+	mailHandler := api.NewMailHandler(sqliteStore, masterKey)
+	mail.SetActivityPublisher(activitiesHandler)
+	mail.SetNoteWriter(api.NewMailNoteWriter(sqliteStore, blobStore, broker))
 
 	// 3. Setup Router
 	trustedProxies := parseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
@@ -417,10 +422,18 @@ func main() {
 			r.Use(api.RateLimitMiddleware(apiLimiter))
 			todosHandler.RegisterRoutes(r)
 		})
+		r.Route("/activities", func(r chi.Router) {
+			r.Use(api.RateLimitMiddleware(apiLimiter))
+			activitiesHandler.RegisterRoutes(r)
+		})
 		r.Route("/api-tokens", apiTokenHandler.RegisterRoutes)
 		r.Route("/external", func(r chi.Router) {
 			r.Use(api.RateLimitMiddleware(apiLimiter))
 			externalHandler.RegisterRoutes(r)
+		})
+		r.Route("/mail", func(r chi.Router) {
+			r.Use(api.RateLimitMiddleware(apiLimiter))
+			mailHandler.RegisterRoutes(r)
 		})
 
 		// SSE Endpoint (Wrapped with AuthMiddleware for security)
@@ -440,6 +453,10 @@ func main() {
 		quicknoteHandler.RegisterRoutes(r)
 	})
 	r.Get("/api/ws/quicknotes/{slug}", quicknoteHandler.ServeWs)
+
+	// Background mail sync (every minute, also while no browser is open: feed and notifications keep getting updates).
+	// With the mail page open the client asks every 5 s on top of this.
+	mail.StartSyncWorker(context.Background(), sqliteStore, masterKey, 1*time.Minute)
 
 	// Start background cleanup worker for trashed files older than 1 week
 	go func() {

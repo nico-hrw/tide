@@ -178,6 +178,7 @@ export function useWorkspaceTabs({
         const currentTabId = useDataStore.getState().activeNoteId || activeTabId;
 
         const isOldAFile =
+            currentTabId !== "home" &&
             currentTabId !== "calendar" &&
             currentTabId !== "todos" &&
             currentTabId !== "messages" &&

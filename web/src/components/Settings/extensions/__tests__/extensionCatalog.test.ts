@@ -11,6 +11,7 @@ const TEXT: Record<string, string> = {
     references: 'References Definitionen verlinken',
     mobile_connection: 'Mobile Connection Whisper Hub',
     mcp: 'Model Context Protocol KI-Agenten',
+    mail: 'Mail Multi-Inbox IMAP',
     file_support: 'Erweiterte Dateiformate DOCX Markdown',
     messenger: 'Messenger Wartung',
 };
@@ -54,7 +55,7 @@ describe('Katalog', () => {
     it('enthält jede bisherige Erweiterung genau einmal', () => {
         const ids = EXTENSION_CATALOG.map((e) => e.id).sort();
         expect(ids).toEqual(
-            ['file_support', 'job_planner', 'mcp', 'messenger', 'mobile_connection', 'references', 'smart_date_detection', 'smart_island', 'todos', 'varsheet'].sort(),
+            ['file_support', 'job_planner', 'mail', 'mcp', 'messenger', 'mobile_connection', 'references', 'smart_date_detection', 'smart_island', 'todos', 'varsheet'].sort(),
         );
     });
 

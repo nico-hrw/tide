@@ -58,6 +58,7 @@ Das API-Modul ermöglicht es externen Anwendungen, über **Personal Access Token
 | `events:read`, `events:write` | Kalender | Termine abfragen (`read`) bzw. erstellen, bearbeiten & löschen (`write`). |
 | `notes:read`, `notes:write` | Notizen | Notizen abfragen (`read`) bzw. erstellen, bearbeiten & löschen (`write`). |
 | `todos:read`, `todos:write`, `todos:create`, `todos:edit`, `todos:delete` | Aufgaben | Todos abfragen (`read`), erstellen (`create`), bearbeiten (`edit`), löschen (`delete`) oder voll verwalten (`write`). |
+| `activities:read`, `activities:write` | Aktivitäten (Startseite) | Einträge des Aktivitäten-Feeds abfragen (`read`) bzw. melden, ändern, als gelesen markieren & löschen (`write`). Siehe `web/docs/extensions/ACTIVITY_FEED.md`. |
 | `folders:read`, `folders:write` | Ordner | Ordner abfragen (`read`) bzw. erstellen, bearbeiten & löschen (`write`). |
 | `tags:read`, `tags:write` | Tags | Tags abfragen (`read`) bzw. erstellen, bearbeiten & löschen (`write`). |
 | `workspaces:read`, `workspaces:write` | Workspaces | Workspaces abfragen (`read`) bzw. erstellen, umbenennen, aktivieren & löschen (`write`). |
@@ -169,6 +170,27 @@ Die Endpunkte unter `/api/v1/external/todos` sind vollständig mit der Web-UI (`
 | `POST` | `/todos` | `todos:create` (oder `todos:write`) | Neues Todo anlegen. |
 | `PUT` / `PATCH` | `/todos/{id}` | `todos:edit` (oder `todos:write`) | Todo bearbeiten oder Status ändern. |
 | `DELETE` | `/todos/{id}` | `todos:delete` (oder `todos:write`) | Todo löschen. |
+
+---
+
+### Mail (`/api/v1/mail`)
+
+Postfächer, Ordner, Mails, Regeln und Bild-Proxy sind in `web/docs/extensions/MAIL_PLUGIN.md` beschrieben (Sitzungs-Anmeldung, keine Token-Rechte). Server-Verbindungen gehen nur zu öffentlichen Hosts auf den Ports 143/993, immer verschlüsselt.
+
+### Aktivitäten (`/api/v1/activities`)
+
+Plugins und Integrationen melden hier Einträge für den Aktivitäten-Feed der Startseite. Authentifizierung wie bei den Todos (Sitzung oder Token), Live-Updates via SSE (`activity_created`, `activity_updated`, `activity_deleted`). Vollständiges Schema, Filter, Limits und Beispiele: `web/docs/extensions/ACTIVITY_FEED.md`.
+
+| Methode | Pfad | Scope | Beschreibung |
+|---------|------|-------|--------------|
+| `POST` | `/activities` | `activities:write` | Aktivität melden. Gleiche `source` + `external_id` aktualisiert den vorhandenen Eintrag (`201` neu, `200` aktualisiert). |
+| `POST` | `/activities/batch` | `activities:write` | Bis zu 100 Aktivitäten, Ergebnis je Eintrag. |
+| `GET` | `/activities` | `activities:read` (oder `activities:write`) | Auflisten & filtern (`source`, `type` mit `*`-Präfix, `category`, `importance`, `unread`, `archived`, `tag`, `actor`, `group_key`, `safe`, `has_attachments`, `q`, `from`, `to`, `limit`, `before`). Antwort: `items`, `next_cursor`, `unread_count`. |
+| `GET` | `/activities/sources` | `activities:read` | Quellen mit Zählern. |
+| `GET` | `/activities/{id}` | `activities:read` | Einzelne Aktivität. |
+| `PATCH` | `/activities/{id}` | `activities:write` | `read` und/oder `archived` ändern. |
+| `POST` | `/activities/mark-read` | `activities:write` | Per `ids`, `source`/`before` oder alles als gelesen markieren. |
+| `DELETE` | `/activities/{id}` · `/activities?source=…&external_id=…` | `activities:write` | Löschen (über Tide-ID oder die ID des Plugins). |
 
 ---
 

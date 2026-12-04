@@ -58,6 +58,7 @@ import { getVariableRegistry } from '@/lib/variableRegistryInstance';
 import { getNoteBindings, subscribeNoteBindings } from '@/lib/varsheet/noteBindings';
 import { handleRemovedContactMentions, mentionRemovalsToConfirm } from '@/lib/mentionShare';
 import type { LinkTarget, UseTipTapConfigOptions } from './types';
+import { parseTideMailHref, requestOpenMail } from '@/lib/mailOpenRequest';
 import { MentionNodeView } from './MentionNodeView';
 import { PLACELHODER_QUOTES, COLORS } from './editorConstants';
 import { isDocEmpty, getCleanDocContent } from './editorUtils';
@@ -271,7 +272,7 @@ export function useTipTapConfig({
 
     const extensions = useMemo(() => {
         const base = [
-            StarterKit.configure({ italic: false, bold: false, strike: false, undoRedo: (provider && ydoc && isSynced) ? false : undefined }),
+            StarterKit.configure({ italic: false, bold: false, strike: false, link: { protocols: ['tide'] }, undoRedo: (provider && ydoc && isSynced) ? false : undefined }),
             TaskList.configure({ HTMLAttributes: { class: 'not-prose pl-0' } }), TaskItem.configure({ nested: true }),
             SlashCommand.configure({ suggestion: slashCommandSuggestion }),
             TiptapItalic.extend({ addInputRules: () => [], addPasteRules: () => [] }).configure({ HTMLAttributes: { class: 'italic' } }),
@@ -482,6 +483,11 @@ export function useTipTapConfig({
                 const linkHref = target.closest('a')?.getAttribute('href');
                 if (linkHref) {
                     event.preventDefault();
+                    const mailId = parseTideMailHref(linkHref);
+                    if (mailId) {
+                        requestOpenMail(mailId);
+                        return true;
+                    }
                     if (isSafeExternalUrl(linkHref)) {
                         window.open(linkHref, '_blank', 'noopener,noreferrer');
                     }

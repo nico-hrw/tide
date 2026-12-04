@@ -70,7 +70,7 @@ export function isFileListComplete(
 }
 
 const TAB_TYPES = [
-    'file', 'calendar', 'todos', 'messages', 'ext_finance', 'profile',
+    'file', 'calendar', 'todos', 'mail', 'messages', 'ext_finance', 'profile',
     'social', 'exams', 'job_planner', 'trash', 'folders',
 ] as const;
 const CALENDAR_VIEW_MODES = ['day', 'week', 'month', 'continuous'] as const;
@@ -163,16 +163,19 @@ export function isTabStale(tab: { id: string; type: string }, knownFileIds: Read
 export function resolveRestoredActive<T extends { id: string; title?: string; type: string }>(
     tabs: readonly T[],
     activeTabId: string | null,
-    opts: { startOnCalendar?: boolean } = {}
+    opts: { startOnCalendar?: boolean; startOnHome?: boolean } = {}
 ): { tabs: T[]; activeTabId: string } {
     if (tabs.length === 0) return { tabs: [], activeTabId: '' };
     let next = [...tabs];
-    if (opts.startOnCalendar) {
+    if (opts.startOnCalendar || opts.startOnHome) {
         if (!next.some((t) => t.id === 'calendar')) {
             next = [{ id: 'calendar', title: 'Calendar', type: 'calendar' } as T, ...next];
         }
-        return { tabs: next, activeTabId: 'calendar' };
+        // Home is not a tab: it is the landing view, shown while the tabs stay open behind it.
+        return { tabs: next, activeTabId: opts.startOnHome ? 'home' : 'calendar' };
     }
+    // The Home page is not part of the tab list, but a reload keeps it as the active view.
+    if (activeTabId === 'home') return { tabs: next, activeTabId: 'home' };
     const active = next.find((t) => t.id === activeTabId);
     return { tabs: next, activeTabId: active ? active.id : next[0].id };
 }

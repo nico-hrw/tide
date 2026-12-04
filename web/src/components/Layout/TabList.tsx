@@ -15,6 +15,7 @@ import {
     Settings, 
     LogOut,
     ListTodo,
+    Mail,
     PanelLeft,
     Folder,
     Puzzle,
@@ -38,7 +39,7 @@ const PREVIEW_DELAY_MS = 450;
 export interface Tab {
     id: string;
     title: string;
-    type: 'file' | 'calendar' | 'todos' | 'messages' | 'chat' | 'ext_finance' | 'profile' | 'social' | 'exams' | 'job_planner' | 'trash' | 'folders';
+    type: 'file' | 'calendar' | 'todos' | 'mail' | 'messages' | 'chat' | 'ext_finance' | 'profile' | 'social' | 'exams' | 'job_planner' | 'trash' | 'folders';
     content?: any;
     _fileKey?: CryptoKey | null;
     _saveStatus?: "saved" | "unsaved" | "saving";
@@ -184,6 +185,7 @@ export default function TabList({
         }
         switch (type) {
             case 'calendar': return 'Wochen- und Tagesplanung';
+            case 'mail': return 'Postfächer, Suche & Filter';
             case 'social': return 'Kontakte und Freigaben';
             case 'job_planner':
             case 'exams': return 'Bewerbungen, Uni und Prüfungen';
@@ -218,6 +220,8 @@ export default function TabList({
                 return <Calendar size={13} />;
             case 'todos':
                 return <ListTodo size={13} />;
+            case 'mail':
+                return <Mail size={13} />;
             case 'chat':
             case 'messages':
                 return <MessageSquare size={13} />;
@@ -245,6 +249,7 @@ export default function TabList({
         switch (tab.type) {
             case 'calendar': return 'Kalender';
             case 'todos': return 'Todos';
+            case 'mail': return 'Mail';
             case 'social': return 'Social';
             case 'job_planner': return 'Job & Uni';
             case 'exams': return 'Job & Uni';

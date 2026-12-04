@@ -6,14 +6,14 @@
 
 | Module | File | Role |
 |--------|------|------|
-| designTokens | `web/src/lib/designTokens.ts` | **Single source for all visual constants** — `DT.glass(isDark)`, `DT.chip(active, isDark)`, `DT.radius`, `DT.blur`, `DT.accent`, `DT.cardBg`, `DT.mutedText`, `DT.primaryText`. Import from here; **never hardcode blur/radius/color values inline** in new components. |
+| designTokens | `web/src/lib/designTokens.ts` | **Single source for all visual constants** — `DT.glass(isDark)`, `DT.chip(active, isDark)`, `DT.radius`, `DT.blur`, `DT.accent`, `DT.cardBg`, `DT.mutedText`, `DT.primaryText`, `DT.heroGradient` / `DT.heroShadow` / `DT.heroInk` (Home hero card). Import from here; **never hardcode blur/radius/color values inline** in new components. |
 
 ## Dashboard & Orchestration
 
 | Component / Module | File | Role |
 |--------------------|------|------|
 | Dashboard (`page.tsx`) | `web/src/app/page.tsx` | Clean root orchestrator (<500 lines) wiring `useSessionRestore`, `hooks/dashboard/*` action/listener hooks, desktop `Sidebar` + `DashboardDesktopContent`, `MobileLayout`, and `DashboardModals`. |
-| DashboardDesktopContent | `web/src/components/Dashboard/DashboardDesktopContent.tsx` | Desktop workspace shell: renders `TabList` (no floating island in folders/tablet mode any more), calendar drop target (`CalendarView`), `CentralFolderView`, `CanvasWorkspace`, `TodoList`, `SocialHub`, `ProfilePage`, `JobsWorkspace`, and `TrashPanel`. |
+| DashboardDesktopContent | `web/src/components/Dashboard/DashboardDesktopContent.tsx` | Desktop workspace shell: renders `TabList` (no floating island in folders/tablet mode any more), the Home page (`activeTabId === "home"`), calendar drop target (`CalendarView`), `CentralFolderView`, `CanvasWorkspace`, `TodoList`, `SocialHub`, `ProfilePage`, `JobsWorkspace`, and `TrashPanel`. |
 | DashboardModals | `web/src/components/Dashboard/DashboardModals.tsx` | Dashboard-level overlays and modals: `CloudStatusBanner`, `EventDragGhost`, `GlobalModalsHost` (share, PIN/security, settings, schedule, daily summary, backup history, delete confirm/error), `SearchOverlay`, and `MoodPopup`. |
 | Dashboard types | `web/src/components/Dashboard/types.ts` | Shared Dashboard TypeScript models (`DecryptedFile`, `CalendarEvent`, `UserProfile`, `DashboardStatus`, `SaveStatus`, `DeleteConfirmState`, `DeleteErrorState`, `NoteSecurityModalItem`, `ShareModalFile`, `SummaryStats`, `SessionKeyPair`, `Tab`, `CalendarViewMode`) and `isSameTime` helper. |
 
@@ -38,6 +38,34 @@ Calendar entries of todos (`is_task`, `linkedTaskId`) are derived from the todo 
 - **Now:** none-like rules are not stored for todo entries (the key is removed), `handleEventSave` only uses the occurrence path for real rules, un-ticking a non-repeating entry also clears its date in `completed_dates`.
 - **Old open tabs** keep the old JavaScript until reloaded and can keep rewriting; reload every open Tide tab after the deploy.
 | useDashboardListeners | `web/src/hooks/dashboard/useDashboardListeners.ts` | Centralizes window/global listeners and persistence effects (auth sync, `openTabs`/date persistence, keyboard/custom events, text-to-calendar drag/drop, drag-ghost click-to-insert mention, and canvas block deletion/rebind). |
+
+## Home (start page) & Activity feed
+
+The Home page is the landing view on app start and via the "Home" row in the sidebar (above "Plugins"). It is **not a tab**: `activeTabId === "home"` (like `social`/`trash`); `resolveRestoredActive` (`lib/sessionState.ts`) starts on `home` after a cold start and keeps it on reload. Desktop/tablet only for now; `MobileLayout` has no Home page yet. The interface for plugins to report activities is documented in [extensions/ACTIVITY_FEED.md](extensions/ACTIVITY_FEED.md).
+
+| Component / Module | File | Role |
+|--------------------|------|------|
+| HomePage | `web/src/components/Home/HomePage.tsx` | Page layout (centered column, ~1/6 white space on top): greeting, date, daily sentence, the two widgets, `ActivityFeed`. Re-evaluates "now" every minute. |
+| HomeWidgets | `web/src/components/Home/HomeWidgets.tsx` | `NextEventWidget` (hero, gradient from `DT.heroGradient`: current appointment, small "Als nächstes" line) and `TasksWidget` ("x/y Aufgaben heute", progress bar, small "n überfällig"). |
+| homeSummary | `web/src/components/Home/homeSummary.ts` | Pure logic: `summarizeEvents`, `summarizeTasks` (respects active workspaces), `greetingFor`, `dailySentence`, `formatEventRange`. Vitest: `Home/__tests__/`. |
+| ActivityFeed | `web/src/components/Home/ActivityFeed.tsx` | Heading, underline tabs per source (from `/activities/sources`) plus local "Notizen"/"Aufgaben", day-grouped list, "Ältere anzeigen", unread header. Merges server entries with locally derived ones. |
+| ActivityItem | `web/src/components/Home/ActivityItem.tsx` | One card: avatar only when an `actor` exists, title/summary/time; click expands body, attachments, links, meta line and text actions; cards without extra content jump to their primary link. The day label (`heute`, `gestern`, `1.`/`DI`, `27.`/`NOV`) sits outside left of the first card of a day (`min-[1330px]`, inside the left padding below). |
+| ActivityBody | `web/src/components/Home/ActivityBody.tsx` | Renders `body` as text or a tiny Markdown subset from React elements (never HTML); links only with safe schemes. |
+| activity lib | `web/src/lib/activity/` | `types.ts` (schema), `client.ts` (REST client), `links.ts` (URL safety, primary link, labels), `navigate.ts` (open targets/links), `dates.ts` (day labels, grouping), `localSources.ts` (entries derived from notes/todos, never sent to the server). Vitest: `lib/__tests__/activity.test.ts`. |
+
+## Mail plugin
+
+Docs: [extensions/MAIL_PLUGIN.md](extensions/MAIL_PLUGIN.md) (accounts, security, folders, rules, images, notifications, endpoints).
+
+| Component / Module | File | Role |
+|--------------------|------|------|
+| MailWorkspace | `web/src/components/Mail/MailWorkspace.tsx` | Three-column mail view: wires accounts, folders, rules, list (highlight colours, hover delete, Delete key) and the reader. Folders other than INBOX are synced the first time they are opened. |
+| MailSidebar | `web/src/components/Mail/MailSidebar.tsx` | Mailboxes with their server folders (+ new folder), rules (with on/off switch) and saved searches. |
+| MailReader | `web/src/components/Mail/MailReader.tsx` | Reader: header with initials avatar and actions (read, star, spam, move, delete); HTML mail in a sandboxed auto-height iframe; remote images blocked until "Bilder laden" or the mailbox opt-in. |
+| MailRuleModal / RuleBuilder | `web/src/components/Mail/MailRuleModal.tsx`, `RuleBuilder.tsx` | Rule editor: nested AND/OR/XOR groups, a NOT switch per node, field/comparison/regex rows, live plain-language summary, test against recent mails, actions (move incl. spam, highlight, notify, feed, mark read, star, save as note). The `received` field is a time-span row (days / from / until / between). `NotesTargetPicker` chooses workspace + folder for the notes action; `ApplyRulePanel` applies a saved rule by hand to a mailbox folder. `MailReader` has a "Regel auf diese Mail anwenden" menu. `tide://mail/<id>` links in notes call `requestOpenMail` (`lib/mailOpenRequest.ts`) and the Mail tab opens the message. |
+| mailRules / mailHtml | `web/src/lib/mailRules.ts`, `web/src/lib/mailHtml.ts` | Rule labels, `describeExpr`, `checkExpr`; srcdoc builder with CSP, `proxyRemoteImages`, remote-image detection. Vitest: `lib/__tests__/mailRules.test.ts`. |
+| deviceNotify | `web/src/lib/deviceNotify.ts` | Shows `notification` events as a system notification (Android bridge or Notification API) and asks for permission. |
+| localLog | `web/src/lib/activity/localLog.ts` | Device-only log of note edits/shares/deletes for the Home feed (ids and times only). |
 
 ## Layout
 
@@ -354,6 +382,7 @@ Public page `/docs/api` plus plain-Markdown edition `/docs/api.md` (Route Handle
 | useDataStore | `web/src/store/useDataStore.ts` | Notes, events, tasks, activeNoteId, crypto keys, lazy dir loading. GCal event metaData includes `gcal_calendar_id` (from `public_meta.gcal_calendar_id`) so the field is accessible on event objects for filtering. |
 | useDragGhost | `web/src/store/useDragGhost.ts` | Calendar drag ghost position |
 | useSocialStore | `web/src/store/useSocialStore.ts` | Contacts, messages |
+| useActivityStore | `web/src/store/useActivityStore.ts` | Home activity feed: loaded page (cursor paging), sources, active tab (`all` / `source:<id>` / `local:<kind>`), unread count; optimistic read/archive/delete; `applyRealtime` for the SSE events `activity_created/updated/deleted` (wired in `useRealtimeSync`). |
 | useLinkStore | `web/src/store/useLinkStore.ts` | Graph link cache |
 | useReferenceStore | `web/src/store/useReferenceStore.ts` | Backlink reference tracking |
 | useJobPlannerStore | `web/src/store/useJobPlannerStore.ts` | Job & Study planner module state |
@@ -517,3 +546,13 @@ Known gaps vs. the old inline editor in the desktop variant: description, tags, 
 `apiFetch` spiegelt erfolgreiche GET-Antworten (so wie der Server sie liefert, zusätzlich mit dem gerätelokalen Cache-Key aus `offlineCacheCrypto` versiegelt) in IndexedDB unter `api_cache_u:<userId>:<endpoint>`; Wert enthält Zeitstempel. Fällt der Abruf aus (Netzfehler oder 502/503/504), liefert `serveFromMirror` den Stand desselben Nutzers (Header `X-Tide-Offline`, `X-Tide-Cached-At`) und feuert `tide-offline` mit `{ cachedAt }`; `CloudStatusBanner` zeigt "Offline – Stand von ...". Nie gespiegelt: Mutationen, Auth-Endpunkte, URLs mit `token=`. Ohne Nutzer-ID wird weder gespiegelt noch ausgeliefert. `clearAllSessionData` löscht den Spiegel aller Nutzer. `CloudStatusBanner` fordert still `navigator.storage.persist()` an. Schreiben offline: unverändert die bestehende `syncQueue` (keine neue Warteschlange).
 
 **Live-only (`offline: 'never'`):** Teilen, Entziehen, Share-Listen, Kontaktliste im Teilen-Dialog und die Regeldatei der Kalenderfreigaben (`createEncryptedSingletonStorage` mit `liveOnly`) rufen `apiFetch` mit `{ offline: 'never' }` auf: keine Spiegel-Antwort (auch nicht bei 502-504), keine Warteschlange mit erfundener 200-Antwort; bei Netzfehler wird der echte Fehler geworfen. Ein nicht gesendeter Revoke bleibt dadurch in `pendingRevoke` bzw. im Mention-Eintrag und wird beim nächsten Online-Lauf wiederholt.
+
+## Mail Plugin (`web/src/components/Mail/`, `web/src/hooks/useMailFeed.ts`, `web/src/lib/mailApi.ts`)
+
+| Component / Module | File | Role |
+|--------------------|------|------|
+| MailWorkspace | `web/src/components/Mail/MailWorkspace.tsx` | 3-column desktop Mail plugin: unified & per-account inbox switching, saved filters, debounced search, unread/starred/folder filters, manual sync trigger, and sandboxed HTML/text reader. |
+| MailAccountModal | `web/src/components/Mail/MailAccountModal.tsx` | Modal for adding/editing IMAP mailboxes (provider presets, connection test, color swatch, sync toggle, delete). |
+| MailFilterModal | `web/src/components/Mail/MailFilterModal.tsx` | Modal for creating/editing saved mail filters (multi-account scope, sender/subject/query/unread/starred rules, and `show_in_feed` toggle for the Activity Feed). |
+| useMailFeed | `web/src/hooks/useMailFeed.ts` | Reusable polling hook returning `{ items, filters, loading, error, refresh, markRead }` backed by `GET /api/v1/mail/feed` for embedding filtered emails into the Activity Feed. |
+| mailApi | `web/src/lib/mailApi.ts` | Typed `apiFetch` client for `/api/v1/mail/*` endpoints (accounts, sync, messages, folders, filters, feed). |

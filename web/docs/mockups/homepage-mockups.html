@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tide – Homepage & Aktivitätsfeed (Mockups)</title>
+<style>
+/* Werte aus web/src/lib/designTokens.ts */
+:root {
+  --accent: #3b82f6;
+  --accent-dark: #1d4ed8;
+  --fg: #111827;
+  --body: #2c2c2c;
+  --muted: #596170;
+  --border: #e5e7eb;
+  --sidebar: #f9fafb;
+  --hover: #f5f5f5;
+  --card: #ffffff;
+  --danger: #b42318;
+  --radius: 8px;
+  --card-radius: 14px;
+  --shadow: 0px 4px 16px 0px rgba(17, 24, 39, 0.06);
+  --mail: #8C6D46;
+  --cal: #4A6B82;
+  --note: #5E7A68;
+  --todo: #70607A;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px; background: #eef0f3; font-family: 'Inter', system-ui, -apple-system, sans-serif; color: var(--body); }
+h2 { font-size: 15px; margin: 40px 0 12px; color: var(--fg); }
+h2:first-of-type { margin-top: 0; }
+.note { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+.app { display: grid; grid-template-columns: 220px 1fr; background: #fff; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); height: 760px; }
+
+/* Sidebar */
+.side { background: var(--sidebar); border-right: 1px solid var(--border); padding: 14px 10px; font-size: 13px; }
+.side .sec { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 8px 6px; }
+.item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--radius); color: var(--body); }
+.item.active { background: #fff; color: var(--accent-dark); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+.item .ic { width: 16px; height: 16px; border-radius: 4px; background: #d1d5db; }
+.item.active .ic { background: var(--accent); }
+.item .cnt { margin-left: auto; font-size: 11px; color: var(--muted); }
+.badge-new { margin-left: auto; font-size: 10px; background: var(--accent); color: #fff; border-radius: 999px; padding: 1px 6px; }
+
+/* Main */
+.main { overflow: auto; padding: 124px 0 40px; }
+.content { max-width: 880px; margin: 0 auto; padding: 0 40px; }
+.head { margin-bottom: 20px; }
+.head h1 { font-size: 36px; font-weight: 700; margin: 0; color: var(--fg); line-height: 1.15; letter-spacing: -0.02em; }
+.head .dt { font-size: 20px; font-weight: 600; color: var(--fg); margin-top: 14px; }
+.head p { font-size: 17px; color: var(--muted); margin: 6px 0 0; line-height: 1.5; }
+
+/* Widget-Reihe oben (Desktop) */
+.widgets { display: grid; gap: 14px; margin-bottom: 28px; }
+.widgets.desk { grid-template-columns: 1.3fr 1fr; }
+.widget { background: var(--card); border: 1px solid var(--border); border-radius: var(--card-radius); padding: 14px 16px; box-shadow: var(--shadow); min-height: 180px; display: flex; flex-direction: column; }
+.widget header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.widget header h3 { font-size: 13px; margin: 0; color: var(--fg); }
+.widget header a { font-size: 12px; color: var(--accent); text-decoration: none; font-weight: 500; }
+.note-row { padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.note-row:first-of-type { border-top: 0; }
+.note-row .n { color: var(--fg); font-weight: 500; }
+.note-row .p { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Hero: nächster Termin, blauer Verlauf */
+.hero { background: linear-gradient(135deg, #3f5b85 0%, #334c74 55%, #2b3f61 100%); color: #fff; border-radius: var(--card-radius); padding: 22px 24px; display: flex; flex-direction: column; min-height: 180px; box-shadow: 0 6px 18px rgba(43, 63, 97, .18); }
+.hero .lbl { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .85; }
+.hero .big { font-size: 26px; font-weight: 700; line-height: 1.2; margin-top: 8px; }
+.hero .sub { font-size: 14px; opacity: .95; margin-top: 8px; }
+.hero .pill-in { display: inline-block; margin-top: 12px; font-size: 12px; font-weight: 600; background: rgba(255,255,255,.2); border-radius: 999px; padding: 3px 10px; align-self: flex-start; }
+.hero .next { margin-top: auto; font-size: 11px; opacity: .8; border-top: 1px solid rgba(255,255,255,.3); padding-top: 8px; }
+
+/* Aufgaben-Widget */
+.tasks .small { font-size: 12px; font-weight: 600; color: var(--danger); }
+.tasks { justify-content: space-between; }
+.tasks .big { font-size: 44px; font-weight: 700; color: var(--fg); line-height: 1; letter-spacing: -0.02em; }
+.tasks .big small { font-size: 14px; font-weight: 500; color: var(--muted); }
+.bar-track { height: 6px; background: #e5e7eb; border-radius: 999px; margin-top: 10px; overflow: hidden; }
+.bar-fill { height: 100%; width: 60%; background: var(--accent); border-radius: 999px; }
+.tasks .list { margin-top: auto; font-size: 12.5px; color: var(--body); }
+.tasks .list div { padding: 5px 0; border-top: 1px solid var(--border); }
+
+/* Aktivitätsfeed */
+.feed-wrap { margin-top: 36px; border-top: 1px solid var(--border); padding-top: 26px; }
+.feed-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+.feed-head h2 { margin: 0; font-size: 20px; font-weight: 650; color: var(--fg); letter-spacing: -0.01em; }
+.feed-head a { font-size: 13px; color: var(--accent); text-decoration: none; font-weight: 500; }
+/* Filter: segmentierte Steuerung */
+.seg { display: flex; gap: 24px; margin-bottom: 14px; }
+.seg span { font-size: 14px; color: var(--muted); padding: 6px 0; border-bottom: 2px solid transparent; }
+.seg span.on { color: var(--fg); font-weight: 600; border-bottom-color: var(--fg); }
+/* Aktivitätsliste: Datum steht links neben der Liste, nicht darin */
+.frow { position: relative; margin-bottom: 8px; }
+/* Datum steht außerhalb der Liste, links neben dem Eintrag, mittig zentriert */
+.frow .d { position: absolute; right: calc(100% + 16px); top: 0; width: 80px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 14px; color: var(--muted); }
+.frow .d .lbl { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--fg); }
+.frow .d b { font-size: 18px; font-weight: 700; line-height: 1; color: var(--fg); }
+.frow .d small { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-top: 3px; }
+.fi { display: grid; grid-template-columns: 40px 1fr auto; gap: 14px; align-items: start; padding: 14px 16px; background: #fff; border: 1px solid var(--border); border-radius: 6px; min-width: 0; }
+.fi.unread { background: #f4f8ff; }
+.fi .ico { width: 40px; height: 40px; border-radius: 50%; background: var(--src); color: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 700; }
+.fi .ico.none { background: transparent; }
+.fi .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fi .pill { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--src-bg); color: var(--src); }
+.fi .title { font-size: 14px; font-weight: 600; color: var(--fg); margin-top: 5px; }
+.fi .sub { font-size: 13px; color: var(--body); margin-top: 2px; }
+.fi .quote { margin-top: 8px; font-size: 12.5px; color: var(--muted); padding: 5px 10px; background: #fafafa; border-radius: 4px; }
+.fi .time { font-size: 12px; color: var(--muted); white-space: nowrap; padding-top: 2px; }
+.fi .acts { margin-top: 9px; display: flex; gap: 6px; }
+.btn { font-size: 12px; padding: 4px 11px; border-radius: 7px; border: 1px solid var(--border); background: #fff; color: var(--body); }
+.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.fi.mail { --src: var(--mail); --src-bg: #F4EDE3; }
+.fi.cal { --src: var(--cal); --src-bg: #E6EDF2; }
+.fi.note { --src: var(--note); --src-bg: #E7EFEA; }
+.fi.todo { --src: var(--todo); --src-bg: #EEEAF2; }
+
+/* Tablet (schmaler): Sidebar schmaler, Hero über volle Breite, Aufgaben + Notizen nebeneinander */
+@media (max-width: 1000px) {
+  .app { grid-template-columns: 170px 1fr; }
+  .widgets.desk { grid-template-columns: 1fr; }
+  .content { padding: 0 24px; }
+  .frow { padding-left: 96px; }
+  .frow .d { right: auto; left: 0; }
+}
+
+/* Mobile */
+.phone { width: 380px; background: #fff; border-radius: 28px; box-shadow: 0 24px 64px rgba(17,24,39,.16); overflow: hidden; border: 8px solid #111827; }
+.phone .scr { height: 720px; overflow: auto; padding: 16px 14px; }
+.phone .scr .widgets { grid-template-columns: 1fr; }
+.phone .widget { min-height: 0; }
+.phone .head h1 { font-size: 19px; }
+.phone .tabbar { display: flex; justify-content: space-around; border-top: 1px solid var(--border); padding: 8px 0 14px; font-size: 10px; color: var(--muted); }
+.phone .tabbar .on { color: var(--accent); font-weight: 600; }
+.act { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; padding: 12px; border-radius: var(--radius); }
+.act.unread { background: #f0f6ff; }
+.avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 600; }
+.act .who { font-size: 13px; color: var(--fg); }
+.act .who b { font-weight: 600; }
+.src-t { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); margin-top: 6px; }
+.src-t i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.ev { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.ev:first-of-type { border-top: 0; }
+.ev .bar { width: 3px; border-radius: 3px; }
+.ev .t { font-size: 12px; color: var(--muted); }
+.ev .n { color: var(--fg); font-weight: 500; }
+.feed-head-m { font-size: 16px; font-weight: 600; margin: 12px 0 8px; color: var(--fg); }
+
+/* Bottom sheet: Quelle wählen (für Plugins, z.B. Mail) */
+.sheet { background: #fff; border: 1px solid var(--border); border-radius: var(--card-radius); box-shadow: 0 24px 64px rgba(17,24,39,.16); padding: 18px; width: 380px; font-size: 13px; }
+.sheet h3 { margin: 0 0 4px; font-size: 15px; color: var(--fg); }
+.sheet .opt { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); margin-top: 8px; }
+.sheet .opt.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.sheet .cb { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid #9ca3af; }
+.sheet .opt.sel .cb { background: var(--accent); border-color: var(--accent); }
+.row-flex { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+</style>
+</head>
+<body>
+
+<!-- ============ MOCKUP 1: Desktop / Tablet ============ -->
+<h2>Mockup 1 – Desktop: Startseite (Home) mit Widgets und Aktivitätsfeed</h2>
+<p class="note">Oben: zwei Widgets (aktueller Termin mit blauem Verlauf, Aufgaben). Darunter der Aktivitätsfeed mit Quellen-Icons. Inhalt ist mittig mit Rand. Unter etwa 1000 px Breite stapeln sich die Widgets.</p>
+
+<div class="app">
+  <aside class="side">
+    <div class="item active"><span class="ic"></span>Home</div>
+    <div class="item"><span class="ic"></span>Kalender</div>
+    <div class="item"><span class="ic"></span>Notizen<span class="cnt">24</span></div>
+    <div class="item"><span class="ic"></span>Aufgaben<span class="cnt">5</span></div>
+    <div class="sec">Plugins</div>
+    <div class="item"><span class="ic" style="background:var(--mail)"></span>Mail<span class="cnt">3</span><span class="badge-new">neu</span></div>
+    <div class="item"><span class="ic" style="background:#9ca3af"></span>Job Planner</div>
+    <div class="sec">Notizbücher</div>
+    <div class="item"><span class="ic" style="background:var(--cal)"></span>Standard</div>
+    <div class="item"><span class="ic" style="background:var(--note)"></span>Personal</div>
+    <div class="item"><span class="ic" style="background:var(--todo)"></span>Work</div>
+  </aside>
+
+  <main class="main"><div class="content">
+    <div class="head">
+      <h1>Guten Morgen, Nico</h1>
+      <div class="dt">Donnerstag, 3. Dezember</div>
+      <p>Du hast heute 3 Termine und 2 überfällige Aufgaben. Das Praktikumsgespräch läuft noch 42 Minuten.</p>
+    </div>
+
+    <div class="widgets desk">
+      <section class="hero">
+        <div class="lbl">Jetzt</div>
+        <div class="big">Praktikum: Gespräch Betreuer</div>
+        <div class="sub">09:30 – 10:30</div>
+        <div class="next">Als nächstes · 14:00 Statistik-Übung</div>
+      </section>
+
+      <section class="widget tasks">
+        <header><h3>Aufgaben heute</h3><a href="#">Alle</a></header>
+        <div class="big">3/5</div>
+        <div class="bar-track"><div class="bar-fill"></div></div>
+        <div class="small">2 überfällig</div>
+      </section>
+
+    </div>
+
+    <div class="feed-wrap">
+    <div class="feed-head"><h2>Aktivität</h2><a href="#">Alle anzeigen</a></div>
+
+    <div class="seg">
+      <span class="on">Alle</span><span>Mail</span><span>Kalender</span><span>Notizen</span><span>Aufgaben</span>
+    </div>
+
+    <div class="frow">
+      <div class="d"><span class="lbl">heute</span></div>
+      <div class="fi mail unread">
+        <div class="ico">PS</div>
+        <div>
+          <div class="title">2 neue Mails von Prof. Schmidt</div>
+          <div class="sub">Betreff: „Klausurtermin verschoben“</div>
+          <div class="quote">Die Klausur findet ab sofort am 14. Januar statt. Bitte Anmeldung bis Freitag bestätigen…</div>
+        </div>
+        <div class="time">08:12</div>
+      </div>
+    </div>
+
+    <div class="frow">
+      <div class="d"></div>
+      <div class="fi cal">
+        <div class="ico none"></div>
+        <div>
+          <div class="title">Termin hinzugefügt</div>
+          <div class="sub">„Praktikum: Gespräch Betreuer“ am 3. Dez, 09:30</div>
+        </div>
+        <div class="time">07:55</div>
+      </div>
+    </div>
+
+    <div class="frow">
+      <div class="d"><span class="lbl">gestern</span></div>
+      <div class="fi note">
+        <div class="ico none"></div>
+        <div>
+          <div class="title">Nico hat „Lernplan Statistik“ bearbeitet</div>
+          <div class="quote">Woche 3: Regression, Konfidenzintervalle, Übungsblatt 4…</div>
+        </div>
+        <div class="time">17:40</div>
+      </div>
+    </div>
+
+    <div class="frow">
+      <div class="d"><b>1.</b><small>Di</small></div>
+      <div class="fi todo">
+        <div class="ico none"></div>
+        <div>
+          <div class="title">Aufgabe erledigt: Einkaufen</div>
+        </div>
+        <div class="time">11:03</div>
+      </div>
+    </div>
+
+    <div class="frow">
+      <div class="d"><b>27.</b><small>Nov</small></div>
+      <div class="fi note">
+        <div class="ico none"></div>
+        <div>
+          <div class="title">Nico hat „Projektideen Q1“ erstellt</div>
+        </div>
+        <div class="time">16:20</div>
+      </div>
+    </div>
+    </div>
+  </div></main>
+</div>
+
+<!-- ============ MOCKUP 2: Mobile ============ -->
+<h2>Mockup 2 – Mobil: gleiche Startseite, Widgets untereinander</h2>
+<p class="note">Schmale Ansicht. Widgets werden gestapelt, Feed bleibt darunter. Untere Tab-Leiste mit Home als aktivem Tab.</p>
+
+<div class="row-flex">
+  <div class="phone">
+    <div class="scr">
+      <div class="head"><h1>Guten Morgen, Nico</h1></div>
+      <div class="widgets">
+        <section class="widget">
+          <header><h3>Termine heute</h3><a href="#">Alle</a></header>
+          <div class="ev"><span class="bar" style="background:var(--cal)"></span><div><div class="t">09:30</div><div class="n">Praktikum: Gespräch</div></div></div>
+          <div class="ev"><span class="bar" style="background:#8C6D46"></span><div><div class="t">14:00</div><div class="n">Uni: Statistik-Übung</div></div></div>
+        </section>
+        <section class="widget">
+          <header><h3>Letzte Notizen</h3><a href="#">Alle</a></header>
+          <div class="note-row"><div class="n">Lernplan Statistik</div><div class="p">Heute</div></div>
+          <div class="note-row"><div class="n">Projektideen Q1</div><div class="p">Gestern</div></div>
+        </section>
+      </div>
+      <div class="feed-head-m">Aktivität</div>
+      <div class="chips"><span class="chip on">Alle</span><span class="chip">Mail</span><span class="chip">Notizen</span></div>
+      <div class="act unread" style="grid-template-columns:30px 1fr;">
+        <div class="avatar" style="background:var(--mail);width:30px;height:30px">M</div>
+        <div>
+          <div class="who"><b>Mail</b> · Klausurtermin verschoben</div>
+          <div class="src-t"><i style="background:var(--mail)"></i>08:12</div>
+        </div>
+      </div>
+      <div class="act" style="grid-template-columns:30px 1fr;">
+        <div class="avatar" style="background:var(--note);width:30px;height:30px">N</div>
+        <div>
+          <div class="who"><b>Nico</b> · Lernplan Statistik bearbeitet</div>
+          <div class="src-t"><i style="background:var(--note)"></i>Gestern 17:40</div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <span class="on">Home</span><span>Kalender</span><span>Notizen</span><span>Plugins</span>
+    </div>
+  </div>
+
+<!-- ============ MOCKUP 3: Quelle für Plugin-Einträge wählen ============ -->
+  <div>
+    <h2 style="margin-top:0">Mockup 3 – Plugin-Einträge filtern (Einstellungen)</h2>
+    <p class="note">Das Mail-Plugin entscheidet, welche Mails im Feed erscheinen. Nutzer wählt Quellen/Regeln.</p>
+    <div class="sheet">
+      <h3>Aktivität – Quellen</h3>
+      <div class="note" style="margin:0">Welche Plugins dürfen Einträge in den Feed schreiben?</div>
+      <div class="opt sel"><span class="cb"></span><div><b>Mail</b><div class="note" style="margin:2px 0 0">Nur ausgewählte Mails anzeigen</div></div></div>
+      <div class="opt sel"><span class="cb"></span><div><b>Kalender</b><div class="note" style="margin:2px 0 0">Neue und geänderte Termine</div></div></div>
+      <div class="opt"><span class="cb"></span><div><b>Notizen</b><div class="note" style="margin:2px 0 0">Bearbeitete Notizen</div></div></div>
+      <div class="opt"><span class="cb"></span><div><b>Aufgaben</b><div class="note" style="margin:2px 0 0">Erledigte Aufgaben</div></div></div>
+      <div style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px"><button class="btn">Abbrechen</button><button class="btn primary">Speichern</button></div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

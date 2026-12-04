@@ -82,6 +82,8 @@ export interface SidebarProps {
     /** Studium button: opens the Job & Studium planner. Falls back to the calendar when not set. */
     onOpenStudium?: () => void;
     onOpenSocial?: () => void;
+    /** Opens the Home page (greeting, widgets, activity feed). */
+    onOpenHome?: () => void;
     onOpenExams?: () => void;
     onNewCanvasNote?: () => void;
     /** Profile picture and account menu at the top of the sidebar. */

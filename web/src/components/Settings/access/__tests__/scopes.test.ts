@@ -56,6 +56,7 @@ describe('Rechte-Definitionen', () => {
         expect(SCOPE_DEFINITIONS.map((d) => d.key)).toEqual([
             'events:read', 'events:write', 'notes:read', 'notes:write',
             'todos:read', 'todos:create', 'todos:edit', 'todos:delete', 'todos:write',
+            'activities:read', 'activities:write',
             'folders:read', 'folders:write', 'tags:read', 'tags:write',
             'workspaces:read', 'workspaces:write', 'settings:read', 'settings:write',
             'storage:expand', '*',
@@ -66,7 +67,7 @@ describe('Rechte-Definitionen', () => {
     it('gruppiert in fester Reihenfolge ohne Rechte zu verlieren', () => {
         const groups = groupScopes();
         expect(groups.map((g) => g.id)).toEqual([
-            'events', 'notes', 'todos', 'organization', 'settings', 'storage', 'full',
+            'events', 'notes', 'todos', 'activities', 'organization', 'settings', 'storage', 'full',
         ]);
         expect(groups.flatMap((g) => g.scopes)).toHaveLength(SCOPE_DEFINITIONS.length);
     });

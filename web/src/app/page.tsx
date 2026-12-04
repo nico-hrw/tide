@@ -100,7 +100,8 @@ export default function Dashboard() {
     }, []);
 
     const [openTabs, setOpenTabs] = useState<Tab[]>(getInitialTabs);
-    const [activeTabId, setActiveTabId] = useState<string>("calendar");
+    // The Home page is the landing view; it is not a tab in the tab bar (like Social and Trash).
+    const [activeTabId, setActiveTabId] = useState<string>("home");
     const { width: sidebarWidth, isCollapsed: isSidebarCollapsed, toggleCollapse: toggleSidebarCollapse, startDragging: startSidebarDrag } =
         useSplitViewDrag({ defaultWidth: 256, minWidth: 200, maxWidth: 400, storageKey: "tide_sidebar_width", breakpoint: 1024 });
     const isSidebarOpen = !isSidebarCollapsed;
@@ -170,7 +171,7 @@ export default function Dashboard() {
 
     const activeTabIdStr = typeof activeTabId === "string" ? activeTabId : String(activeTabId || "calendar");
     const activeNoteId =
-        activeTabIdStr !== "calendar" && activeTabIdStr !== "todos" && activeTabIdStr !== "messages" &&
+        activeTabIdStr !== "home" && activeTabIdStr !== "calendar" && activeTabIdStr !== "todos" && activeTabIdStr !== "messages" &&
         activeTabIdStr !== "folders" && !activeTabIdStr.startsWith("chat-") ? activeTabIdStr : null;
 
     const { mobileThemes, filteredCalendarEvents } = useTagCalendarView(files, events, hiddenThemeIds);
@@ -508,6 +509,7 @@ export default function Dashboard() {
                                 enabledExtensions={enabledExtensions} openTabs={openTabs} activeTabId={activeTabId}
                                 onTabSelect={handleTabSelect} onTabClose={handleTabClose} onTabsReorder={setOpenTabs}
                                 onOpenCalendar={() => handleTabSelect("calendar", "calendar")} onOpenSocial={() => setActiveTabId("social")}
+                                onOpenHome={() => setActiveTabId("home")}
                                 onOpenExams={() => handleTabSelect("job_planner", "job_planner")}
                                 onOpenStudium={() => handleTabSelect("job_planner", "job_planner")}
                                 isAvatarMenuOpen={isAvatarMenuOpen} setIsAvatarMenuOpen={shouldShowSidebar ? setIsAvatarMenuOpen : undefined} avatarMenuRef={avatarMenuRef}
