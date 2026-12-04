@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
  * Right-click menu for notes and their floating elements. Light, monochrome, same tokens as the rest of the app.
@@ -30,19 +31,26 @@ export function ElementMenu({ x, y, minWidth = 200, onClose, children }: {
         };
     }, [onClose]);
 
-    return (
+    // Rendered in <body>, outside the editor and the canvas. The press is stopped here, so nothing underneath
+    // (text, image, element) receives the click.
+    const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+    const menu = (
         <div
             ref={ref}
             role="menu"
             className="fixed z-[10000] rounded-xl border border-t2-line bg-t2-surface p-1.5 text-[13px] text-t2-ink shadow-lg"
             style={{ left: x, top: y, minWidth }}
-            onContextMenu={(e) => e.preventDefault()}
+            onContextMenu={(e) => { e.preventDefault(); stop(e); }}
+            onMouseDown={stop}
+            onPointerDown={stop}
             onMouseEnter={() => { if (leaveTimer.current) { window.clearTimeout(leaveTimer.current); leaveTimer.current = null; } }}
             onMouseLeave={() => { leaveTimer.current = window.setTimeout(onClose, 300); }}
         >
             {children}
         </div>
     );
+    if (typeof document === 'undefined') return null;
+    return createPortal(menu, document.body);
 }
 
 /** One row of ElementMenu. Icons are passed in monochrome; `active` marks the current state. */
