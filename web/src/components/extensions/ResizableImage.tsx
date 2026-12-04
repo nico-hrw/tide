@@ -1,6 +1,29 @@
 import Image from '@tiptap/extension-image';
 import { ReactNodeViewRenderer, NodeViewWrapper } from '@tiptap/react';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Move, Trash2 } from 'lucide-react';
+import { loadNoteImage } from '@/lib/noteImageAssets';
+
+/** Props the node view needs from TipTap (typed here so no `any` is added). */
+interface ImageNodeViewProps {
+    node: { attrs: Record<string, unknown> };
+    updateAttributes: (attrs: Record<string, unknown>) => void;
+    selected: boolean;
+    getPos?: () => number | undefined;
+    editor?: { state: { doc: { resolve: (pos: number) => { parent: { attrs: Record<string, unknown> } } } } };
+    deleteNode?: () => void;
+}
+
+/** Detail of the 'tide:float-image' event. `handled` is set by the listener that adds the floating element. */
+export interface FloatImageDetail {
+    anchorBlockId: string;
+    assetId: string;
+    bek: string;
+    iv: string;
+    mimeType: string;
+    width: number;
+    handled: boolean;
+}
 
 const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/]+={0,2}$/i;
 const SAFE_RELATIVE_IMAGE_RE = /^\/[^/\\]/;
@@ -55,9 +78,43 @@ function formatCssDimension(value: string | number | null): string {
     return value;
 }
 
-const ImageNodeView = ({ node, updateAttributes, selected }: any) => {
-    const { src, alt, title, width, height } = node.attrs;
+const ImageNodeView = ({ node, updateAttributes, selected, getPos, editor, deleteNode }: ImageNodeViewProps) => {
+    const { src, alt, title, width, height, assetId, bek, iv, mimeType } = node.attrs as Record<string, string | number | null | undefined>;
     const safeSrc = sanitizeImageSrc(src);
+    const [assetSrc, setAssetSrc] = useState<string | null>(null);
+    const [assetFailed, setAssetFailed] = useState(false);
+    const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+    useEffect(() => {
+        if (safeSrc || !assetId || !bek || !iv) return;
+        let cancelled = false;
+        loadNoteImage({ assetId: String(assetId), bekBase64: String(bek), ivBase64: String(iv), mimeType: String(mimeType || 'image/png') })
+            .then((url) => { if (!cancelled) setAssetSrc(url); })
+            .catch(() => { if (!cancelled) setAssetFailed(true); });
+        return () => { cancelled = true; };
+    }, [safeSrc, assetId, bek, iv, mimeType]);
+    const displaySrc = safeSrc || assetSrc;
+    // Frei schweben: the floating element takes over the image, so the inline node is removed only once it was added.
+    const floatFree = () => {
+        const pos = getPos?.();
+        let anchorBlockId: string | null = null;
+        if (typeof pos === 'number' && editor) {
+            try { anchorBlockId = String(editor.state.doc.resolve(pos).parent.attrs.blockId ?? '') || null; } catch { anchorBlockId = null; }
+        }
+        setMenu(null);
+        if (!anchorBlockId || !assetId || !bek || !iv) return;
+        const numericWidth = typeof width === 'number' ? width : parseFloat(String(width ?? ''));
+        const detail: FloatImageDetail = {
+            anchorBlockId,
+            assetId: String(assetId),
+            bek: String(bek),
+            iv: String(iv),
+            mimeType: String(mimeType || 'image/png'),
+            width: Number.isFinite(numericWidth) && numericWidth > 0 ? numericWidth : 300,
+            handled: false,
+        };
+        window.dispatchEvent(new CustomEvent('tide:float-image', { detail }));
+        if (detail.handled) deleteNode?.();
+    };
     const safeWidth = sanitizeDimension(width);
     const safeHeight = sanitizeDimension(height);
     const cssWidth = formatCssDimension(safeWidth);
@@ -114,6 +171,7 @@ const ImageNodeView = ({ node, updateAttributes, selected }: any) => {
             draggable="true" 
             data-drag-handle="true"
             ref={containerRef}
+            onContextMenu={assetId ? (e: React.MouseEvent) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); } : undefined}
             style={{
                 width: cssWidth,
                 maxWidth: '100%',
@@ -121,12 +179,28 @@ const ImageNodeView = ({ node, updateAttributes, selected }: any) => {
                 lineHeight: 0
             }}
         >
-            {safeSrc ? (
+            {menu && (
+                <div
+                    className="fixed z-[10000] rounded-xl overflow-hidden shadow-2xl border border-white/20"
+                    style={{ left: menu.x, top: menu.y, minWidth: 170, background: 'rgba(20,20,30,0.93)', backdropFilter: 'blur(14px)' }}
+                    contentEditable={false}
+                    onMouseLeave={() => setMenu(null)}
+                >
+                    <button type="button" className="w-full text-left px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 flex items-center gap-2 cursor-pointer" onClick={(e) => { e.stopPropagation(); floatFree(); }}>
+                        <Move size={13} /> Frei schweben
+                    </button>
+                    <button type="button" className="w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2 cursor-pointer" onClick={(e) => { e.stopPropagation(); setMenu(null); deleteNode?.(); }}>
+                        <Trash2 size={13} /> Entfernen
+                    </button>
+                </div>
+            )}
+
+            {displaySrc ? (
                 <img
                     ref={imgRef}
-                    src={safeSrc}
-                    alt={alt}
-                    title={title}
+                    src={displaySrc}
+                    alt={alt == null ? undefined : String(alt)}
+                    title={title == null ? undefined : String(title)}
                     draggable="true"
                     style={{
                         width: cssWidth,
@@ -146,12 +220,12 @@ const ImageNodeView = ({ node, updateAttributes, selected }: any) => {
                     className="inline-flex items-center px-3 py-2 text-xs opacity-70 border rounded"
                     style={{ lineHeight: 'normal' }}
                 >
-                    {alt || 'Unsafe image blocked'}
+                    {assetId && !assetFailed ? 'Bild lädt …' : assetId ? 'Bild konnte nicht geladen werden' : (alt || 'Unsafe image blocked')}
                 </span>
             )}
 
             {/* Resize Handles - Only visible when selected */}
-            {selected && safeSrc && (
+            {selected && displaySrc && (
                 <>
                     <div
                         className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-10 bg-t2-accent rounded-full cursor-ew-resize opacity-100 transition-opacity z-20 flex items-center justify-center shadow-md select-none touch-none"
@@ -211,6 +285,11 @@ export const ResizableImage = Image.extend({
                 parseHTML: () => null,
                 renderHTML: () => ({}),
             },
+            // Encrypted note asset (see lib/noteImageAssets). Present on images stored in the note.
+            assetId: { default: null, parseHTML: el => el.getAttribute('data-asset-id'), renderHTML: a => (a.assetId ? { 'data-asset-id': a.assetId } : {}) },
+            bek: { default: null, parseHTML: el => el.getAttribute('data-bek'), renderHTML: a => (a.bek ? { 'data-bek': a.bek } : {}) },
+            iv: { default: null, parseHTML: el => el.getAttribute('data-iv'), renderHTML: a => (a.iv ? { 'data-iv': a.iv } : {}) },
+            mimeType: { default: null, parseHTML: el => el.getAttribute('data-mime'), renderHTML: a => (a.mimeType ? { 'data-mime': a.mimeType } : {}) },
         };
     },
 

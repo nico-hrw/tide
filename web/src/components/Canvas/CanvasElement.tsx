@@ -6,7 +6,7 @@ import { CanvasImageWidget } from './CanvasImageWidget';
 import { PageEdgeHatch } from './PageEdgeHatch';
 import { snapToPage, resolveSnappedLeft, type SnapEdge } from '@/lib/canvasSnap';
 import { X, GripVertical, MoveUp, MoveDown, Move, AlignJustify, Anchor } from 'lucide-react';
-import { insertTextInline } from './inlineElement';
+import { insertImageInline, insertTextInline } from './inlineElement';
 
 interface CanvasElementProps {
     element: CanvasElement;
@@ -221,7 +221,7 @@ function ContextMenu({ x, y, mode, canInline, onSetMode, onChangeAnchor, onMoveL
                     onClick={(e) => { e.stopPropagation(); onSetMode('free'); onClose(); }}>
                     <Move size={15} />
                 </button>
-                <button type="button" title={canInline ? 'Inline einfügen' : 'Inline folgt bei Bildern'} aria-label="Inline einfügen" aria-pressed={mode === 'inline'}
+                <button type="button" title={canInline ? 'Inline einfügen' : 'Dieses Bild hat keinen eigenen Schlüssel und kann nicht inline eingefügt werden'} aria-label="Inline einfügen" aria-pressed={mode === 'inline'}
                     disabled={!canInline}
                     className={iconBtn(mode === 'inline', !canInline)}
                     onClick={(e) => { e.stopPropagation(); if (canInline) { onSetMode('inline'); onClose(); } }}>
@@ -622,11 +622,18 @@ export default function CanvasElementComponent({
             {ctxMenu && (
                 <ContextMenu x={ctxMenu.x} y={ctxMenu.y}
                     mode="free"
-                    canInline={isTextWidget(element)}
+                    canInline={isTextWidget(element) || (isImageElement(element) && !!element.bek)}
                     onSetMode={(mode) => {
-                        if (mode === 'inline' && isTextWidget(element)) {
-                            // Only remove the floating copy once the text is really in the note.
+                        // Only remove the floating copy once it is really in the note.
+                        if (mode !== 'inline') return;
+                        if (isTextWidget(element)) {
                             if (insertTextInline(element.anchorBlockId, element.content)) onRemove(element.id);
+                        } else if (isImageElement(element) && element.bek) {
+                            const ok = insertImageInline(element.anchorBlockId, {
+                                assetId: element.blobId, bek: element.bek, iv: element.iv,
+                                mimeType: element.mimeType, width: element.width,
+                            });
+                            if (ok) onRemove(element.id);
                         }
                     }}
                     onChangeAnchor={() => { const rect = elRef.current?.getBoundingClientRect() ?? null; onRequestRebind(element.id, rect); }}

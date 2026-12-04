@@ -13,7 +13,8 @@ import Avatar from '@/components/Profile/Avatar';
 import EditorGutter from '@/components/Canvas/EditorGutter';
 import SaveStatusMenu from '@/components/Editor/SaveStatusMenu';
 import ShareManagementPanel from '@/components/ShareManagementPanel';
-import type { TextWidgetElement } from '@/types/canvas';
+import type { ImageElement, TextWidgetElement } from '@/types/canvas';
+import type { FloatImageDetail } from '@/components/extensions/ResizableImage';
 import type { JSONContent } from '@tiptap/react';
 import { getPlainTextFromJSON } from '@/lib/diff';
 import { useNoteBackups } from '@/hooks/useNoteBackups';
@@ -335,6 +336,30 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
     const [showNoteSettingsMenu, setShowNoteSettingsMenu] = useState(false);
     const settingsMenu = usePresence(showNoteSettingsMenu, 160);
     const paperPattern = useDataStore((s) => s.paperPattern);
+
+    // An inline image asked to float: it becomes a canvas element anchored to its paragraph.
+    useEffect(() => {
+        const onFloat = (e: Event) => {
+            const d = (e as CustomEvent<FloatImageDetail>).detail;
+            if (!d || !activeNoteId) return;
+            canvasSidecar.addElement({
+                id: crypto.randomUUID(),
+                type: 'image',
+                anchorBlockId: d.anchorBlockId,
+                offsetX: 24,
+                offsetY: 0,
+                blobId: d.assetId,
+                encryptedKey: '',
+                bek: d.bek,
+                iv: d.iv,
+                mimeType: d.mimeType,
+                width: d.width,
+            } as ImageElement);
+            d.handled = true;
+        };
+        window.addEventListener('tide:float-image', onFloat);
+        return () => window.removeEventListener('tide:float-image', onFloat);
+    }, [activeNoteId, canvasSidecar]);
     const showPageBreaks = useDataStore((s) => s.showPageBreaks);
     const headingNumbering = useDataStore((s) => s.headingNumbering);
     const a4SideBorders = useDataStore((s) => s.a4SideBorders);

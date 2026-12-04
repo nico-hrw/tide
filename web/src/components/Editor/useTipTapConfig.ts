@@ -60,6 +60,7 @@ import { handleRemovedContactMentions, mentionRemovalsToConfirm } from '@/lib/me
 import type { LinkTarget, UseTipTapConfigOptions } from './types';
 import { parseTideMailHref, requestOpenMail } from '@/lib/mailOpenRequest';
 import { MentionNodeView } from './MentionNodeView';
+import { storeNoteImage } from '@/lib/noteImageAssets';
 import { PLACELHODER_QUOTES, COLORS } from './editorConstants';
 import { isDocEmpty, getCleanDocContent } from './editorUtils';
 
@@ -128,69 +129,29 @@ async function handleEncryptedImagePaste(
     file: File,
     noteId: string,
     view: any,
-    ydoc?: Y.Doc | null,
     pos?: number
 ) {
     try {
-        const { encryptedBlob, bekBase64, ivBase64, mimeType } = await encryptAssetWithNewBEK(file);
-        const assetId = crypto.randomUUID();
-
-        let uploaded = false;
-        try {
-            const res = await apiFetch(`/api/files/${encodeURIComponent(noteId)}/attachments?parent_file_id=${encodeURIComponent(noteId)}`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/octet-stream',
-                    'X-Asset-ID': assetId,
-                    'X-Mime-Type': mimeType,
-                },
-                body: encryptedBlob,
-            });
-            if (res.ok) uploaded = true;
-        } catch (_) {}
-
-        if (!uploaded) {
-            try {
-                const res = await apiFetch(`/api/v1/files/${encodeURIComponent(noteId)}/attachments?parent_file_id=${encodeURIComponent(noteId)}`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/octet-stream',
-                        'X-Asset-ID': assetId,
-                        'X-Mime-Type': mimeType,
-                    },
-                    body: encryptedBlob,
-                });
-                if (res.ok) uploaded = true;
-            } catch (_) {}
-        }
-
-        const effectiveDoc = ydoc || useActiveNoteStore.getState().activeYDoc;
-        if (effectiveDoc) {
-            const assetsMap = effectiveDoc.getMap<any>('assets');
-            assetsMap.set(assetId, {
-                assetId,
-                bekBase64,
-                ivBase64,
-                mimeType,
-            });
-        }
-
-        const objectUrl = URL.createObjectURL(file);
+        // Same encrypted asset path as the canvas images; the node keeps the key so it reloads anywhere.
+        const stored = await storeNoteImage(noteId, file);
         const { state } = view;
         const imageType = state.schema.nodes.image;
         if (imageType) {
             const node = imageType.create({
-                src: objectUrl,
-                alt: file.name || 'Pasted image',
+                src: null,
+                alt: file.name || 'Bild',
                 width: 300,
+                assetId: stored.assetId,
+                bek: stored.bekBase64,
+                iv: stored.ivBase64,
+                mimeType: stored.mimeType,
             });
             // Dropped images go to the drop position, pasted ones to the cursor.
             const at = Math.min(pos ?? state.selection.from, state.doc.content.size);
-            const tr = state.tr.insert(at, node);
-            view.dispatch(tr);
+            view.dispatch(state.tr.insert(at, node));
         }
     } catch (err) {
-        console.error('[Editor] Encrypted image paste failed:', err);
+        console.error('[Editor] Image insert failed:', err);
     }
 }
 
@@ -560,7 +521,7 @@ export function useTipTapConfig({
                         event.preventDefault();
                         userHasTyped.current = true;
                         const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
-                        void handleEncryptedImagePaste(dropImage, noteId, view, ydoc, coords ? coords.pos : undefined);
+                        void handleEncryptedImagePaste(dropImage, noteId, view, coords ? coords.pos : undefined);
                         return true;
                     }
                 }
@@ -581,6 +542,10 @@ export function useTipTapConfig({
                 const imageItem = items.find(item => item.type.startsWith('image/'));
                 const files = Array.from(event.clipboardData?.files || []);
                 const imageFile = imageItem ? imageItem.getAsFile() : files.find(f => f.type.startsWith('image/'));
+
+                // Pasted graphics become free-floating through the canvas layer; only GIFs go inline here.
+                const pasteIsQuicknote = !!activeTabIdRef.current?.startsWith('quicknote:') || (typeof window !== 'undefined' && window.location.pathname.startsWith('/notes/'));
+                if (imageFile && !pasteIsQuicknote && imageFile.type !== 'image/gif') return false;
 
                 if (imageFile) {
                     event.preventDefault();
@@ -613,7 +578,7 @@ export function useTipTapConfig({
 
                     const noteId = activeTabIdRef.current;
                     if (noteId) {
-                        void handleEncryptedImagePaste(imageFile, noteId, view, ydoc);
+                        void handleEncryptedImagePaste(imageFile, noteId, view);
                     }
                     return true;
                 }
