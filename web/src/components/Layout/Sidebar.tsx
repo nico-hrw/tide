@@ -161,7 +161,9 @@ export default function Sidebar({
     const handleProtectedSelect = (fileId: string, title: string) => {
         const target = files.find(f => f.id === fileId);
         const settings = target?.metadata?.security_settings || (target?.metadata?.has_custom_password ? target?.metadata : null);
-        if (settings?.has_custom_password && !isItemUnlocked(fileId, settings)) {
+        // Notes unlock in their own panel (same as links and tabs); only folders and canvases use the popup.
+        const notePanel = !target?.type || target.type === 'note' || target.type === 'file';
+        if (settings?.has_custom_password && !isItemUnlocked(fileId, settings) && !notePanel) {
             setPinPromptItem({
                 id: fileId,
                 title: title || target?.title || 'Notiz',
@@ -178,7 +180,7 @@ export default function Sidebar({
         if (tabType === 'file') {
             const target = files.find(f => f.id === tabId);
             const settings = target?.metadata?.security_settings || (target?.metadata?.has_custom_password ? target?.metadata : null);
-            if (settings?.has_custom_password && !isItemUnlocked(tabId, settings)) {
+            if (settings?.has_custom_password && !isItemUnlocked(tabId, settings) && !(!target?.type || target.type === 'note' || target.type === 'file')) {
                 setPinPromptItem({
                     id: tabId,
                     title: target?.title || 'Notiz',

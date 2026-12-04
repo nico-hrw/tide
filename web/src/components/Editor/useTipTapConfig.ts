@@ -128,7 +128,8 @@ async function handleEncryptedImagePaste(
     file: File,
     noteId: string,
     view: any,
-    ydoc?: Y.Doc | null
+    ydoc?: Y.Doc | null,
+    pos?: number
 ) {
     try {
         const { encryptedBlob, bekBase64, ivBase64, mimeType } = await encryptAssetWithNewBEK(file);
@@ -183,7 +184,9 @@ async function handleEncryptedImagePaste(
                 alt: file.name || 'Pasted image',
                 width: 300,
             });
-            const tr = state.tr.insert(state.selection.from, node);
+            // Dropped images go to the drop position, pasted ones to the cursor.
+            const at = Math.min(pos ?? state.selection.from, state.doc.content.size);
+            const tr = state.tr.insert(at, node);
             view.dispatch(tr);
         }
     } catch (err) {
@@ -546,6 +549,19 @@ export function useTipTapConfig({
                             });
                             return true;
                         }
+                    }
+                }
+
+                // Images dropped into a note are placed at the drop point (GIF included).
+                if (!moved && !isQuicknote && event.dataTransfer?.files?.length) {
+                    const noteId = activeTabIdRef.current;
+                    const dropImage = Array.from(event.dataTransfer.files).find(f => f.type.startsWith('image/'));
+                    if (noteId && dropImage) {
+                        event.preventDefault();
+                        userHasTyped.current = true;
+                        const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
+                        void handleEncryptedImagePaste(dropImage, noteId, view, ydoc, coords ? coords.pos : undefined);
+                        return true;
                     }
                 }
 

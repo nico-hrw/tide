@@ -1,7 +1,8 @@
 "use client";
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { NodeViewWrapper } from '@tiptap/react';
+import { getNotePreview, isProtectedFile, preloadNotePreviews, subscribeNotePreviews } from '@/lib/notePreview';
 import { Calendar, Paperclip } from 'lucide-react';
 import { useDataStore } from '@/store/useDataStore';
 import { formatEventTime } from './editorUtils';
@@ -31,6 +32,17 @@ const GenericMentionNodeView = ({ node }: any) => {
     const isFile = type === 'file';
     const start = node.attrs.start;
     const isCompleted = liveFile?.is_completed || false;
+
+    // Hover preview for note mentions: the first lines of the note, or a lock notice for protected notes.
+    const isNoteMention = !!liveFile && !isFile && !liveFile.is_task && liveFile.type !== 'event' && !('start' in liveFile);
+    const notePreviewText = React.useSyncExternalStore(
+        subscribeNotePreviews,
+        () => (isNoteMention ? getNotePreview(id) : undefined)
+    );
+    const noteProtected = isNoteMention && isProtectedFile(liveFile);
+    useEffect(() => {
+        if (isNoteMention && !noteProtected && notePreviewText === undefined) void preloadNotePreviews([liveFile]);
+    }, [isNoteMention, noteProtected, notePreviewText, liveFile]);
 
     // Helper to normalize safe names
     const normalizeSafeName = (s?: string | null) => {
@@ -180,6 +192,12 @@ const GenericMentionNodeView = ({ node }: any) => {
                             displayTitle
                         )}
                     </span>
+                    {isNoteMention && (noteProtected || notePreviewText) && (
+                        <span className="pointer-events-none invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 max-w-[260px] px-2.5 py-1.5 rounded-md bg-[color-mix(in_srgb,var(--t2-ink)_90%,transparent)] text-t2-bg text-xs shadow-lg font-normal backdrop-blur-sm">
+                            <span className="block font-medium truncate">{displayTitle}</span>
+                            <span className="block opacity-75 text-[11px] line-clamp-3">{noteProtected ? 'Geschützte Notiz: Vorschau gesperrt' : notePreviewText}</span>
+                        </span>
+                    )}
                     {isEvent && eventMentionPreview === 'hover' && (
                         <span className="pointer-events-none invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 px-2.5 py-1 rounded-md bg-[color-mix(in_srgb,var(--t2-ink)_90%,transparent)] text-t2-bg text-xs shadow-lg whitespace-nowrap flex items-center gap-1.5 font-normal backdrop-blur-sm">
                             <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: ev?.color || liveFile?.color || '#3b82f6' }} />

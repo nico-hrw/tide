@@ -236,11 +236,18 @@ const MentionList = forwardRef((props: any, ref) => {
                     }
                     props.command({ id: childSlug, label: cleanTitle, type: 'note' });
                 } else {
-                    // We immediately get the UUID so Tiptap can insert the node.
-                    const newId = await useDataStore.getState().createNote(cleanTitle);
+                    // The new note belongs to the workspace of the note that is open, not to the default one.
+                    const openStore = useDataStore.getState();
+                    const openNote = openStore.notes?.find((n) => n.id === openStore.activeNoteId);
+                    const rawOpenSafe = openNote?.safe || openNote?.metadata?.safe || openStore.activeSafes?.[0] || 'main';
+                    const openSafe = rawOpenSafe === 'Standard' ? 'main' : rawOpenSafe;
 
-                    // Insert as a real (non-ghost) link immediately with correct title.
-                    props.command({ ...item, id: newId, label: cleanTitle, type: 'note', isGhost: false });
+                    // We immediately get the UUID so Tiptap can insert the node.
+                    const newId = await openStore.createNote(cleanTitle);
+                    await setNoteSafeInStore(newId, openSafe);
+
+                    // Insert as a real (non-ghost) link immediately with correct title and workspace.
+                    props.command({ ...item, id: newId, label: cleanTitle, type: 'note', isGhost: false, safe: openSafe });
                 }
             } finally {
                 isCreatingRef.current = false;
