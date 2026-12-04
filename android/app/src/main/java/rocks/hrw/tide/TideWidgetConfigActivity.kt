@@ -7,14 +7,11 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.Switch
 import android.widget.TextView
 
 /**
- * Settings of a Tide widget, opened when it is placed or from its settings. Calendar widgets choose their view
- * and whether events show; every Tide widget chooses which tags it shows.
+ * Settings of a Tide widget, opened when it is placed or from its settings. The size of the widget decides its
+ * design; the settings only choose which tags it shows.
  */
 class TideWidgetConfigActivity : Activity() {
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -33,19 +30,6 @@ class TideWidgetConfigActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 48, 48, 48) }
         root.addView(title(if (isCalendar) "Kalender-Widget" else "Todo-Widget"))
 
-        var radios: RadioGroup? = null
-        var showEvents: Switch? = null
-        if (isCalendar) {
-            root.addView(section("Ansicht"))
-            val group = RadioGroup(this)
-            listOf("Nur Monat", "Monat + Termine", "Großer Monat mit Terminen").forEachIndexed { i, label ->
-                group.addView(RadioButton(this).apply { id = i; text = label; isChecked = i == config.view })
-            }
-            radios = group
-            root.addView(group)
-            showEvents = Switch(this).apply { text = "Termine zeigen"; isChecked = config.showEvents }
-            root.addView(showEvents)
-        }
 
         root.addView(section("Tags"))
         val tags = WidgetStore.knownTags(this)
@@ -64,12 +48,7 @@ class TideWidgetConfigActivity : Activity() {
         val save = Button(this).apply { text = "Speichern" }
         save.setOnClickListener {
             val chosen = boxes.filter { it.second.isChecked }.map { it.first }.toSet()
-            val view = radios?.checkedRadioButtonId?.takeIf { it >= 0 } ?: config.view
-            WidgetStore.saveConfig(this, widgetId, WidgetStore.Config(
-                view = view,
-                showEvents = showEvents?.isChecked ?: config.showEvents,
-                tags = chosen,
-            ))
+            WidgetStore.saveConfig(this, widgetId, WidgetStore.Config(tags = chosen))
             val mgr = AppWidgetManager.getInstance(this)
             mgr.updateAppWidget(widgetId, if (isCalendar) TideCalendarWidgetProvider.build(this, widgetId)
                 else TideTodoWidgetProvider.build(this, widgetId))

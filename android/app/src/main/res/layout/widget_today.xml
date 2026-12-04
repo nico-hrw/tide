@@ -4,34 +4,34 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="12dp"
-    android:background="@drawable/widget_bg">
+    android:padding="16dp"
+    android:background="@drawable/widget_card">
 
     <TextView
         android:id="@+id/widget_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/widget_title"
-        android:textColor="@color/tide_accent"
-        android:textSize="15sp"
-        android:textStyle="bold" />
+        android:fontFamily="sans-serif-medium"
+        android:textColor="@color/w_orange"
+        android:textSize="15sp" />
 
     <TextView
         android:id="@+id/widget_events_head"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:text="@string/widget_events"
-        android:textColor="@color/tide_muted"
+        android:textColor="@color/w_grey"
         android:textSize="11sp" />
 
     <TextView
         android:id="@+id/widget_events"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/tide_fg"
+        android:textColor="@color/w_ink"
         android:textSize="13sp"
-        android:maxLines="6"
+        android:maxLines="4"
         android:ellipsize="end" />
 
     <TextView
@@ -40,15 +40,15 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:text="@string/widget_todos"
-        android:textColor="@color/tide_muted"
+        android:textColor="@color/w_grey"
         android:textSize="11sp" />
 
     <TextView
         android:id="@+id/widget_todos"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/tide_fg"
+        android:textColor="@color/w_ink"
         android:textSize="13sp"
-        android:maxLines="8"
+        android:maxLines="4"
         android:ellipsize="end" />
 </LinearLayout>

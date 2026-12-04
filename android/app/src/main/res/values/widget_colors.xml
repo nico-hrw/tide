@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fixed light palette of the home-screen widgets (Figma "Apple Widgets UI Kit"). Not themed: the widgets stay light in dark mode. -->
+<resources>
+    <color name="w_card">#FFFFFFFF</color>
+    <color name="w_ink">#FF000000</color>
+    <color name="w_grey">#80000000</color>
+    <color name="w_orange">#FFFFA11D</color>
+    <color name="w_red">#FFEE5C51</color>
+    <color name="w_sep">#FFDCDCDC</color>
+    <color name="w_green">#FF71B548</color>
+    <color name="w_purple">#FFB54896</color>
+</resources>

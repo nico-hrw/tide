@@ -13,8 +13,8 @@ android {
         applicationId = "rocks.hrw.tide"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.2.3"
+        versionCode = 6
+        versionName = "0.2.4"
         buildConfigField("String", "TIDE_START_URL", "\"$startUrl\"")
         // Klartext-HTTP nur erlauben, wenn die Start-URL selbst http:// ist (lokale Entwicklung).
         manifestPlaceholders["cleartext"] = startUrl.startsWith("http://").toString()

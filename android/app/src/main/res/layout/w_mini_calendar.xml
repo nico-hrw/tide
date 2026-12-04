@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Light Figma-kit layout, see values/widget_colors.xml. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/cal_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="@color/w_red"
+        android:textSize="11sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:orientation="horizontal">
+
+        <TextView style="@style/MiniHead" android:text="M" />
+        <TextView style="@style/MiniHead" android:text="D" />
+        <TextView style="@style/MiniHead" android:text="M" />
+        <TextView style="@style/MiniHead" android:text="D" />
+        <TextView style="@style/MiniHead" android:text="F" />
+        <TextView style="@style/MiniHead" android:text="S" />
+        <TextView style="@style/MiniHead" android:text="S" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/cal_grid"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+</LinearLayout>

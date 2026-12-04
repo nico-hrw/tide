@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Orange disc with a white list glyph (Figma "List icon", 32 dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp" android:height="32dp"
+    android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="@color/w_orange"
+        android:pathData="M16,0 A16,16 0 1,1 16,32 A16,16 0 1,1 16,0 Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M9,9.5 h2 v2 h-2 z M9,15 h2 v2 h-2 z M9,20.5 h2 v2 h-2 z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M13.5,9.5 h10 v2 h-10 z M13.5,15 h10 v2 h-10 z M13.5,20.5 h10 v2 h-10 z" />
+</vector>

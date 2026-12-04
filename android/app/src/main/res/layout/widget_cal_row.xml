@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Light Figma-kit layout, see values/widget_colors.xml. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal">
-    <TextView android:id="@+id/d0" android:layout_width="0dp" android:layout_height="20dp" android:layout_weight="1" android:gravity="center" android:textSize="10sp" />
-    <TextView android:id="@+id/d1" android:layout_width="0dp" android:layout_height="20dp" android:layout_weight="1" android:gravity="center" android:textSize="10sp" />
-    <TextView android:id="@+id/d2" android:layout_width="0dp" android:layout_height="20dp" android:layout_weight="1" android:gravity="center" android:textSize="10sp" />
-    <TextView android:id="@+id/d3" android:layout_width="0dp" android:layout_height="20dp" android:layout_weight="1" android:gravity="center" android:textSize="10sp" />
-    <TextView android:id="@+id/d4" android:layout_width="0dp" android:layout_height="20dp" android:layout_weight="1" android:gravity="center" android:textSize="10sp" />
-    <TextView android:id="@+id/d5" android:layout_width="0dp" android:layout_height="20dp" android:layout_weight="1" android:gravity="center" android:textSize="10sp" />
-    <TextView android:id="@+id/d6" android:layout_width="0dp" android:layout_height="20dp" android:layout_weight="1" android:gravity="center" android:textSize="10sp" />
+
+    <TextView android:id="@+id/d0" style="@style/MiniDay" />
+    <TextView android:id="@+id/d1" style="@style/MiniDay" />
+    <TextView android:id="@+id/d2" style="@style/MiniDay" />
+    <TextView android:id="@+id/d3" style="@style/MiniDay" />
+    <TextView android:id="@+id/d4" style="@style/MiniDay" />
+    <TextView android:id="@+id/d5" style="@style/MiniDay" />
+    <TextView android:id="@+id/d6" style="@style/MiniDay" />
 </LinearLayout>

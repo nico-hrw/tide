@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="MiniHead">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/w_grey</item>
+        <item name="android:textSize">9sp</item>
+    </style>
+    <style name="MiniDay">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">17dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/w_ink</item>
+        <item name="android:textSize">10sp</item>
+    </style>
+</resources>

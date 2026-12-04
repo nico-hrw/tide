@@ -6,27 +6,35 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 /**
- * Todo widget: header with "x/x heute geschafft", bordered rows that alternate grey and white, a checkbox per row.
- * Tapping a checkbox changes it at once on the widget; the web app takes the change over when it next opens.
+ * Todo widget in the Figma "Reminders" design: orange list title, the number of open todos, and below it
+ * (medium and large) the rows with separators. Tapping a row ticks it off on the widget at once; the web
+ * app takes the change over when it next opens.
  */
 class TideTodoWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         for (id in ids) mgr.updateAppWidget(id, build(ctx, id))
     }
 
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, newOptions: Bundle?) {
+        mgr.updateAppWidget(id, build(ctx, id))
+    }
+
     override fun onDeleted(ctx: Context, ids: IntArray) {
         for (id in ids) WidgetStore.removeConfig(ctx, id)
     }
 
-    private class Row(val id: String, val title: String, val done: Boolean)
+    private class Row(val id: String, val title: String, val done: Boolean, val due: String)
 
     companion object {
-        private const val MAX_ROWS = 6
-
         fun refreshAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
             for (id in mgr.getAppWidgetIds(ComponentName(ctx, TideTodoWidgetProvider::class.java))) {
@@ -35,13 +43,20 @@ class TideTodoWidgetProvider : AppWidgetProvider() {
         }
 
         fun build(ctx: Context, widgetId: Int): RemoteViews {
-            val v = RemoteViews(ctx.packageName, R.layout.widget_todo)
-            v.setOnClickPendingIntent(R.id.todo_header, openApp(ctx))
+            val size = WidgetSizes.of(AppWidgetManager.getInstance(ctx), widgetId)
+            val layout = when (size) {
+                WidgetSize.SMALL -> R.layout.widget_todo_small
+                WidgetSize.MEDIUM -> R.layout.widget_todo_medium
+                WidgetSize.LARGE -> R.layout.widget_todo_large
+            }
+            val v = RemoteViews(ctx.packageName, layout)
+            v.setOnClickPendingIntent(R.id.todo_root, openApp(ctx))
+            v.setTextViewText(R.id.todo_title, "Heute")
+
             val data = WidgetStore.data(ctx)
             if (data == null) {
-                v.setTextViewText(R.id.todo_header_title, "Heute")
-                v.setTextViewText(R.id.todo_header_count, "Noch keine Daten. Tide einmal öffnen.")
-                v.removeAllViews(R.id.todo_list)
+                v.setTextViewText(R.id.todo_count, "–")
+                v.setTextViewText(R.id.todo_caption, "Tide einmal öffnen")
                 return v
             }
             val config = WidgetStore.config(ctx, widgetId)
@@ -53,34 +68,42 @@ class TideTodoWidgetProvider : AppWidgetProvider() {
             } ?: emptyList()
             val shown = all
                 .filter { config.tags.isEmpty() || it.tags.any { t -> t in config.tags } }
-                .map { Row(it.id, it.title, it.done xor (it.id in pending)) }
+                .map { Row(it.id, it.title, it.done xor (it.id in pending), it.due) }
 
-            // "x/x heute": what the web app counted as done today, moved by the taps not yet sent back.
+            // "x/x": what the web app counted as done today, moved by the taps not yet sent back.
             val total: Int = data.optInt("totalToday", all.size)
             var delta = 0
             for (t in all) if (t.id in pending) delta += if (t.done) -1 else 1
             val base: Int = data.optInt("doneToday", 0)
             val doneToday: Int = (base + delta).coerceIn(0, maxOf(total, 0))
-            v.setTextViewText(R.id.todo_header_title, "Heute")
-            v.setTextViewText(R.id.todo_header_count, "$doneToday/$total heute geschafft")
+            val open = shown.count { !it.done }
 
+            v.setTextViewText(R.id.todo_count, open.toString())
+            v.setTextViewText(R.id.todo_caption, "$doneToday/$total geschafft")
+            if (size == WidgetSize.SMALL) return v
+
+            val maxRows = if (size == WidgetSize.LARGE) 5 else 2
             v.removeAllViews(R.id.todo_list)
-            shown.take(MAX_ROWS).forEachIndexed { index, row ->
-                v.addView(R.id.todo_list, rowView(ctx, row, index))
+            // Open todos first, as the Reminders design lists what is still to do.
+            shown.sortedBy { it.done }.take(maxRows).forEach { row ->
+                v.addView(R.id.todo_list, rowView(ctx, row))
             }
-            val rest = shown.size - MAX_ROWS
-            if (rest > 0) v.setTextViewText(R.id.todo_more, "+$rest weitere")
-            else v.setTextViewText(R.id.todo_more, if (shown.isEmpty()) "Alles erledigt" else "")
+            val rest = shown.size - maxRows
+            when {
+                rest > 0 -> { v.setTextViewText(R.id.todo_more, "+$rest weitere"); v.setViewVisibility(R.id.todo_more, View.VISIBLE) }
+                shown.isEmpty() -> { v.setTextViewText(R.id.todo_more, "Alles erledigt"); v.setViewVisibility(R.id.todo_more, View.VISIBLE) }
+                else -> v.setViewVisibility(R.id.todo_more, View.GONE)
+            }
             return v
         }
 
-        private fun rowView(ctx: Context, row: Row, index: Int): RemoteViews {
+        private fun rowView(ctx: Context, row: Row): RemoteViews {
             val r = RemoteViews(ctx.packageName, R.layout.widget_todo_row)
-            r.setInt(R.id.row_root, "setBackgroundResource", if (index % 2 == 0) R.drawable.row_grey else R.drawable.row_white)
             r.setTextViewText(R.id.row_title, row.title)
-            r.setInt(R.id.row_check, "setBackgroundResource", if (row.done) R.drawable.cb_on else R.drawable.cb_off)
-            r.setTextViewText(R.id.row_check, if (row.done) "✓" else "")
-            r.setOnClickPendingIntent(R.id.row_check, toggleIntent(ctx, row.id))
+            r.setTextColor(R.id.row_title, if (row.done) 0x80000000.toInt() else 0xFF000000.toInt())
+            r.setTextViewText(R.id.row_sub, row.due)
+            r.setViewVisibility(R.id.row_sub, if (row.due.isEmpty()) View.GONE else View.VISIBLE)
+            r.setOnClickPendingIntent(R.id.row_root, toggleIntent(ctx, row.id))
             return r
         }
 
@@ -100,12 +123,27 @@ class TideTodoWidgetProvider : AppWidgetProvider() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        private class Todo(val id: String, val title: String, val done: Boolean, val tags: List<String>)
+        private class Todo(val id: String, val title: String, val done: Boolean, val tags: List<String>, val due: String)
 
         private fun todoOf(o: JSONObject): Todo {
             val tagArr = o.optJSONArray("tags")
             val tags = if (tagArr == null) emptyList() else (0 until tagArr.length()).map { tagArr.optString(it) }
-            return Todo(o.optString("id"), o.optString("title"), o.optBoolean("done"), tags)
+            return Todo(o.optString("id"), o.optString("title"), o.optBoolean("done"), tags, dueText(o.optLong("due")))
+        }
+
+        /** Due date in words: "Heute", "Morgen" or the day. Empty when the todo has no date. */
+        private fun dueText(ms: Long): String {
+            if (ms <= 0L) return ""
+            val due = Calendar.getInstance().apply { timeInMillis = ms }
+            val now = Calendar.getInstance()
+            val tomorrow = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
+            fun same(a: Calendar, b: Calendar) =
+                a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+            return when {
+                same(due, now) -> "Heute"
+                same(due, tomorrow) -> "Morgen"
+                else -> SimpleDateFormat("dd.MM.", Locale.GERMANY).format(due.time)
+            }
         }
     }
 }

@@ -14,12 +14,8 @@ object WidgetStore {
     private const val KEY_PENDING = "pending_toggles"
     private const val CONFIG_PREFIX = "cfg_"
 
-    /** How a calendar widget is laid out. */
-    const val VIEW_MONTH = 0
-    const val VIEW_MONTH_EVENTS = 1
-    const val VIEW_MONTH_LARGE = 2
-
-    data class Config(val view: Int, val showEvents: Boolean, val tags: Set<String>)
+    /** Settings of one placed widget: the tags it shows (empty = all). The size decides the design. */
+    data class Config(val tags: Set<String>)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -50,17 +46,14 @@ object WidgetStore {
     }
 
     fun config(ctx: Context, widgetId: Int): Config {
-        val raw = prefs(ctx).getString(CONFIG_PREFIX + widgetId, null) ?: return Config(VIEW_MONTH_EVENTS, true, emptySet())
+        val raw = prefs(ctx).getString(CONFIG_PREFIX + widgetId, null) ?: return Config(emptySet())
         val o = JSONObject(raw)
         val tags = o.optJSONArray("tags")?.let { arr -> (0 until arr.length()).map { arr.optString(it) }.toSet() } ?: emptySet()
-        return Config(o.optInt("view", VIEW_MONTH_EVENTS), o.optBoolean("showEvents", true), tags)
+        return Config(tags)
     }
 
     fun saveConfig(ctx: Context, widgetId: Int, config: Config) {
-        val o = JSONObject()
-            .put("view", config.view)
-            .put("showEvents", config.showEvents)
-            .put("tags", JSONArray(config.tags.toList()))
+        val o = JSONObject().put("tags", JSONArray(config.tags.toList()))
         prefs(ctx).edit().putString(CONFIG_PREFIX + widgetId, o.toString()).apply()
     }
 
