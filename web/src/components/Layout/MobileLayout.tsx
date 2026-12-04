@@ -21,6 +21,7 @@ import type { SearchEventItem, SearchTodoItem, SearchNoteItem } from './mobile/M
 import type { MobileContextMenuTarget } from './mobile/MobileBottomSheets';
 import { MobileTopHeader, type MobileCalViewMode } from './mobile/MobileTopHeader';
 import { MobileAndroidBanner } from './mobile/MobileAndroidBanner';
+import { AndroidUpdateBanner } from './mobile/AndroidUpdateBanner';
 import { MobileSidebarDrawer } from './mobile/MobileSidebarDrawer';
 import { MobileCalendarTab, fromSavedMode } from './mobile/MobileCalendarTab';
 import type { CalendarViewMode } from '../Calendar/types';
@@ -352,6 +353,7 @@ export default function MobileLayout({
         setActiveDate={setActiveDate} onGoToToday={handleGoToToday} activeTab={activeTab} theme={theme}
         now={now} weekStartsOn={weekStartsOn} setDayViewDays={setDayViewDays}
       />
+      <AndroidUpdateBanner />
       <MobileAndroidBanner />
       {activeTab === 'calendar' ? (
         <MobileCalendarTab

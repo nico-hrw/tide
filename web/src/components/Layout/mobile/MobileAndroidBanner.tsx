@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
+import { isAndroidApp } from '@/lib/androidBridge';
 
 const DISMISS_STORAGE_KEY = 'tide_dismiss_android_banner';
 
@@ -17,6 +18,8 @@ export function MobileAndroidBanner() {
       // Ignore storage access errors in restricted browsing modes
     }
 
+    // Inside the app the download offer makes no sense; the update banner takes over there.
+    if (isAndroidApp()) return;
     const isAndroid = /Android/i.test(navigator.userAgent);
     const hasApkQuery = new URLSearchParams(window.location.search).get('apk') === '1';
 
