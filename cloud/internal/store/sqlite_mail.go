@@ -87,8 +87,10 @@ type MailFilter struct {
 	OnlyStarred     bool      `json:"only_starred"`
 	ShowInFeed      bool      `json:"show_in_feed"`
 	SortOrder       int       `json:"sort_order"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	// Condition is the search as a rule tree (same JSON as mail rules, without actions). Empty = no condition.
+	Condition json.RawMessage `json:"condition,omitempty"`
+	CreatedAt time.Time       `json:"created_at"`
+	UpdatedAt time.Time       `json:"updated_at"`
 }
 
 // MailFilterBadge is attached to feed items to indicate which saved filters matched.
@@ -524,25 +526,37 @@ func (s *SQLiteStore) CreateMailFilter(ctx context.Context, f *MailFilter) error
 		INSERT INTO mail_filters (
 			id, user_id, name, color, account_ids, folder, from_contains,
 			subject_contains, query, only_unread, only_starred, show_in_feed,
-			sort_order, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			sort_order, condition, created_at, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		f.ID, f.UserID, f.Name, f.Color, string(accJSON), f.Folder, f.FromContains,
 		f.SubjectContains, f.Query, boolToInt(f.OnlyUnread), boolToInt(f.OnlyStarred),
-		boolToInt(f.ShowInFeed), f.SortOrder, f.CreatedAt, f.UpdatedAt,
+		boolToInt(f.ShowInFeed), f.SortOrder, conditionText(f.Condition), f.CreatedAt, f.UpdatedAt,
 	)
 	return err
+}
+
+// conditionText stores an empty condition as "" (not the JSON literal null).
+func conditionText(c json.RawMessage) string {
+	if len(c) == 0 || string(c) == "null" {
+		return ""
+	}
+	return string(c)
 }
 
 func scanMailFilter(scanner interface{ Scan(...any) error }) (*MailFilter, error) {
 	var f MailFilter
 	var accJSON string
 	var unreadInt, starredInt, feedInt int
+	var condText string
 	if err := scanner.Scan(
 		&f.ID, &f.UserID, &f.Name, &f.Color, &accJSON, &f.Folder, &f.FromContains,
 		&f.SubjectContains, &f.Query, &unreadInt, &starredInt, &feedInt,
-		&f.SortOrder, &f.CreatedAt, &f.UpdatedAt,
+		&f.SortOrder, &condText, &f.CreatedAt, &f.UpdatedAt,
 	); err != nil {
 		return nil, err
+	}
+	if condText != "" {
+		f.Condition = json.RawMessage(condText)
 	}
 	f.OnlyUnread = unreadInt != 0
 	f.OnlyStarred = starredInt != 0
@@ -557,7 +571,7 @@ func (s *SQLiteStore) ListMailFilters(ctx context.Context, userID string) ([]*Ma
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT id, user_id, name, color, account_ids, folder, from_contains,
 			subject_contains, query, only_unread, only_starred, show_in_feed,
-			sort_order, created_at, updated_at
+			sort_order, condition, created_at, updated_at
 		FROM mail_filters
 		WHERE user_id = ?
 		ORDER BY sort_order ASC, created_at ASC`, userID)
@@ -581,7 +595,7 @@ func (s *SQLiteStore) GetMailFilter(ctx context.Context, userID, filterID string
 	row := s.DB.QueryRowContext(ctx, `
 		SELECT id, user_id, name, color, account_ids, folder, from_contains,
 			subject_contains, query, only_unread, only_starred, show_in_feed,
-			sort_order, created_at, updated_at
+			sort_order, condition, created_at, updated_at
 		FROM mail_filters
 		WHERE user_id = ? AND id = ?`, userID, filterID)
 	return scanMailFilter(row)
@@ -597,11 +611,11 @@ func (s *SQLiteStore) UpdateMailFilter(ctx context.Context, f *MailFilter) error
 		UPDATE mail_filters
 		SET name = ?, color = ?, account_ids = ?, folder = ?, from_contains = ?,
 			subject_contains = ?, query = ?, only_unread = ?, only_starred = ?,
-			show_in_feed = ?, sort_order = ?, updated_at = ?
+			show_in_feed = ?, sort_order = ?, condition = ?, updated_at = ?
 		WHERE id = ? AND user_id = ?`,
 		f.Name, f.Color, string(accJSON), f.Folder, f.FromContains, f.SubjectContains,
 		f.Query, boolToInt(f.OnlyUnread), boolToInt(f.OnlyStarred), boolToInt(f.ShowInFeed),
-		f.SortOrder, f.UpdatedAt, f.ID, f.UserID,
+		f.SortOrder, conditionText(f.Condition), f.UpdatedAt, f.ID, f.UserID,
 	)
 	if err != nil {
 		return err

@@ -125,6 +125,7 @@ export default function MailWorkspace({ isActive }: MailWorkspaceProps) {
         setError(null);
         try {
             const list = await listMailMessages({
+                filterId: activeFilter?.condition ? activeFilter.id : undefined,
                 accountIds: selection.kind === 'account' ? [selection.accountId] : activeFilter?.account_ids?.length ? activeFilter.account_ids : undefined,
                 // Mail arrives in the inbox; the other folders are shown on request.
                 folder: activeFilter ? activeFilter.folder || undefined : folder || 'INBOX',

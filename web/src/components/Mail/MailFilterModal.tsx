@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Loader2, Rss, Trash2, X } from 'lucide-react';
 import DT from '@/lib/designTokens';
 import {
@@ -8,8 +8,11 @@ import {
     deleteMailFilter,
     updateMailFilter,
     type MailAccount,
+    type MailExpr,
     type MailFilter,
 } from '@/lib/mailApi';
+import { checkExpr, describeExpr, emptyExpr } from '@/lib/mailRules';
+import RuleBuilder from './RuleBuilder';
 
 interface MailFilterModalProps {
     open: boolean;
@@ -21,16 +24,13 @@ interface MailFilterModalProps {
 
 const FILTER_COLORS = ['#6366F1', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#EC4899'];
 
+/** Saved search: the same condition builder as mail rules, without actions. */
 export default function MailFilterModal({ open, filter, accounts, onClose, onSaved }: MailFilterModalProps) {
     const [name, setName] = useState('');
     const [color, setColor] = useState(FILTER_COLORS[0]);
     const [accountIds, setAccountIds] = useState<string[]>([]);
     const [folder, setFolder] = useState('');
-    const [fromContains, setFromContains] = useState('');
-    const [subjectContains, setSubjectContains] = useState('');
-    const [query, setQuery] = useState('');
-    const [onlyUnread, setOnlyUnread] = useState(false);
-    const [onlyStarred, setOnlyStarred] = useState(false);
+    const [expr, setExpr] = useState<MailExpr>(emptyExpr());
     const [showInFeed, setShowInFeed] = useState(true);
 
     const [saving, setSaving] = useState(false);
@@ -43,26 +43,20 @@ export default function MailFilterModal({ open, filter, accounts, onClose, onSav
             setColor(filter.color || FILTER_COLORS[0]);
             setAccountIds(filter.account_ids || []);
             setFolder(filter.folder || '');
-            setFromContains(filter.from_contains || '');
-            setSubjectContains(filter.subject_contains || '');
-            setQuery(filter.query || '');
-            setOnlyUnread(filter.only_unread);
-            setOnlyStarred(filter.only_starred);
+            setExpr(filter.condition ?? emptyExpr());
             setShowInFeed(filter.show_in_feed);
         } else {
             setName('');
             setColor(FILTER_COLORS[0]);
             setAccountIds([]);
             setFolder('');
-            setFromContains('');
-            setSubjectContains('');
-            setQuery('');
-            setOnlyUnread(false);
-            setOnlyStarred(false);
+            setExpr(emptyExpr());
             setShowInFeed(true);
         }
         setError(null);
     }, [open, filter]);
+
+    const summary = useMemo(() => `WENN ${describeExpr(expr)}`, [expr]);
 
     if (!open) return null;
 
@@ -72,6 +66,11 @@ export default function MailFilterModal({ open, filter, accounts, onClose, onSav
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
+        const problem = checkExpr(expr);
+        if (problem) {
+            setError(problem);
+            return;
+        }
         setSaving(true);
         setError(null);
         try {
@@ -80,11 +79,7 @@ export default function MailFilterModal({ open, filter, accounts, onClose, onSav
                 color,
                 account_ids: accountIds,
                 folder: folder.trim(),
-                from_contains: fromContains.trim(),
-                subject_contains: subjectContains.trim(),
-                query: query.trim(),
-                only_unread: onlyUnread,
-                only_starred: onlyStarred,
+                condition: expr,
                 show_in_feed: showInFeed,
             };
             if (filter) {
@@ -95,7 +90,7 @@ export default function MailFilterModal({ open, filter, accounts, onClose, onSav
             onSaved();
             onClose();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Filter konnte nicht gespeichert werden');
+            setError(err instanceof Error ? err.message : 'Suche konnte nicht gespeichert werden');
         } finally {
             setSaving(false);
         }
@@ -119,12 +114,12 @@ export default function MailFilterModal({ open, filter, accounts, onClose, onSav
     return (
         <div className="fixed inset-0 z-[900] flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
             <div
-                className="w-full max-w-lg border border-t2-line bg-t2-surface p-6 text-t2-ink shadow-xl"
+                className="flex max-h-[90vh] w-full max-w-xl flex-col border border-t2-line bg-t2-surface p-6 text-t2-ink shadow-xl"
                 style={{ borderRadius: DT.modal.radius }}
             >
                 <div className="mb-4 flex items-center justify-between">
                     <h2 className="text-base font-semibold">
-                        {filter ? 'Mail-Filter bearbeiten' : 'Neuen Mail-Filter erstellen'}
+                        {filter ? 'Suche bearbeiten' : 'Neue Suche erstellen'}
                     </h2>
                     <button
                         type="button"
@@ -136,10 +131,10 @@ export default function MailFilterModal({ open, filter, accounts, onClose, onSav
                     </button>
                 </div>
 
-                <form onSubmit={handleSave} className="space-y-3.5 text-sm">
+                <form onSubmit={handleSave} className="flex min-h-0 flex-col gap-3.5 overflow-y-auto text-sm">
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="mb-1 block text-xs font-medium text-t2-ink-2">Filtername</label>
+                            <label className="mb-1 block text-xs font-medium text-t2-ink-2">Name der Suche</label>
                             <input
                                 type="text"
                                 required
@@ -196,66 +191,28 @@ export default function MailFilterModal({ open, filter, accounts, onClose, onSav
                         </div>
                     )}
 
-                    <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="mb-1 block text-xs font-medium text-t2-ink-2">Absender enthält</label>
-                            <input
-                                type="text"
-                                value={fromContains}
-                                onChange={(e) => setFromContains(e.target.value)}
-                                placeholder="z. B. @uni.de"
-                                className="w-full rounded-lg border border-t2-line bg-t2-sub px-3 py-1.5 text-sm text-t2-ink outline-none focus:border-t2-ink-3"
-                            />
-                        </div>
-                        <div>
-                            <label className="mb-1 block text-xs font-medium text-t2-ink-2">Betreff enthält</label>
-                            <input
-                                type="text"
-                                value={subjectContains}
-                                onChange={(e) => setSubjectContains(e.target.value)}
-                                placeholder="z. B. Rechnung"
-                                className="w-full rounded-lg border border-t2-line bg-t2-sub px-3 py-1.5 text-sm text-t2-ink outline-none focus:border-t2-ink-3"
-                            />
-                        </div>
+                    <div>
+                        <label className="mb-1 block text-xs font-medium text-t2-ink-2">Ordner (optional, leer = alle)</label>
+                        <input
+                            type="text"
+                            value={folder}
+                            onChange={(e) => setFolder(e.target.value)}
+                            placeholder="z. B. INBOX"
+                            className="w-full rounded-lg border border-t2-line bg-t2-sub px-3 py-1.5 text-sm text-t2-ink outline-none focus:border-t2-ink-3"
+                        />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="mb-1 block text-xs font-medium text-t2-ink-2">Suchbegriff (Volltext)</label>
-                            <input
-                                type="text"
-                                value={query}
-                                onChange={(e) => setQuery(e.target.value)}
-                                placeholder="Freitext..."
-                                className="w-full rounded-lg border border-t2-line bg-t2-sub px-3 py-1.5 text-sm text-t2-ink outline-none focus:border-t2-ink-3"
-                            />
-                        </div>
-                        <div>
-                            <label className="mb-1 block text-xs font-medium text-t2-ink-2">Ordner (optional)</label>
-                            <input
-                                type="text"
-                                value={folder}
-                                onChange={(e) => setFolder(e.target.value)}
-                                placeholder="z. B. INBOX"
-                                className="w-full rounded-lg border border-t2-line bg-t2-sub px-3 py-1.5 text-sm text-t2-ink outline-none focus:border-t2-ink-3"
-                            />
-                        </div>
+                    <div>
+                        <label className="mb-1 block text-xs font-medium text-t2-ink-2">Bedingungen</label>
+                        <RuleBuilder value={expr} onChange={(next) => { setExpr(next); setError(null); }} />
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-5 pt-1 text-xs text-t2-ink-2">
-                        <label className="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" checked={onlyUnread} onChange={(e) => setOnlyUnread(e.target.checked)} />
-                            Nur Ungelesene
-                        </label>
-                        <label className="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" checked={onlyStarred} onChange={(e) => setOnlyStarred(e.target.checked)} />
-                            Nur Markierte
-                        </label>
-                        <label className="flex items-center gap-2 font-medium text-t2-ink cursor-pointer">
-                            <input type="checkbox" checked={showInFeed} onChange={(e) => setShowInFeed(e.target.checked)} />
-                            <Rss size={13} /> Im Aktivitäts-Feed anzeigen
-                        </label>
-                    </div>
+                    <div className="rounded-lg bg-t2-sub px-3 py-2 text-xs leading-relaxed text-t2-ink-2">{summary}</div>
+
+                    <label className="flex items-center gap-2 text-xs font-medium text-t2-ink cursor-pointer">
+                        <input type="checkbox" checked={showInFeed} onChange={(e) => setShowInFeed(e.target.checked)} />
+                        <Rss size={13} /> Im Aktivitäts-Feed anzeigen
+                    </label>
 
                     {error && <div className="rounded-lg bg-red-500/15 px-3 py-2 text-xs text-red-500">{error}</div>}
 

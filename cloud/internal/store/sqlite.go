@@ -365,12 +365,17 @@ func (s *SQLiteStore) migrate() error {
 		only_starred INTEGER NOT NULL DEFAULT 0,
 		show_in_feed INTEGER NOT NULL DEFAULT 1,
 		sort_order INTEGER NOT NULL DEFAULT 0,
+		condition TEXT NOT NULL DEFAULT '',
 		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 	);
 	`
 	if _, err := s.DB.Exec(tables); err != nil {
 		return err
+	}
+	// Search conditions (rule tree) for saved searches; test-phase schema, so no compatibility shims beyond this.
+	if _, err := s.DB.Exec(`ALTER TABLE mail_filters ADD COLUMN condition TEXT NOT NULL DEFAULT ''`); err != nil && !isDuplicateColumnError(err) {
+		return fmt.Errorf("failed to add mail_filters.condition: %w", err)
 	}
 
 	// 2. Robust Migrations (Handle legacy encrypted_data column by recreation)

@@ -356,6 +356,10 @@ func (h *MailHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
+	if fid := strings.TrimSpace(q.Get("filter_id")); fid != "" {
+		h.listSavedSearch(w, r, userID, fid)
+		return
+	}
 	var accountIDs []string
 	if raw := strings.TrimSpace(q.Get("account_ids")); raw != "" {
 		for _, part := range strings.Split(raw, ",") {
@@ -483,6 +487,19 @@ type filterPayload struct {
 	OnlyStarred     *bool    `json:"only_starred"`
 	ShowInFeed      *bool    `json:"show_in_feed"`
 	SortOrder       *int     `json:"sort_order"`
+	// Condition is the search as a rule tree (conditions only). null clears it.
+	Condition json.RawMessage `json:"condition"`
+}
+
+// validCondition accepts an empty condition or a tree that the rule compiler accepts.
+func validCondition(raw json.RawMessage) error {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	if _, err := mail.ParseExpr(raw); err != nil {
+		return err
+	}
+	return nil
 }
 
 func (h *MailHandler) ListFilters(w http.ResponseWriter, r *http.Request) {
@@ -535,6 +552,11 @@ func (h *MailHandler) CreateFilter(w http.ResponseWriter, r *http.Request) {
 	if req.SortOrder != nil {
 		f.SortOrder = *req.SortOrder
 	}
+	if err := validCondition(req.Condition); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	f.Condition = req.Condition
 	if err := h.Store.CreateMailFilter(r.Context(), f); err != nil {
 		http.Error(w, "Failed to create filter", http.StatusInternalServerError)
 		return
@@ -588,6 +610,13 @@ func (h *MailHandler) UpdateFilter(w http.ResponseWriter, r *http.Request) {
 	if req.SortOrder != nil {
 		f.SortOrder = *req.SortOrder
 	}
+	if err := validCondition(req.Condition); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if req.Condition != nil {
+		f.Condition = req.Condition
+	}
 
 	if err := h.Store.UpdateMailFilter(r.Context(), f); err != nil {
 		http.Error(w, "Failed to update filter", http.StatusInternalServerError)
@@ -639,4 +668,63 @@ func (h *MailHandler) GetFeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+// listSavedSearch returns the messages a saved search matches. The filter's accounts and folder narrow the
+// candidates; its condition tree decides. Bodies are loaded for each candidate, so body conditions work.
+func (h *MailHandler) listSavedSearch(w http.ResponseWriter, r *http.Request, userID, filterID string) {
+	f, err := h.Store.GetMailFilter(r.Context(), userID, filterID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			http.Error(w, "Filter not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "Failed to load filter", http.StatusInternalServerError)
+		return
+	}
+	compiled, err := mail.ParseExpr(f.Condition)
+	if err != nil {
+		http.Error(w, "Search has no valid condition", http.StatusBadRequest)
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	if offset < 0 {
+		offset = 0
+	}
+	const pageSize, maxCandidates = 200, 1000
+
+	out := make([]*store.MailMessage, 0, limit)
+	skip := offset
+	for page := 0; page*pageSize < maxCandidates && len(out) < limit; page++ {
+		cands, err := h.Store.ListMailMessages(r.Context(), userID, store.MailQuery{
+			AccountIDs: f.AccountIDs, Folder: f.Folder, Limit: pageSize, Offset: page * pageSize,
+		})
+		if err != nil {
+			http.Error(w, "Failed to list messages", http.StatusInternalServerError)
+			return
+		}
+		for _, c := range cands {
+			full, err := h.Store.GetMailMessage(r.Context(), userID, c.ID)
+			if err != nil || !compiled.Matches(mail.ViewOf(full)) {
+				continue
+			}
+			if skip > 0 {
+				skip--
+				continue
+			}
+			out = append(out, c)
+			if len(out) == limit {
+				break
+			}
+		}
+		if len(cands) < pageSize {
+			break
+		}
+	}
+	_ = h.Store.AttachMailMarks(r.Context(), out)
+	writeJSON(w, http.StatusOK, map[string]any{"messages": out})
 }

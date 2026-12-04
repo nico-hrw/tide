@@ -76,6 +76,7 @@ export interface MailFilter {
     only_starred: boolean;
     show_in_feed: boolean;
     sort_order: number;
+    condition?: MailExpr | null;
     created_at: string;
     updated_at: string;
 }
@@ -85,11 +86,8 @@ export interface MailFilterInput {
     color: string;
     account_ids: string[];
     folder: string;
-    from_contains: string;
-    subject_contains: string;
-    query: string;
-    only_unread: boolean;
-    only_starred: boolean;
+    /** The search condition (rule tree without actions). */
+    condition?: MailExpr | null;
     show_in_feed: boolean;
     sort_order?: number;
 }
@@ -105,6 +103,8 @@ export interface MailFeedItem extends MailMessageSummary {
 }
 
 export interface MailQuery {
+    /** Saved search: its condition decides, the other parameters are ignored. */
+    filterId?: string;
     accountIds?: string[];
     folder?: string;
     q?: string;
@@ -191,6 +191,7 @@ export async function syncAllMailAccounts(): Promise<{ synced: number; errors?: 
 
 export async function listMailMessages(query: MailQuery = {}): Promise<MailMessageSummary[]> {
     const params = new URLSearchParams();
+    if (query.filterId) params.set('filter_id', query.filterId);
     if (query.accountIds && query.accountIds.length > 0) params.set('account_ids', query.accountIds.join(','));
     if (query.folder) params.set('folder', query.folder);
     if (query.q) params.set('q', query.q);
