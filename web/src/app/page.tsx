@@ -59,7 +59,7 @@ interface ExtendedDecryptedFile extends DecryptedFile {
 }
 
 import { clearMentionShares } from "@/store/useMentionShareStore";
-import { SidebarRail, RAIL_WIDTH } from "@/components/Layout/SidebarRail";
+const RAIL_WIDTH = 56;
 import { handleSignOut } from "@/components/Layout/sidebar/SidebarUserMenu";
 
 function getInitialTabs(): Tab[] {
@@ -502,16 +502,10 @@ export default function Dashboard() {
                         className={`hidden md:flex flex-col h-full bg-[var(--sidebar-bg)] border-r border-[var(--border-color)] shrink-0 z-[100] transition-[width,opacity] duration-300 ease-in-out relative ${
                             shouldShowSidebar ? "opacity-100 overflow-visible" : "opacity-0 border-r-0 pointer-events-none overflow-hidden"
                         }`}>
-                        {railMode && (
-                            <div className={`absolute inset-y-0 left-0 transition-opacity duration-300 ${railHover ? "opacity-0 pointer-events-none" : "opacity-100"}`}>
-                                <SidebarRail activeTabId={activeTabId} onSelect={(id) => (id === "home" ? setActiveTabId("home") : handleTabSelect(id, id as Tab["type"]))}
-                                    onSettings={() => setSettingsModalOpen(true)} />
-                            </div>
-                        )}
-                        {/* In rail mode the full sidebar floats over the page on hover, so the mail view keeps its width. */}
-                        <div style={{ width: `${sidebarWidth}px` }}
+                        {/* Mail page: the same sidebar, collapsed in place to its icons; hover opens it over the page. */}
+                        <div style={{ width: railMode && !railHover ? `${RAIL_WIDTH}px` : `${sidebarWidth}px` }}
                             className={railMode
-                                ? `absolute inset-y-0 left-0 z-[120] bg-[var(--sidebar-bg)] shadow-xl border-r border-[var(--border-color)] transition-[opacity,transform] duration-300 ease-in-out ${railHover ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-2 pointer-events-none"}`
+                                ? `flex flex-col overflow-hidden bg-[var(--sidebar-bg)] transition-[width,box-shadow] duration-300 ease-in-out ${railHover ? "absolute inset-y-0 left-0 z-[120] shadow-xl" : "h-full sidebar-rail"}`
                                 : "h-full flex flex-col shrink-0"}>
                             <Sidebar userProfile={userProfile || undefined} files={sidebarFiles} onFileSelect={handleFileSelect}
                                 onNewNote={handleNewNote} onNewCanvasNote={handleNewCanvasNote} onDeleteNote={handleDeleteNote}
@@ -532,7 +526,7 @@ export default function Dashboard() {
                                 onOpenSettings={() => setSettingsModalOpen(true)} onOpenTrash={() => setActiveTabId("trash")}
                                 onLogout={handleAvatarLogout} />
                         </div>
-                        {shouldShowSidebar && (
+                        {shouldShowSidebar && !railMode && (
                             <div onMouseDown={startSidebarDrag} title="Drag to resize sidebar"
                                 className="absolute right-0 top-0 bottom-0 w-1 cursor-col-resize hover:bg-t2-sub active:bg-indigo-500/50 transition-colors z-20" />
                         )}

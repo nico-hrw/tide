@@ -681,15 +681,11 @@ ul[data-type="taskList"] li>div>p {
 .heading-numbered .ProseMirror h1,
 .heading-numbered .ProseMirror h2,
 .heading-numbered .ProseMirror h3 { position: relative; }
-.heading-numbered .ProseMirror h1::before,
-.heading-numbered .ProseMirror h2::before,
-.heading-numbered .ProseMirror h3::before {
+.heading-numbered .ProseMirror .hn-num {
   position: absolute; right: 100%; margin-right: 0.45em; top: 0.15em;
   white-space: nowrap; color: var(--t2-ink-3); font-weight: 500; font-size: 0.55em; line-height: 1.9;
+  user-select: none; pointer-events: none;
 }
-.heading-numbered .ProseMirror h1::before,
-.heading-numbered .ProseMirror h2::before,
-.heading-numbered .ProseMirror h3::before { content: attr(data-hnum); }
 
 /* DIN A4 page: a sheet of 794 px (210 mm at 96 dpi) centred in the note area. The 32 px gutter for
    pins sits to the left of the sheet, outside its edge. */
@@ -1414,3 +1410,8 @@ span.task-mention-pill,
   pointer-events: none;
   background-image: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, currentColor 32%, transparent) 5px 6.5px);
 }
+
+/* Mail page: the sidebar collapsed to its icons. Text is hidden, icons keep their size. */
+.sidebar-rail *:not(svg):not(path) { font-size: 0 !important; }
+.sidebar-rail input, .sidebar-rail textarea { display: none !important; }
+.sidebar-rail { --sidebar-rail: 1; }

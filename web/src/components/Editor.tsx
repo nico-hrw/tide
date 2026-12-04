@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { headingNumbersKey } from './extensions/HeadingNumbers';
 import { EditorContent } from '@tiptap/react';
 import * as Y from 'yjs';
 import { YjsE2EEProvider } from '@/lib/yjsE2EEProvider';
@@ -547,31 +548,22 @@ function CollaborativeEditor(props: EditorProps) {
         };
     }, [editor]);
 
-    // Heading numbers (1, 1.1, 1.1.1). Computed in document order because CSS counters break across
-    // the per-block wrappers, so a new H1 did not reset the H2 count. CSS only renders data-hnum.
+    // Heading numbers are decorations (extensions/HeadingNumbers.ts), switched by a transaction without undo history.
     const headingNumbering = useDataStore((s) => s.headingNumbering);
     useEffect(() => {
         if (!editor) return;
-        const apply = () => {
-            // editor.view throws until the editor is mounted, so read it defensively.
-            let dom: HTMLElement | null = null;
-            try { dom = editor.view.dom; } catch { return; }
-            if (!dom) return;
-            const heads = dom.querySelectorAll<HTMLElement>('h1, h2, h3');
-            let a = 0, b = 0, c = 0;
-            heads.forEach((h) => {
-                if (h.tagName === 'H1') { a++; b = 0; c = 0; }
-                else if (h.tagName === 'H2') { b++; c = 0; }
-                else { c++; }
-                if (!headingNumbering) { delete h.dataset.hnum; return; }
-                h.dataset.hnum = h.tagName === 'H1' ? `${a}` : h.tagName === 'H2' ? `${a}.${b}` : `${a}.${b}.${c}`;
-            });
+        const sync = () => {
+            try {
+                if (editor.isDestroyed) return;
+                const tr = editor.state.tr.setMeta(headingNumbersKey, headingNumbering).setMeta('addToHistory', false);
+                editor.view.dispatch(tr);
+            } catch {
+                // The view is not mounted yet; 'create' runs the sync again.
+            }
         };
-        apply();
-        // 'create' fires once the view is mounted, which can be after this effect ran.
-        editor.on('update', apply);
-        editor.on('create', apply);
-        return () => { editor.off('update', apply); editor.off('create', apply); };
+        sync();
+        editor.on('create', sync);
+        return () => { editor.off('create', sync); };
     }, [editor, headingNumbering]);
 
     const [tableMenuData, setTableMenuData] = useState<{ x: number; y: number } | null>(null);

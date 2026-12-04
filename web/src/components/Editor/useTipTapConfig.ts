@@ -61,6 +61,7 @@ import type { LinkTarget, UseTipTapConfigOptions } from './types';
 import { parseTideMailHref, requestOpenMail } from '@/lib/mailOpenRequest';
 import { MentionNodeView } from './MentionNodeView';
 import { storeNoteImage } from '@/lib/noteImageAssets';
+import { HeadingNumbers } from '@/components/extensions/HeadingNumbers';
 import { PLACELHODER_QUOTES, COLORS } from './editorConstants';
 import { isDocEmpty, getCleanDocContent } from './editorUtils';
 
@@ -242,7 +243,7 @@ export function useTipTapConfig({
             TiptapItalic.extend({ addInputRules: () => [], addPasteRules: () => [] }).configure({ HTMLAttributes: { class: 'italic' } }),
             TiptapBold.extend({ addInputRules: () => [], addPasteRules: () => [] }).configure({ HTMLAttributes: { class: 'font-bold' } }),
             TiptapStrike.extend({ addInputRules: () => [], addPasteRules: () => [] }).configure({ HTMLAttributes: { class: 'line-through' } }),
-            TextStyle, Color, Highlight.configure({ multicolor: true }), FontSize, DoubleTabPageBreak, PageBreakNode, CleanClipboard, MarkdownTaskInput, AnimatedEmoji,
+            TextStyle, Color, Highlight.configure({ multicolor: true }), FontSize, DoubleTabPageBreak, PageBreakNode, CleanClipboard, MarkdownTaskInput, AnimatedEmoji, HeadingNumbers,
             Mention.extend({
                 addAttributes: () => ({
                     id: { default: null, parseHTML: el => el.getAttribute('data-id') },

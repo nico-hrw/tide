@@ -113,8 +113,28 @@ export function useSlotRect(ref: React.RefObject<HTMLElement | null>): (Rect & {
         ro.observe(document.documentElement);
         window.addEventListener('resize', update);
         const poll = window.setInterval(update, 500);
+        // While a transition runs (sidebar width or opacity), follow the slot every frame, so the island moves and
+        // appears with the sidebar instead of catching up on the next poll.
+        let raf = 0;
+        let stopTimer = 0;
+        const follow = () => {
+            update();
+            raf = requestAnimationFrame(follow);
+        };
+        const onTransition = () => {
+            cancelAnimationFrame(raf);
+            window.clearTimeout(stopTimer);
+            follow();
+            stopTimer = window.setTimeout(() => cancelAnimationFrame(raf), 450);
+        };
+        document.addEventListener('transitionrun', onTransition);
+        document.addEventListener('transitionend', update);
         update();
         return () => {
+            document.removeEventListener('transitionrun', onTransition);
+            document.removeEventListener('transitionend', update);
+            cancelAnimationFrame(raf);
+            window.clearTimeout(stopTimer);
             io.disconnect();
             ro.disconnect();
             window.removeEventListener('resize', update);
