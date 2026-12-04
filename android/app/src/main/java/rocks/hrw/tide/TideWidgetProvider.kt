@@ -31,13 +31,20 @@ class TideWidgetProvider : AppWidgetProvider() {
         fun store(ctx: Context, json: String) {
             if (json.length > MAX_STORED) return
             JSONObject(json) // validieren
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json).apply()
-            refreshAll(ctx)
+            WidgetStore.saveData(ctx, json)
+            refreshEverything(ctx)
         }
 
         fun clear(ctx: Context) {
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).apply()
+            WidgetStore.clearData(ctx)
+            refreshEverything(ctx)
+        }
+
+        /** Redraws the today widget and all todo and calendar widgets. */
+        fun refreshEverything(ctx: Context) {
             refreshAll(ctx)
+            TideTodoWidgetProvider.refreshAll(ctx)
+            TideCalendarWidgetProvider.refreshAll(ctx)
         }
 
         fun refreshAll(ctx: Context) {

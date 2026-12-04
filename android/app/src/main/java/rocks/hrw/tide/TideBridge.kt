@@ -23,6 +23,7 @@ showNotification:function(t,x){b.showNotification(n,t,x)},
 scheduleNotifications:function(j){b.scheduleNotifications(n,j)},
 cancelNotifications:function(){b.cancelNotifications(n)},
 updateWidget:function(j){b.updateWidget(n,j)},
+takeWidgetChanges:function(){return b.takeWidgetChanges(n)},
 clearWidget:function(){b.clearWidget(n)},
 saveFile:function(f,m,d){b.saveFile(n,f,m,d)},
 pickFile:function(m){b.pickFile(n,m)},
@@ -80,6 +81,13 @@ ${Passkeys.SHIM}"""
     fun updateWidget(n: String, json: String) {
         if (!ok(n)) return
         runCatching { TideWidgetProvider.store(host, json) }
+    }
+
+    /** Checkbox changes made on the home screen since the last call; the web app applies them. Returns a JSON array of task ids. */
+    @JavascriptInterface
+    fun takeWidgetChanges(n: String): String {
+        if (!ok(n)) return "[]"
+        return WidgetStore.takePending(host).toString()
     }
 
     @JavascriptInterface

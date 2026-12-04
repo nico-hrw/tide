@@ -58,5 +58,38 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/tide_widget_info" />
         </receiver>
+
+        <receiver android:name=".TideTodoWidgetProvider" android:exported="true" android:label="@string/widget_todo_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/tide_todo_widget_info" />
+        </receiver>
+
+        <receiver android:name=".TideCalendarWidgetProvider" android:exported="true" android:label="@string/widget_calendar_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/tide_calendar_widget_info" />
+        </receiver>
+
+        <receiver android:name=".TideWidgetToggleReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="rocks.hrw.tide.WIDGET_TOGGLE" />
+            </intent-filter>
+        </receiver>
+
+        <activity
+            android:name=".TideWidgetConfigActivity"
+            android:exported="true"
+            android:label="Tide Widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
