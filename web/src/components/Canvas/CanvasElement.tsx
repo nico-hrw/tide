@@ -5,7 +5,8 @@ import { CanvasElement, ImageElement, TextWidgetElement, isImageElement, isTextW
 import { CanvasImageWidget } from './CanvasImageWidget';
 import { PageEdgeHatch } from './PageEdgeHatch';
 import { snapToPage, resolveSnappedLeft, type SnapEdge } from '@/lib/canvasSnap';
-import { X, GripVertical, Shuffle, MoveUp, MoveDown } from 'lucide-react';
+import { X, GripVertical, MoveUp, MoveDown, Move, AlignJustify, Anchor } from 'lucide-react';
+import { insertTextInline } from './inlineElement';
 
 interface CanvasElementProps {
     element: CanvasElement;
@@ -186,8 +187,13 @@ function AnchorLine({ anchorBlockId, elementRef, isDragging, posTop, posLeft }: 
 
 // ─── Context menu ─────────────────────────────────────────────────────────────
 
-function ContextMenu({ x, y, onChangeAnchor, onMoveLayer, onRemove, onClose }: {
-    x: number; y: number; onChangeAnchor: () => void;
+function ContextMenu({ x, y, mode, canInline, onSetMode, onChangeAnchor, onMoveLayer, onRemove, onClose }: {
+    x: number; y: number;
+    mode: 'free' | 'inline';
+    /** False where switching to inline is not supported yet (images). */
+    canInline: boolean;
+    onSetMode: (mode: 'free' | 'inline') => void;
+    onChangeAnchor: () => void;
     onMoveLayer: (dir: 'front' | 'back') => void;
     onRemove: () => void; onClose: () => void;
 }) {
@@ -201,26 +207,42 @@ function ContextMenu({ x, y, onChangeAnchor, onMoveLayer, onRemove, onClose }: {
         return () => { clearTimeout(t); window.removeEventListener('click', handler); };
     }, [onClose]);
 
+    const item = 'w-full text-left px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 flex items-center gap-2 transition-colors cursor-pointer';
+    const iconBtn = (active: boolean, disabled: boolean) =>
+        `flex-1 flex items-center justify-center py-2 rounded-lg transition-colors ${active ? 'bg-white/20 text-white' : 'text-white/70 hover:bg-white/10'} ${disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`;
+
     return (
         <div ref={menuRef} className="fixed z-[10000] rounded-xl overflow-hidden shadow-2xl border border-white/20"
-            style={{ left: x, top: y, minWidth: 165, background: 'rgba(20,20,30,0.93)', backdropFilter: 'blur(14px)', pointerEvents: 'auto' }}>
-            <button className="w-full text-left px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 flex items-center gap-2 transition-colors cursor-pointer"
-                onClick={(e) => { e.stopPropagation(); onChangeAnchor(); onClose(); }}>
-                <Shuffle size={13} className="text-[#6699cc]" /> Change anchor
+            style={{ left: x, top: y, minWidth: 190, background: 'rgba(20,20,30,0.93)', backdropFilter: 'blur(14px)', pointerEvents: 'auto' }}>
+            <div className="px-3 pt-2.5 pb-1 text-[11px] uppercase tracking-wide text-white/50">Anordnung</div>
+            <div className="flex gap-1 px-2 pb-2">
+                <button type="button" title="Frei schweben" aria-label="Frei schweben" aria-pressed={mode === 'free'}
+                    className={iconBtn(mode === 'free', false)}
+                    onClick={(e) => { e.stopPropagation(); onSetMode('free'); onClose(); }}>
+                    <Move size={15} />
+                </button>
+                <button type="button" title={canInline ? 'Inline einfügen' : 'Inline folgt bei Bildern'} aria-label="Inline einfügen" aria-pressed={mode === 'inline'}
+                    disabled={!canInline}
+                    className={iconBtn(mode === 'inline', !canInline)}
+                    onClick={(e) => { e.stopPropagation(); if (canInline) { onSetMode('inline'); onClose(); } }}>
+                    <AlignJustify size={15} />
+                </button>
+            </div>
+            <div className="h-px bg-white/10 mx-2" />
+            <button className={item} onClick={(e) => { e.stopPropagation(); onChangeAnchor(); onClose(); }}>
+                <Anchor size={13} className="text-[#6699cc]" /> Anker setzen …
             </button>
             <div className="h-px bg-white/10 mx-2" />
-            <button className="w-full text-left px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 flex items-center gap-2 transition-colors cursor-pointer"
-                onClick={(e) => { e.stopPropagation(); onMoveLayer('front'); onClose(); }}>
-                <MoveUp size={13} className="text-green-400" /> Bring to front
+            <button className={item} onClick={(e) => { e.stopPropagation(); onMoveLayer('front'); onClose(); }}>
+                <MoveUp size={13} className="text-green-400" /> In den Vordergrund
             </button>
-            <button className="w-full text-left px-4 py-2.5 text-sm text-white/90 hover:bg-white/10 flex items-center gap-2 transition-colors cursor-pointer"
-                onClick={(e) => { e.stopPropagation(); onMoveLayer('back'); onClose(); }}>
-                <MoveDown size={13} className="text-amber-400" /> Send to back
+            <button className={item} onClick={(e) => { e.stopPropagation(); onMoveLayer('back'); onClose(); }}>
+                <MoveDown size={13} className="text-amber-400" /> In den Hintergrund
             </button>
             <div className="h-px bg-white/10 mx-2" />
             <button className="w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2 transition-colors cursor-pointer"
                 onClick={(e) => { e.stopPropagation(); onRemove(); onClose(); }}>
-                <X size={13} /> Remove
+                <X size={13} /> Entfernen
             </button>
         </div>
     );
@@ -599,6 +621,14 @@ export default function CanvasElementComponent({
             )}
             {ctxMenu && (
                 <ContextMenu x={ctxMenu.x} y={ctxMenu.y}
+                    mode="free"
+                    canInline={isTextWidget(element)}
+                    onSetMode={(mode) => {
+                        if (mode === 'inline' && isTextWidget(element)) {
+                            // Only remove the floating copy once the text is really in the note.
+                            if (insertTextInline(element.anchorBlockId, element.content)) onRemove(element.id);
+                        }
+                    }}
                     onChangeAnchor={() => { const rect = elRef.current?.getBoundingClientRect() ?? null; onRequestRebind(element.id, rect); }}
                     onMoveLayer={(dir) => {
                         const currentZ = element.zIndex ?? 1;
