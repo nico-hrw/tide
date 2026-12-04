@@ -27,6 +27,7 @@ export interface FloatImageDetail {
 
 const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/]+={0,2}$/i;
 const SAFE_RELATIVE_IMAGE_RE = /^\/[^/\\]/;
+const SAFE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SAFE_DIMENSION_RE = /^\d+(\.\d+)?(px|%)?$/;
 
 function sanitizeImageSrc(src: unknown): string | null {
@@ -85,7 +86,7 @@ const ImageNodeView = ({ node, updateAttributes, selected, getPos, editor, delet
     const [assetFailed, setAssetFailed] = useState(false);
     const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
     useEffect(() => {
-        if (safeSrc || !assetId || !bek || !iv) return;
+        if (safeSrc || !assetId || !bek || !iv || !SAFE_UUID_RE.test(String(assetId))) return;
         let cancelled = false;
         loadNoteImage({ assetId: String(assetId), bekBase64: String(bek), ivBase64: String(iv), mimeType: String(mimeType || 'image/png') })
             .then((url) => { if (!cancelled) setAssetSrc(url); })
@@ -286,7 +287,8 @@ export const ResizableImage = Image.extend({
                 renderHTML: () => ({}),
             },
             // Encrypted note asset (see lib/noteImageAssets). Present on images stored in the note.
-            assetId: { default: null, parseHTML: el => el.getAttribute('data-asset-id'), renderHTML: a => (a.assetId ? { 'data-asset-id': a.assetId } : {}) },
+            // Only UUIDs are accepted: the id ends up in a request path.
+            assetId: { default: null, parseHTML: el => { const v = el.getAttribute('data-asset-id'); return v && SAFE_UUID_RE.test(v) ? v : null; }, renderHTML: a => (a.assetId ? { 'data-asset-id': a.assetId } : {}) },
             bek: { default: null, parseHTML: el => el.getAttribute('data-bek'), renderHTML: a => (a.bek ? { 'data-bek': a.bek } : {}) },
             iv: { default: null, parseHTML: el => el.getAttribute('data-iv'), renderHTML: a => (a.iv ? { 'data-iv': a.iv } : {}) },
             mimeType: { default: null, parseHTML: el => el.getAttribute('data-mime'), renderHTML: a => (a.mimeType ? { 'data-mime': a.mimeType } : {}) },

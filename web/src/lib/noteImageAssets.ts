@@ -84,7 +84,7 @@ export function loadNoteImage(asset: StoredImageAsset): Promise<string> {
     if (running) return running;
 
     const job = withRetry('Bild laden', async () => {
-        const res = await expectOk(await apiFetch(`/api/v1/files/${asset.assetId}/download`), 'Bild laden');
+        const res = await expectOk(await apiFetch(`/api/v1/files/${encodeURIComponent(asset.assetId)}/download`), 'Bild laden');
         const blob = await decryptAssetWithBEK(await res.arrayBuffer(), asset.bekBase64, asset.ivBase64, asset.mimeType);
         const url = URL.createObjectURL(blob);
         objectUrls.set(asset.assetId, url);
