@@ -553,7 +553,11 @@ function CollaborativeEditor(props: EditorProps) {
     useEffect(() => {
         if (!editor) return;
         const apply = () => {
-            const heads = editor.view.dom.querySelectorAll<HTMLElement>('h1, h2, h3');
+            // editor.view throws until the editor is mounted, so read it defensively.
+            let dom: HTMLElement | null = null;
+            try { dom = editor.view.dom; } catch { return; }
+            if (!dom) return;
+            const heads = dom.querySelectorAll<HTMLElement>('h1, h2, h3');
             let a = 0, b = 0, c = 0;
             heads.forEach((h) => {
                 if (h.tagName === 'H1') { a++; b = 0; c = 0; }
@@ -564,8 +568,10 @@ function CollaborativeEditor(props: EditorProps) {
             });
         };
         apply();
+        // 'create' fires once the view is mounted, which can be after this effect ran.
         editor.on('update', apply);
-        return () => { editor.off('update', apply); };
+        editor.on('create', apply);
+        return () => { editor.off('update', apply); editor.off('create', apply); };
     }, [editor, headingNumbering]);
 
     const [tableMenuData, setTableMenuData] = useState<{ x: number; y: number } | null>(null);
