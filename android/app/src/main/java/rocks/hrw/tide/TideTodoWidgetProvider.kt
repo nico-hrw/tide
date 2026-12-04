@@ -2,6 +2,11 @@ package rocks.hrw.tide
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
@@ -51,12 +56,15 @@ class TideTodoWidgetProvider : AppWidgetProvider() {
             }
             val v = RemoteViews(ctx.packageName, layout)
             v.setOnClickPendingIntent(R.id.todo_root, openApp(ctx))
-            v.setTextViewText(R.id.todo_title, "Heute")
+            // The small layout has no caption and no list: it only gets title, count and ring.
+            val small = size == WidgetSize.SMALL
+            v.setTextViewText(R.id.todo_title, if (small) "Tagesziel" else "Heute")
 
             val data = WidgetStore.data(ctx)
             if (data == null) {
-                v.setTextViewText(R.id.todo_count, "–")
-                v.setTextViewText(R.id.todo_caption, "Tide einmal öffnen")
+                v.setTextViewText(R.id.todo_count, if (small) "0/0" else "–")
+                if (small) v.setImageViewBitmap(R.id.todo_ring, ringBitmap(0, 0))
+                else v.setTextViewText(R.id.todo_caption, "Tide einmal öffnen")
                 return v
             }
             val config = WidgetStore.config(ctx, widgetId)
@@ -78,9 +86,13 @@ class TideTodoWidgetProvider : AppWidgetProvider() {
             val doneToday: Int = (base + delta).coerceIn(0, maxOf(total, 0))
             val open = shown.count { !it.done }
 
+            if (small) {
+                v.setTextViewText(R.id.todo_count, "$doneToday/$total")
+                v.setImageViewBitmap(R.id.todo_ring, ringBitmap(doneToday, total))
+                return v
+            }
             v.setTextViewText(R.id.todo_count, open.toString())
             v.setTextViewText(R.id.todo_caption, "$doneToday/$total geschafft")
-            if (size == WidgetSize.SMALL) return v
 
             val maxRows = if (size == WidgetSize.LARGE) 5 else 2
             v.removeAllViews(R.id.todo_list)
@@ -95,6 +107,38 @@ class TideTodoWidgetProvider : AppWidgetProvider() {
                 else -> v.setViewVisibility(R.id.todo_more, View.GONE)
             }
             return v
+        }
+
+        /**
+         * Progress ring of the small card: a white track, a white arc for done/total and a check mark.
+         * Drawn as a bitmap because RemoteViews cannot animate an arc.
+         */
+        private fun ringBitmap(done: Int, total: Int): Bitmap {
+            val px = 192
+            val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val stroke = px * 0.09f
+            val rect = RectF(stroke / 2, stroke / 2, px - stroke / 2, px - stroke / 2)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = stroke
+                strokeCap = Paint.Cap.ROUND
+            }
+            paint.color = 0x40FFFFFF
+            canvas.drawArc(rect, 0f, 360f, false, paint)
+            val fraction = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+            if (fraction > 0f) {
+                paint.color = 0xFFFFFFFF.toInt()
+                canvas.drawArc(rect, -90f, 360f * fraction, false, paint)
+            }
+            paint.strokeWidth = stroke * 0.8f
+            val check = Path().apply {
+                moveTo(px * 0.36f, px * 0.52f)
+                lineTo(px * 0.46f, px * 0.62f)
+                lineTo(px * 0.66f, px * 0.40f)
+            }
+            canvas.drawPath(check, paint)
+            return bmp
         }
 
         private fun rowView(ctx: Context, row: Row): RemoteViews {

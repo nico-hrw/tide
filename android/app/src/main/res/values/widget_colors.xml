@@ -9,4 +9,7 @@
     <color name="w_sep">#FFDCDCDC</color>
     <color name="w_green">#FF71B548</color>
     <color name="w_purple">#FFB54896</color>
+    <color name="w_white">#FFFFFFFF</color>
+    <color name="w_goal_start">#FFDB4B3D</color>
+    <color name="w_goal_end">#FFD03728</color>
 </resources>
