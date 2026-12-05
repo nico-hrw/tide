@@ -143,4 +143,16 @@ describe('CalendarShareDialog', () => {
         await act(async () => finish({ done: 1, failed: 0, total: 1, events: [], pendingRevoke: [], persistFailed: false }));
         act(() => root.unmount());
     });
+
+    it('moves focus into the dialog on open and back to the opener on close', async () => {
+        const opener = document.createElement('button');
+        document.body.appendChild(opener);
+        opener.focus();
+        const root = render();
+        expect(document.querySelector('[role="dialog"]')?.contains(document.activeElement)).toBe(true);
+        await settle();
+        expect(document.querySelector('[role="dialog"]')?.contains(document.activeElement)).toBe(true);
+        act(() => root.unmount());
+        expect(document.activeElement).toBe(opener);
+    });
 });

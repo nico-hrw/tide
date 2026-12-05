@@ -211,7 +211,8 @@ export default function EventPopover({
     useEffect(() => { if (showNoTagConfirm) savedOnCloseRef.current = false; }, [showNoTagConfirm]);
     const handleClose = () => { savedOnCloseRef.current = true; handleSave(); onClose(); };
     // Closes (and saves) by itself when the mouse stays away (ring in the corner); holds while the no-tag question is open.
-    const handlePopoverClose = () => { if (onTagPanelRef.current) return; handleClose(); };
+    // A close refused because of the tag panel returns false, so the ring starts again from full.
+    const handlePopoverClose = () => { if (onTagPanelRef.current) return false; handleClose(); };
     const handleTaskToggle = (v: boolean) => { setIsTask(v); if (!v) setIsCompleted(false); };
     const handleToggleCancel = () => {
         const next = !isCancelled;
@@ -237,9 +238,9 @@ export default function EventPopover({
                 ref={setAnchor}
                 aria-hidden="true"
                 className="fixed pointer-events-none"
-                style={{ top: rect.top, left: rect.right + 12, width: 0, height: 0 }}
+                style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
             />
-            <Popover open anchor={anchor} onClose={handlePopoverClose} autoClose={!showNoTagConfirm}>
+            <Popover open anchor={anchor} placement="right" onClose={handlePopoverClose} autoClose={!showNoTagConfirm}>
                 <div
                     id="active-event-popover"
                     className="w-[344px] max-w-[calc(100vw-24px)] p-4 flex flex-col gap-3.5"

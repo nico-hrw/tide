@@ -158,6 +158,8 @@ Docs: [extensions/MAIL_PLUGIN.md](extensions/MAIL_PLUGIN.md) (accounts, security
 
 Every modal, dialog, sheet and popover sits on the primitives in `web/src/components/UI/overlay/` (`Overlay`, `Dialog`, `Sheet`, `Popover`, `LoadingIndicator`, `ButtonPrimary/Secondary/Danger`, `useAutoClose`). Portal, Escape stack (only the topmost layer reacts), body scroll lock and tokens (`DT.overlay`) come from there; do not add `fixed inset-0` layers by hand. Check with `grep -rln "fixed inset-0\|role=\"dialog\"" web/src/components`: each hit is a row below or a listed exception.
 
+`Overlay` moves focus to the first focusable element inside on open (or the layer itself) and gives it back to the opener on close; no Tab trap. `Popover` places `below` (default) or `right` of its anchor, flips left when there is no room on the right, re-places when its content resizes, and caps its height at `calc(100vh - 16px)` with scrolling. `useAutoClose` holds until the first mouse `pointermove` (never expires on touch), holds while focus is inside, and restarts from full when `onClose` returns `false`.
+
 | Overlay | Primitive | Purpose |
 |---------|-----------|---------|
 | `UI/Modal.tsx` | `Dialog` | Generic modal wrapper (same props as before) |
@@ -169,7 +171,7 @@ Every modal, dialog, sheet and popover sits on the primitives in `web/src/compon
 | `ShareModal.tsx`, `Settings/calendar/CalendarShareDialog.tsx` | `Dialog` | Sharing dialogs |
 | `ShareManagementPanel.tsx` | `Popover` | Share management anchored to the share button |
 | `Calendar/RecurrenceScopeDialog.tsx` | `Dialog` | Series scope question |
-| `Calendar/EventPopover.tsx` | `Popover` | Event quick view |
+| `Calendar/EventPopover.tsx` | `Popover` (`placement="right"`, marker over the event) | Event quick view |
 | `Calendar/ScheduleModal.tsx` | `Dialog` (bare) | Schedule builder |
 | `Calendar/CalendarImportModal.tsx` | `Dialog` (bare, busy while importing) | Calendar import |
 | `BackupHistory.tsx` | `Dialog` (bare) | Version history and restore |

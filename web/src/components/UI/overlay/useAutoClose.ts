@@ -60,7 +60,8 @@ export function distanceToRect(x: number, y: number, r: DOMRect): number {
 export interface UseAutoCloseOptions {
   enabled: boolean;
   targetRef: RefObject<HTMLElement | null>;
-  onClose: () => void;
+  /** Return false to refuse the close: R and C then start again from the base value. */
+  onClose: () => void | boolean;
   baseMs?: number;
 }
 
@@ -86,19 +87,30 @@ export function useAutoClose({
     const baseS = baseMs / 1000;
     const state = createAutoCloseState(baseS);
     let pointer: { x: number; y: number } | null = null;
+    // Touch guard: nothing drains until a real mouse has moved (touch devices never expire).
+    let mouseSeen = false;
     let prevD: number | null = null;
     let last = performance.now();
     let frame = 0;
     let shown: AutoCloseView = { remaining: 1, ceiling: 1 };
     setView(shown);
 
-    const onMove = (e: PointerEvent) => { pointer = { x: e.clientX, y: e.clientY }; };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') mouseSeen = true;
+      pointer = { x: e.clientX, y: e.clientY };
+    };
 
     const tick = (now: number) => {
       const dt = Math.min(MAX_DT_S, Math.max(0, (now - last) / 1000));
       last = now;
       const el = targetRef.current;
-      // Without a known pointer position, treat it as just outside the near zone.
+      // Hold while no mouse was seen yet or while focus is inside (typing).
+      const focusInside = !!el && el.contains(document.activeElement);
+      if (!mouseSeen || focusInside) {
+        prevD = null;
+        frame = requestAnimationFrame(tick);
+        return;
+      }
       let d = AUTO_CLOSE.nearPx + 1;
       if (el && pointer) d = distanceToRect(pointer.x, pointer.y, el.getBoundingClientRect());
       const rate = dt > 0 && prevD !== null ? (d - prevD) / dt : 0;
@@ -106,7 +118,14 @@ export function useAutoClose({
 
       if (dt > 0 && stepAutoClose(state, dt, d, rate)) {
         setView({ remaining: 0, ceiling: Math.max(0, state.C / baseS) });
-        onCloseRef.current();
+        if (onCloseRef.current() !== false) return;
+        // Refused: start again from full.
+        state.R = baseS;
+        state.C = baseS;
+        prevD = null;
+        shown = { remaining: 1, ceiling: 1 };
+        setView(shown);
+        frame = requestAnimationFrame(tick);
         return;
       }
       const next = { remaining: state.R / baseS, ceiling: state.C / baseS };

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Dialog } from '../Dialog';
+import { Overlay } from '../Overlay';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -61,5 +62,57 @@ describe('Dialog', () => {
         expect(x).not.toBeNull();
         act(() => { x!.click(); });
         expect(onClose).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('Overlay focus', () => {
+    function Opener({ open }: { open: boolean }) {
+        return (
+            <>
+                <button type="button">Öffnen</button>
+                <Overlay open={open} onClose={() => {}}>
+                    <p>Text</p>
+                    <button type="button">Innen</button>
+                </Overlay>
+            </>
+        );
+    }
+
+    it('Öffnen setzt den Fokus ins Overlay, Schließen gibt ihn dem Öffner zurück', () => {
+        render(<Opener open={false} />);
+        const opener = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Öffnen')!;
+        act(() => { opener.focus(); });
+        act(() => { root!.render(<Opener open />); });
+        expect(document.activeElement?.textContent).toBe('Innen');
+        act(() => { root!.render(<Opener open={false} />); });
+        expect(document.activeElement).toBe(opener);
+    });
+
+    it('ohne fokussierbares Element bekommt der Overlay-Container den Fokus', () => {
+        render(<Overlay open onClose={() => {}}><p>Nur Text</p></Overlay>);
+        const active = document.activeElement as HTMLElement;
+        expect(active).not.toBe(document.body);
+        expect(active.contains(document.body.querySelector('p'))).toBe(true);
+    });
+
+    it('autoFocus im Inhalt bleibt erhalten, der Öffner wird trotzdem wiederhergestellt', () => {
+        function Auto({ open }: { open: boolean }) {
+            return (
+                <>
+                    <button type="button">Öffnen</button>
+                    <Overlay open={open} onClose={() => {}}>
+                        <button type="button">Erster</button>
+                        <input aria-label="feld" autoFocus />
+                    </Overlay>
+                </>
+            );
+        }
+        render(<Auto open={false} />);
+        const opener = document.querySelector('button')!;
+        act(() => { opener.focus(); });
+        act(() => { root!.render(<Auto open />); });
+        expect(document.activeElement?.getAttribute('aria-label')).toBe('feld');
+        act(() => { root!.render(<Auto open={false} />); });
+        expect(document.activeElement).toBe(opener);
     });
 });

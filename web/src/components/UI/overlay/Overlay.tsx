@@ -18,6 +18,8 @@ function unlockScroll() {
   if (--scrollLocks === 0) document.body.style.overflow = savedOverflow;
 }
 
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 /** Open overlays, oldest first. Only the last entry reacts to Escape. */
 const stack: symbol[] = [];
 
@@ -62,6 +64,30 @@ export function Overlay({ open, onClose, children, closeOnBackdrop = true, backd
   const active = open && mounted;
   useEscapeStack(active, onClose);
 
+  // Focus: remember the opener while rendering the open state (before any autoFocus inside moves focus),
+  // move focus inside on open, give it back on close. Tab trapping is not done here.
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [opener, setOpener] = useState<Element | null>(null);
+  const [wasActive, setWasActive] = useState(false);
+  if (active !== wasActive) {
+    setWasActive(active);
+    if (active) setOpener(document.activeElement);
+  }
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!active || !container) return;
+    if (!container.contains(document.activeElement)) {
+      const first = container.querySelector<HTMLElement>(FOCUSABLE);
+      (first ?? container).focus({ preventScroll: true });
+    }
+    return () => {
+      const current = document.activeElement;
+      const lost = !current || current === document.body || container.contains(current);
+      if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [active, opener]);
+
   useEffect(() => {
     if (!active || backdrop === 'none') return;
     lockScroll();
@@ -72,7 +98,9 @@ export function Overlay({ open, onClose, children, closeOnBackdrop = true, backd
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 sm:p-6"
+      ref={containerRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 sm:p-6 outline-none"
       style={{ background: backdrop === 'dim' ? DT.overlay.backdrop : 'transparent' }}
       onClick={closeOnBackdrop ? onClose : undefined}
     >

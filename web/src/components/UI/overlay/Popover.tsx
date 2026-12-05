@@ -8,18 +8,47 @@ import { useAutoClose } from './useAutoClose';
 import { CloseRing } from './CloseRing';
 
 const GAP = 8;
+/** Gap beside the anchor for placement 'right' (the old event popover offset). */
+const SIDE_GAP = 12;
 const MARGIN = 8;
+
+type Placement = 'below' | 'right';
+
+/** Viewport position for a popover of the given size; flips left when there is no room on the right. */
+function placePopover(a: DOMRect, width: number, height: number, placement: Placement) {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  let left: number;
+  let top: number;
+  if (placement === 'right') {
+    left = a.right + SIDE_GAP;
+    if (left + width > vw - MARGIN) left = a.left - SIDE_GAP - width;
+    top = a.top;
+    if (top + height > vh - MARGIN) top = vh - height - MARGIN;
+  } else {
+    left = a.left;
+    if (left + width > vw - MARGIN) left = a.right - width;
+    top = a.bottom + GAP;
+    if (top + height > vh - MARGIN) top = a.top - GAP - height;
+  }
+  left = Math.min(Math.max(MARGIN, left), Math.max(MARGIN, vw - width - MARGIN));
+  top = Math.max(MARGIN, top);
+  return { top, left };
+}
 
 export interface PopoverProps {
   open: boolean;
-  onClose: () => void;
+  /** May return false to refuse an auto-close; the timer then restarts. */
+  onClose: () => void | boolean;
   anchor: HTMLElement | null;
+  /** 'below' (default) hangs under the anchor; 'right' sits beside it. Both flip left when out of room. */
+  placement?: Placement;
   /** Closes by itself when the pointer stays away (ring shown). Default on. */
   autoClose?: boolean;
   children: React.ReactNode;
 }
 
-export function Popover({ open, onClose, anchor, autoClose = true, children }: PopoverProps) {
+export function Popover({ open, onClose, anchor, placement = 'below', autoClose = true, children }: PopoverProps) {
   const [mounted, setMounted] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -38,21 +67,22 @@ export function Popover({ open, onClose, anchor, autoClose = true, children }: P
     if (!active || !anchor || !ref.current) return;
     const place = () => {
       if (!ref.current) return;
-      const a = anchor.getBoundingClientRect();
       const { width, height } = ref.current.getBoundingClientRect();
-      let top = a.bottom + GAP;
-      if (top + height > window.innerHeight - MARGIN) top = Math.max(MARGIN, a.top - GAP - height);
-      const left = Math.min(Math.max(MARGIN, a.left), Math.max(MARGIN, window.innerWidth - width - MARGIN));
-      setPos({ top, left });
+      const next = placePopover(anchor.getBoundingClientRect(), width, height, placement);
+      setPos((prev) => (prev && prev.top === next.top && prev.left === next.left ? prev : next));
     };
     place();
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
+    // Content that grows or shrinks (expanded sections, pickers) is placed again.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    observer?.observe(ref.current);
     return () => {
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
+      observer?.disconnect();
     };
-  }, [active, anchor]);
+  }, [active, anchor, placement]);
 
   useEffect(() => {
     if (!active) return;
@@ -81,6 +111,8 @@ export function Popover({ open, onClose, anchor, autoClose = true, children }: P
         borderRadius: DT.overlay.radius,
         boxShadow: DT.overlay.shadow,
         fontSize: DT.overlay.bodySize,
+        maxHeight: 'calc(100vh - 16px)',
+        overflowY: 'auto',
       }}
     >
       {autoClose && (
