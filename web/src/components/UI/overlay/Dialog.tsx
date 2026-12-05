@@ -11,6 +11,7 @@ const SIZE_CLASS = {
   sm: 'max-w-[360px]',
   md: 'max-w-[520px]',
   lg: 'max-w-[720px]',
+  xl: 'max-w-[1060px]',
 } as const;
 
 export interface DialogProps {
@@ -32,6 +33,8 @@ export interface DialogProps {
   className?: string;
   /** Extra classes for the body area. */
   bodyClassName?: string;
+  /** Renders children directly on the surface, without head, body and footer areas. `title` is then only the accessible name. */
+  bare?: boolean;
   children: React.ReactNode;
 }
 
@@ -48,6 +51,7 @@ export function Dialog({
   showCloseButton = true,
   className = '',
   bodyClassName = '',
+  bare = false,
   children,
 }: DialogProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -66,7 +70,8 @@ export function Dialog({
         ref={ref}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
+        aria-label={bare && typeof title === 'string' ? title : undefined}
+        aria-labelledby={!bare && title ? titleId : undefined}
         aria-describedby={description ? descriptionId : undefined}
         aria-busy={isBusy || undefined}
         className={`relative w-full ${SIZE_CLASS[size]} max-h-[calc(100vh-64px)] flex flex-col overflow-hidden border ${className}`.trim()}
@@ -78,6 +83,10 @@ export function Dialog({
         }}
       >
         {/* Ring and X share the top 6 / right 6 corner: autoClose shows the ring, otherwise the X. */}
+        {bare ? (
+          children
+        ) : (
+          <>
         {autoClose ? (
           <div className="absolute" style={{ top: 6, right: 6 }}>
             <CloseRing remaining={timer.remaining} ceiling={timer.ceiling} />
@@ -139,6 +148,8 @@ export function Dialog({
           >
             {footer}
           </div>
+        )}
+          </>
         )}
       </div>
     </Overlay>

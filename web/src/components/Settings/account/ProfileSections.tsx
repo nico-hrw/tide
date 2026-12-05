@@ -4,6 +4,7 @@ import { apiFetch } from '@/lib/api';
 import { SettingsCard, SettingsRow, SettingsSection } from '../ui/SettingsLayout';
 import { Button, Notice, Segmented, TextField, Toggle } from '../ui/Controls';
 import { useT } from '../useT';
+import { useReportBusy } from '../ui/busy';
 
 export interface ProfileUser {
     id?: string;
@@ -38,6 +39,7 @@ export function ProfileSections({ userProfile, onClose }: ProfileSectionsProps) 
     const [avatarStyle, setAvatarStyle] = useState<AvatarStyleId>(toStyle(userProfile?.avatar_style));
     const [isPublic, setIsPublic] = useState(userProfile?.profile_status !== 0);
     const [saving, setSaving] = useState(false);
+    useReportBusy(saving);
     const [saveError, setSaveError] = useState('');
     const [email, setEmail] = useState(userProfile?.email || '');
     const [pin, setPin] = useState('');

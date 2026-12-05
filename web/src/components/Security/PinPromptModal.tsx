@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState } from 'react';
+import { Dialog } from '@/components/UI/overlay';
 import { Lock, Eye, EyeOff, AlertCircle, Mail, RefreshCw, ArrowLeft } from 'lucide-react';
 import { ItemSecuritySettings, verifyPin, recordItemUnlock } from '@/lib/pinSecurity';
 import { apiFetch } from '@/lib/api';
@@ -274,33 +274,9 @@ export default function PinPromptModal({
     onUnlock,
     onOpenSecuritySettings
 }: PinPromptModalProps) {
-    useEffect(() => {
-        if (!isOpen) return;
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        const originalOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        window.addEventListener('keydown', handleKeyDown);
-        return () => {
-            document.body.style.overflow = originalOverflow;
-            window.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [isOpen, onClose]);
-
-    if (!isOpen || typeof document === 'undefined') return null;
-
-    return createPortal(
-        <div
-            className="fixed inset-0 z-[10000] flex items-center justify-center overflow-y-auto bg-[color-mix(in_srgb,var(--t2-ink)_30%,transparent)] p-4 backdrop-blur-xs animate-in fade-in duration-200"
-            onClick={onClose}
-        >
-            <div
-                role="dialog"
-                aria-modal="true"
-                className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-[340px] overflow-y-auto rounded-[22px] border border-t2-line bg-t2-surface p-6 shadow-[0px_24px_64px_rgba(17,24,39,0.16)] animate-in zoom-in-95 duration-150"
-                onClick={e => e.stopPropagation()}
-            >
+    return (
+        <Dialog open={isOpen} onClose={onClose} title="Passwort" size="sm" bare>
+            <div className="min-h-0 overflow-y-auto p-6">
                 <PinUnlockCard
                     item={item}
                     userEmail={userEmail}
@@ -309,7 +285,6 @@ export default function PinPromptModal({
                     onOpenSecuritySettings={onOpenSecuritySettings}
                 />
             </div>
-        </div>,
-        document.body
+        </Dialog>
     );
 }

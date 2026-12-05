@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, X } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Dialog } from '@/components/UI/overlay';
 import type { NoteLayout } from '@/store/slices/types';
 import { DEFAULT_PAGE, resolvePage, type SettingsPageId } from './settingsPages';
 import { SettingsNav } from './SettingsNav';
 import { AndroidAppCard } from './AndroidAppCard';
 import { cx } from './ui/cx';
+import { SettingsBusyContext } from './ui/busy';
 import { useT, useTDynamic } from './useT';
 import { AccountPage } from './pages/AccountPage';
 import { AppearancePage } from './pages/AppearancePage';
@@ -77,6 +78,8 @@ function SettingsModalBody({
     const t = useT();
     const td = useTDynamic();
     const [page, setPage] = useState<SettingsPageId>(resolvePage(initialTab));
+    // true, solange eine Seite speichert: Escape und Klick daneben schliessen dann nicht
+    const [isBusy, setIsBusy] = useState(false);
     const [subpage, setSubpage] = useState<string | null>(null);
     // Schmale Breite: erst die Liste, dann die Unterseite. Ein ausdruecklicher Sprung (nicht "account") oeffnet direkt die Seite.
     const [mobileView, setMobileView] = useState<MobileView>(initialTab && initialTab !== DEFAULT_PAGE ? 'page' : 'list');
@@ -86,14 +89,6 @@ function SettingsModalBody({
     useEffect(() => {
         scrollRef.current?.scrollTo({ top: 0 });
     }, [page, subpage]);
-
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
 
     const select = (p: SettingsPageId) => {
         setPage(p);
@@ -108,26 +103,17 @@ function SettingsModalBody({
     };
 
     return (
-        <div className="pointer-events-none fixed inset-0 z-[1000] flex items-center justify-center sm:p-6">
-            <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={onClose}
-                className="pointer-events-auto absolute inset-0"
-                style={{ backgroundColor: 'color-mix(in srgb, var(--t2-ink) 20%, transparent)' }}
-            />
-
-            <motion.div
-                initial={{ scale: 0.97, opacity: 0, y: 16 }}
-                animate={{ scale: 1, opacity: 1, y: 0 }}
-                transition={{ type: 'spring', damping: 26, stiffness: 320 }}
-                role="dialog"
-                aria-modal="true"
-                aria-label={t('title')}
-                onClick={(e) => e.stopPropagation()}
-                className="pointer-events-auto relative flex h-full w-full max-w-[1060px] overflow-hidden bg-t2-bg text-[14px] leading-[1.45] text-t2-ink shadow-modal ring-1 ring-t2-line sm:h-[min(760px,92vh)] sm:rounded-modal"
-            >
+        <Dialog
+            open
+            onClose={onClose}
+            title={t('title')}
+            size="xl"
+            isBusy={isBusy}
+            bare
+            className="h-[min(760px,92vh)]"
+        >
+            <SettingsBusyContext.Provider value={setIsBusy}>
+            <div className="flex h-full min-h-0 w-full bg-t2-bg text-[14px] leading-[1.45] text-t2-ink">
                 {/* Liste der Gruppen */}
                 <aside className={cx('min-h-0 w-full shrink-0 flex-col gap-2.5 overflow-y-auto bg-t2-sub px-4 py-[18px] sm:flex sm:w-[240px] sm:px-2.5 sm:py-3.5', mobileView === 'page' ? 'hidden' : 'flex')}>
                     <div className="flex items-center justify-between sm:block">
@@ -197,7 +183,8 @@ function SettingsModalBody({
                         </div>
                     </div>
                 </div>
-            </motion.div>
-        </div>
+            </div>
+            </SettingsBusyContext.Provider>
+        </Dialog>
     );
 }
