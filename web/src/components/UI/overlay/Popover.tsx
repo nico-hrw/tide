@@ -4,6 +4,8 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DT } from '@/lib/designTokens';
 import { useEscapeStack } from './Overlay';
+import { useAutoClose } from './useAutoClose';
+import { CloseRing } from './CloseRing';
 
 const GAP = 8;
 const MARGIN = 8;
@@ -12,10 +14,12 @@ export interface PopoverProps {
   open: boolean;
   onClose: () => void;
   anchor: HTMLElement | null;
+  /** Closes by itself when the pointer stays away (ring shown). Default on. */
+  autoClose?: boolean;
   children: React.ReactNode;
 }
 
-export function Popover({ open, onClose, anchor, children }: PopoverProps) {
+export function Popover({ open, onClose, anchor, autoClose = true, children }: PopoverProps) {
   const [mounted, setMounted] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -23,6 +27,11 @@ export function Popover({ open, onClose, anchor, children }: PopoverProps) {
 
   const active = open && mounted && anchor !== null;
   useEscapeStack(active, onClose);
+  const timer = useAutoClose({
+    enabled: active && autoClose && pos !== null,
+    targetRef: ref,
+    onClose,
+  });
 
   useLayoutEffect(() => {
     setPos(null);
@@ -74,6 +83,11 @@ export function Popover({ open, onClose, anchor, children }: PopoverProps) {
         fontSize: DT.overlay.bodySize,
       }}
     >
+      {autoClose && (
+        <div className="absolute" style={{ top: 6, right: 6 }}>
+          <CloseRing remaining={timer.remaining} ceiling={timer.ceiling} />
+        </div>
+      )}
       {children}
     </div>,
     document.body,

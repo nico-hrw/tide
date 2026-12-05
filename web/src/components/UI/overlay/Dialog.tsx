@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useId } from 'react';
+import React, { useId, useRef } from 'react';
 import { DT } from '@/lib/designTokens';
 import { Overlay } from './Overlay';
+import { useAutoClose } from './useAutoClose';
+import { CloseRing } from './CloseRing';
 
 const SIZE_CLASS = {
   sm: 'max-w-[360px]',
@@ -21,6 +23,8 @@ export interface DialogProps {
   isBusy?: boolean;
   /** Rendered right of the title, in the title row. */
   icon?: React.ReactNode;
+  /** Closes by itself when the pointer stays away (ring shown). Default off. */
+  autoClose?: boolean;
   children: React.ReactNode;
 }
 
@@ -33,8 +37,15 @@ export function Dialog({
   size = 'md',
   isBusy = false,
   icon,
+  autoClose = false,
   children,
 }: DialogProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const timer = useAutoClose({
+    enabled: open && autoClose && !isBusy,
+    targetRef: ref,
+    onClose,
+  });
   const titleId = useId();
   const descriptionId = useId();
   const { padding } = DT.overlay;
@@ -42,12 +53,13 @@ export function Dialog({
   return (
     <Overlay open={open} onClose={isBusy ? () => {} : onClose} closeOnBackdrop={!isBusy}>
       <div
+        ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         aria-busy={isBusy || undefined}
-        className={`w-full ${SIZE_CLASS[size]} max-h-[calc(100vh-64px)] flex flex-col overflow-hidden border`}
+        className={`relative w-full ${SIZE_CLASS[size]} max-h-[calc(100vh-64px)] flex flex-col overflow-hidden border`}
         style={{
           background: DT.overlay.surface,
           borderColor: DT.overlay.border,
@@ -55,6 +67,11 @@ export function Dialog({
           boxShadow: DT.overlay.shadow,
         }}
       >
+        {autoClose && (
+          <div className="absolute" style={{ top: 8, right: 8 }}>
+            <CloseRing remaining={timer.remaining} ceiling={timer.ceiling} />
+          </div>
+        )}
         <div className="shrink-0" style={{ padding: padding.head }}>
           <div className="flex items-center justify-between gap-4">
             <h2

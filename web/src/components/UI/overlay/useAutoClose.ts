@@ -1,0 +1,129 @@
+"use client";
+
+import { useEffect, useRef, useState, type RefObject } from 'react';
+
+/** Starting values from the popup spec ("Schließmechanismus"); tune against real mouse movement. */
+export const AUTO_CLOSE = {
+  baseMs: 6000,
+  nearPx: 24,
+  graceS: 0.75,
+  distDivisor: 200,
+  speedAwayDivisor: 500,
+  speedTowardDivisor: 300,
+} as const;
+
+/** Re-render only when a displayed value moved by more than this fraction. */
+const RENDER_EPSILON = 0.002;
+
+export interface AutoCloseState {
+  /** Reactive timer in seconds. */
+  R: number;
+  /** Ceiling in seconds. */
+  C: number;
+}
+
+export function createAutoCloseState(baseS: number): AutoCloseState {
+  return { R: baseS, C: baseS };
+}
+
+/**
+ * Advances both timers by dt seconds.
+ * d: distance of the pointer to the target in px (0 = inside).
+ * rate: signed px/s change of d (positive = moving away).
+ * Returns true when the popup should close.
+ */
+export function stepAutoClose(s: AutoCloseState, dt: number, d: number, rate: number): boolean {
+  if (d <= AUTO_CLOSE.nearPx) {
+    if (d === 0 && s.C < AUTO_CLOSE.graceS) s.C = AUTO_CLOSE.graceS;
+    s.R = Math.min(s.R, s.C);
+    return false;
+  }
+  if (rate < 0) {
+    s.R += Math.min(1, -rate / AUTO_CLOSE.speedTowardDivisor) * dt;
+  } else {
+    s.R -= (1 + d / AUTO_CLOSE.distDivisor + rate / AUTO_CLOSE.speedAwayDivisor) * dt;
+  }
+  s.C -= dt;
+  s.R = Math.max(0, Math.min(s.R, s.C));
+  return s.C <= 0 || s.R <= 0;
+}
+
+export function distanceToRect(x: number, y: number, r: DOMRect): number {
+  const dx = Math.max(r.left - x, 0, x - r.right);
+  const dy = Math.max(r.top - y, 0, y - r.bottom);
+  return Math.hypot(dx, dy);
+}
+
+export interface UseAutoCloseOptions {
+  enabled: boolean;
+  targetRef: RefObject<HTMLElement | null>;
+  onClose: () => void;
+  baseMs?: number;
+}
+
+export interface AutoCloseView {
+  /** R / base, 0..1: the filled arc of the ring. */
+  remaining: number;
+  /** C / base, 0..1: the area beyond it is the dashed track. */
+  ceiling: number;
+}
+
+export function useAutoClose({
+  enabled,
+  targetRef,
+  onClose,
+  baseMs = AUTO_CLOSE.baseMs,
+}: UseAutoCloseOptions): AutoCloseView {
+  const [view, setView] = useState<AutoCloseView>({ remaining: 1, ceiling: 1 });
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
+
+  useEffect(() => {
+    if (!enabled) return;
+    const baseS = baseMs / 1000;
+    const state = createAutoCloseState(baseS);
+    let pointer: { x: number; y: number } | null = null;
+    let prevD: number | null = null;
+    let last = performance.now();
+    let frame = 0;
+    let shown: AutoCloseView = { remaining: 1, ceiling: 1 };
+    setView(shown);
+
+    const onMove = (e: PointerEvent) => { pointer = { x: e.clientX, y: e.clientY }; };
+
+    const tick = (now: number) => {
+      const dt = Math.max(0, (now - last) / 1000);
+      last = now;
+      const el = targetRef.current;
+      // Without a known pointer position, treat it as just outside the near zone.
+      let d = AUTO_CLOSE.nearPx + 1;
+      if (el && pointer) d = distanceToRect(pointer.x, pointer.y, el.getBoundingClientRect());
+      const rate = dt > 0 && prevD !== null ? (d - prevD) / dt : 0;
+      prevD = d;
+
+      if (dt > 0 && stepAutoClose(state, dt, d, rate)) {
+        setView({ remaining: 0, ceiling: Math.max(0, state.C / baseS) });
+        onCloseRef.current();
+        return;
+      }
+      const next = { remaining: state.R / baseS, ceiling: state.C / baseS };
+      if (
+        Math.abs(next.remaining - shown.remaining) > RENDER_EPSILON ||
+        Math.abs(next.ceiling - shown.ceiling) > RENDER_EPSILON
+      ) {
+        shown = next;
+        setView(next);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    frame = requestAnimationFrame(tick);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      cancelAnimationFrame(frame);
+    };
+  }, [enabled, baseMs, targetRef]);
+
+  return view;
+}
