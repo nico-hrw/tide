@@ -154,6 +154,60 @@ Docs: [extensions/MAIL_PLUGIN.md](extensions/MAIL_PLUGIN.md) (accounts, security
 | Sheet | `web/src/components/UI/overlay/Sheet.tsx` | Bottom-anchored sheet on `Overlay` (portal, Escape stack, body scroll lock), grab handle, scrolling content, optional title/footer. Used by `BottomSheet`, `MobileEditEventSheet`, `MobileNewEventSheet`, `EventSheet`, `MobileContextMenuSheet`, `MobileRenameModal`. Full-screen mobile layers (`OverlayShell`, note editor, `MobileCreateModal`, `MobileSearchOverlay`, `MobileFilterPopover`) sit on `Overlay` directly. |
 | AuthGuard | `web/src/components/AuthGuard.tsx` | Route protection wrapper |
 
+## Overlays
+
+Every modal, dialog, sheet and popover sits on the primitives in `web/src/components/UI/overlay/` (`Overlay`, `Dialog`, `Sheet`, `Popover`, `LoadingIndicator`, `ButtonPrimary/Secondary/Danger`, `useAutoClose`). Portal, Escape stack (only the topmost layer reacts), body scroll lock and tokens (`DT.overlay`) come from there; do not add `fixed inset-0` layers by hand. Check with `grep -rln "fixed inset-0\|role=\"dialog\"" web/src/components`: each hit is a row below or a listed exception.
+
+| Overlay | Primitive | Purpose |
+|---------|-----------|---------|
+| `UI/Modal.tsx` | `Dialog` | Generic modal wrapper (same props as before) |
+| `Modals/ConfirmModal.tsx` | `Dialog` + `ButtonDanger` | Confirm / destructive question with auto-close |
+| `Feedback/FeedbackHost.tsx` (question dialog) | `Dialog` + buttons | In-app `askConfirm` dialog; focus starts on "cancel" for danger |
+| `Settings/SettingsModal.tsx` | `Dialog` (bare) | Settings shell |
+| `Security/PinPromptModal.tsx`, `Security/SecuritySettingsModal.tsx` | `Dialog` | PIN prompt and note protection |
+| `Mail/MailAccountModal.tsx`, `MailFilterModal.tsx`, `MailRuleModal.tsx` | `Dialog` | Mail plugin forms |
+| `ShareModal.tsx`, `Settings/calendar/CalendarShareDialog.tsx` | `Dialog` | Sharing dialogs |
+| `ShareManagementPanel.tsx` | `Popover` | Share management anchored to the share button |
+| `Calendar/RecurrenceScopeDialog.tsx` | `Dialog` | Series scope question |
+| `Calendar/EventPopover.tsx` | `Popover` | Event quick view |
+| `Calendar/ScheduleModal.tsx` | `Dialog` (bare) | Schedule builder |
+| `Calendar/CalendarImportModal.tsx` | `Dialog` (bare, busy while importing) | Calendar import |
+| `BackupHistory.tsx` | `Dialog` (bare) | Version history and restore |
+| `Variables/VariablesModal.tsx` | `Dialog` (bare, full height on mobile) | Variables and functions |
+| `Todo/TodoSplitModal.tsx` | `Dialog` (bare, busy while creating) | Split a task into subtasks |
+| `Files/FileViewer.tsx` | `Dialog` (bare) | File preview |
+| `Profile/ProfilePage.tsx` (file preview), `Profile/ProfileWeekCalendar.tsx` (event detail) | `Dialog` (bare) | Public profile previews |
+| `Settings/about/DebugExplorer.tsx` (raw payload) | `Dialog` (bare) | Debug JSON view |
+| `Workspaces/CentralFolderView.tsx` (new folder) | `Dialog` (bare) | Create folder |
+| `JobPlanner/JobPlanner.tsx`, `JobPlanner/PlannerQuickLinks.tsx` | `Dialog` (bare) | Quick-create event, quick link form |
+| `Workspaces/SearchOverlay.tsx` | `Overlay` | Full-screen search (Cmd+K) |
+| `Editor/FormatSearch.tsx` | `Overlay` | Format search (Ctrl/Cmd+Shift+F) |
+| `Editor/ContactProfileCard.tsx` | `Popover` | Contact card under a mention chip |
+| `Editor/ReferenceEditPopover.tsx` | `Popover` (fixed marker at the term) | Edit a marked reference |
+| `Editor/SaveStatusMenu.tsx` | `Popover` (marker at old menu position) | Document status menu |
+| `Workspaces/NoteSettingsMenu.tsx` | `Popover` (marker at old menu position, no auto-close) | Note options and export |
+| `Layout/BottomSheet.tsx`, `Layout/mobile/MobileEventEditSheet.tsx`, `MobileBottomSheets.tsx` sheets | `Sheet` | Mobile bottom sheets |
+| `Layout/mobile/MobileCreateModal.tsx`, `MobileSearchOverlay.tsx`, `MobileFilterPopover.tsx`, `MobileOverlaysAndModals.tsx` (`OverlayShell`) | `Overlay` | Full-screen mobile layers |
+| `Layout/mobile/MobileBottomDock.tsx` (plus menu) | `Overlay` | Create bubble above the + button |
+
+### Deliberate exceptions (not on the primitives)
+
+| File | Why |
+|------|-----|
+| `Canvas/CanvasElement.tsx`, `HighlightContext.tsx`, `Layout/MobileWeekGrid.tsx` | Canvas / highlight layers with `pointer-events: none`, not overlays |
+| `Calendar/EventDragGhost.tsx`, `Calendar/MagnifiedEventView.tsx`, `Calendar/useCalendarTouch.ts` | Drag ghost and magnifier following the finger |
+| `Calendar/WeekView.tsx` | Transparent click-away layer behind `EventPopover`, no visual |
+| `Editor/MentionShareToast.tsx` | Toast |
+| `Editor/EditorInlineSearch.tsx` | Floating find bar of the editor (non-modal tool panel) |
+| `extensions/DateMentionExtension.tsx` | Hover tooltip card |
+| `Layout/WorkspaceTimeTracker.tsx` | Non-modal hint card with its own timer ring |
+| `Graph/StartupGraphOverlay.tsx` | Full-screen start animation, not an interactive overlay |
+| `Layout/mobile/MobileSidebarDrawer.tsx` ("more" sheet) | Own swipe-down gesture that `Sheet` lacks; follow-up |
+| `Layout/mobile/QuickEditGrid.tsx` | Gesture-heavy full-screen editor with its own touch handling (see mobile drag rules); follow-up |
+| `Editor/NoteVersionDiffView.tsx` | Inline view in the note, not an overlay |
+
+Follow-ups: split `MobileBottomSheets.tsx` and `ShareModal.tsx` (over 500 lines); `JobPlanner/PlannerQuickLinks.tsx` and `Workspaces/CentralFolderView.tsx` also exceed 500 lines.
+
 ## Editor (Notes)
 
 | Component | File | Role |
@@ -169,7 +223,7 @@ Docs: [extensions/MAIL_PLUGIN.md](extensions/MAIL_PLUGIN.md) (accounts, security
 | ReferenceForm | `web/src/components/Editor/ReferenceForm.tsx` | Definition popup (textarea + collapsible colour/emoji) used for creating (bubble-menu "?" button) and editing references |
 | ReferenceEditPopover | `web/src/components/Editor/ReferenceEditPopover.tsx` | Edit popup opened by clicking a marked term: change definition/look, remove (with undo), jump to source note |
 | FeedbackHost | `web/src/components/Feedback/FeedbackHost.tsx` | Toast stack (undo toasts keep alive while the mouse approaches, ring timer, see `lib/toastTimer.ts`) and the in-app confirm dialog; API in `lib/feedback.ts` (`notify`, `notifyError`, `notifyUndo`, `askConfirm`) — no `alert()`/`confirm()` anywhere (ESLint `no-alert`) |
-| PopupTimerRing + `usePopupTimer` | `web/src/components/Popup/PopupTimerRing.tsx`, `web/src/hooks/usePopupTimer.ts`, `web/src/lib/popupTimer.ts` (pure, tested), `web/src/lib/mousePosition.ts` | Central close timers for reactive popups and menus. Two timers, the popup closes when either runs out: **A (outer ring, reactive)** runs down while the mouse is away, faster the further and the faster it moves away; refills near the popup and wins time while the mouse heads back. **B (inner dot, ceiling)** runs down regardless of the mouse and stands still only when the mouse is near; arriving tops it up to 750 ms, never more. Durations per popup: `usePopupTimer({ refs, onExpire, duration, ceiling })`. A click outside the popup closes it at once (hook listens to `mousedown`; flyouts count via `data-popup-part`, `role=listbox/menu`). Holds while a text field inside has focus; never expires without a mouse (touch). Usage: `const { reactiveRef, ceilingRef } = usePopupTimer({ refs: [popupRef], onExpire })` and `<PopupTimerRing reactiveRef ceilingRef />` in the top-left corner of a `relative` popup. **Pinned** dialogs (settings-like: `ShareModal`, `CalendarShareDialog`) have no timer and no ring; they close via their own buttons, Esc or scrim. Used by: note and sidebar context menus, workspace menu, Plugins and workspace dropdowns, `EventPopover`, `ReferenceEditPopover`, `WorkspaceTimeTracker`. |
+| PopupTimerRing + `usePopupTimer` | `web/src/components/Popup/PopupTimerRing.tsx`, `web/src/hooks/usePopupTimer.ts`, `web/src/lib/popupTimer.ts` (pure, tested), `web/src/lib/mousePosition.ts` | Central close timers for reactive popups and menus. Two timers, the popup closes when either runs out: **A (outer ring, reactive)** runs down while the mouse is away, faster the further and the faster it moves away; refills near the popup and wins time while the mouse heads back. **B (inner dot, ceiling)** runs down regardless of the mouse and stands still only when the mouse is near; arriving tops it up to 750 ms, never more. Durations per popup: `usePopupTimer({ refs, onExpire, duration, ceiling })`. A click outside the popup closes it at once (hook listens to `mousedown`; flyouts count via `data-popup-part`, `role=listbox/menu`). Holds while a text field inside has focus; never expires without a mouse (touch). Usage: `const { reactiveRef, ceilingRef } = usePopupTimer({ refs: [popupRef], onExpire })` and `<PopupTimerRing reactiveRef ceilingRef />` in the top-left corner of a `relative` popup. **Pinned** dialogs (settings-like: `ShareModal`, `CalendarShareDialog`) have no timer and no ring; they close via their own buttons, Esc or scrim. Used by: note and sidebar context menus, workspace menu, Plugins and workspace dropdowns, `WorkspaceTimeTracker`. `EventPopover` and `ReferenceEditPopover` use the `Popover` primitive's own auto-close (see Overlays). |
 | FileContextMenu | `web/src/components/Layout/sidebar/FileContextMenu.tsx` | Right-click menu of a note or folder: neutral icons, one-line rows, icon-only export/import row, "In Workspace verschieben" as a hover option with a flyout (hangs on the row with a transparent bridge). Rendered by `SidebarContextMenu`, which also holds the menu of the empty sidebar area. |
 | MathBlock | `web/src/components/extensions/MathBlock.tsx` | LaTeX math blocks |
 | ResizableImage | `web/src/components/extensions/ResizableImage.tsx` | Drag-to-resize image node |
@@ -318,7 +372,7 @@ Docs: [extensions/MAIL_PLUGIN.md](extensions/MAIL_PLUGIN.md) (accounts, security
 | islandSearch / islandEnter | `web/src/components/island/islandSearch.ts`, `islandEnter.ts` | Smart Island is search-first (notes, events, todos), create is secondary. Enter opens only on an explicit pick (arrows/click) or an exact case-insensitive title match, otherwise it creates; Ctrl+Enter always creates. | `buildIslandSearchItems` yields one result per thing from the real store data: a note only as note, an event only as event (recurrence instances collapse to the base id), a todo with an existing calendar entry (`linkedTaskId` found in `tasks`) only as todo, ids that are both event and note count as the event, non-note types (`event`, `index`, `views`, ...) are never notes. No row offers a target that does not exist.
 | monthEventOrder | `web/src/components/Calendar/monthEventOrder.ts` | Month view ordering: todos first (no colour bar), then events early to late. |
 | MentionShareToast | `web/src/components/Editor/MentionShareToast.tsx` | Hint next to a new @-contact chip: "Mit {Name} geteilt · Ansehen ▾ · Rückgängig", failed (retry) or blocked reason; mounted in `Editor.tsx` |
-| ContactMentionChip / ContactProfileCard | `web/src/components/Editor/ContactMentionChip.tsx`, `ContactProfileCard.tsx` | Chip for `@contact` mentions (avatar + live name, grey "nicht geteilt" when `shareable === false`); click opens a card with "Profil öffnen" which dispatches `tide:open-profile` (handled in `useDashboardListeners`). Rendered by `MentionNodeView` for `type === 'contact'` |
+| ContactMentionChip / ContactProfileCard | `web/src/components/Editor/ContactMentionChip.tsx`, `ContactProfileCard.tsx` | Chip for `@contact` mentions (avatar + live name, grey "nicht geteilt" when `shareable === false`); click opens a card with "Profil öffnen" which dispatches `tide:open-profile` (handled in `useDashboardListeners`). Rendered by `MentionNodeView` for `type === 'contact'`. The card is a `Popover` anchored to the chip button (props `anchor`, `onClose`) |
 | mentionShare (lib) | `web/src/lib/mentionShare.ts` | @-contact mention shares the note ("view", owner only), undo/revoke, chip-deletion revoke question; counts in `useMentionShareStore` (`localStorage` `tide_mention_shares`) |
 | CalendarShareDialog / CalendarShareForm | `web/src/components/Settings/calendar/CalendarShareDialog.tsx`, `CalendarShareForm.tsx` | Dialog shell (re-reads the rules first, error + retry) and form. | "Kalender „X“ teilen": people with Ansehen/Bearbeiten, "@ Kontakt hinzufügen", "Neue Termine automatisch teilen", status/progress line with retry. Opened by the share button in `CalendarGroupsSection` (which shows a `VisibilityBadge` people count per shared group) |
 | EventMentionField | `web/src/components/Calendar/EventMentionField.tsx` (logic: `lib/eventMentions.ts`, `lib/eventMentionShare.ts`) | Description textarea with `@` contact picker (combobox/listbox), "Mit" chip row, share hint via `MentionShareToast` (`onUndo`/`onRetry`/`zIndex` props). A pick shares the event with `view` (owner only, never when `private`). Mentions are stored inline in the description as `[@name](tide://contact/<id>)`; the textarea shows `@name`. Used in `EventPopover` and `MobileEventEditSheet` (not for drafts). Todo-list tasks (`/api/v1/todos`) are not files and cannot be shared |
