@@ -12,11 +12,8 @@ export interface ModalProps {
   footer?: React.ReactNode;
   /** Tailwind max-width class; mapped to the nearest Dialog size. */
   maxWidth?: string;
-  /** Kept for API compatibility; Dialog owns the surface styling. */
   className?: string;
-  /** Kept for API compatibility; Dialog owns the body styling. */
   bodyClassName?: string;
-  /** Kept for API compatibility; Dialog closes via Escape and backdrop. */
   showCloseButton?: boolean;
 }
 
@@ -36,14 +33,20 @@ export const Modal: React.FC<ModalProps> = ({
   children,
   footer,
   maxWidth = 'max-w-[520px]',
+  className,
+  bodyClassName,
+  showCloseButton = true,
 }) => (
   <Dialog
     open={isOpen}
     onClose={onClose}
-    title={title ?? ''}
+    title={title}
     description={description}
     footer={footer}
     size={sizeFor(maxWidth)}
+    className={className}
+    bodyClassName={bodyClassName}
+    showCloseButton={showCloseButton}
   >
     {children}
   </Dialog>

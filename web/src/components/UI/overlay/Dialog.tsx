@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useRef } from 'react';
+import { X } from 'lucide-react';
 import { DT } from '@/lib/designTokens';
 import { Overlay } from './Overlay';
 import { useAutoClose } from './useAutoClose';
@@ -25,6 +26,12 @@ export interface DialogProps {
   icon?: React.ReactNode;
   /** Closes by itself when the pointer stays away (ring shown). Default off. */
   autoClose?: boolean;
+  /** Shows an X close button (default true). Ignored while autoClose is on. */
+  showCloseButton?: boolean;
+  /** Extra classes for the dialog surface. */
+  className?: string;
+  /** Extra classes for the body area. */
+  bodyClassName?: string;
   children: React.ReactNode;
 }
 
@@ -38,6 +45,9 @@ export function Dialog({
   isBusy = false,
   icon,
   autoClose = false,
+  showCloseButton = true,
+  className = '',
+  bodyClassName = '',
   children,
 }: DialogProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -56,10 +66,10 @@ export function Dialog({
         ref={ref}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descriptionId : undefined}
         aria-busy={isBusy || undefined}
-        className={`relative w-full ${SIZE_CLASS[size]} max-h-[calc(100vh-64px)] flex flex-col overflow-hidden border`}
+        className={`relative w-full ${SIZE_CLASS[size]} max-h-[calc(100vh-64px)] flex flex-col overflow-hidden border ${className}`.trim()}
         style={{
           background: DT.overlay.surface,
           borderColor: DT.overlay.border,
@@ -67,20 +77,43 @@ export function Dialog({
           boxShadow: DT.overlay.shadow,
         }}
       >
-        {autoClose && (
+        {/* Ring and X share the top 6 / right 6 corner: autoClose shows the ring, otherwise the X. */}
+        {autoClose ? (
           <div className="absolute" style={{ top: 6, right: 6 }}>
             <CloseRing remaining={timer.remaining} ceiling={timer.ceiling} />
           </div>
+        ) : (
+          showCloseButton && (
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isBusy}
+              aria-label="Close dialog"
+              className="absolute flex items-center justify-center border cursor-pointer text-t2-ink disabled:opacity-60 disabled:cursor-not-allowed"
+              style={{
+                top: 6,
+                right: 6,
+                width: 44,
+                height: 44,
+                borderRadius: 12,
+                borderColor: DT.overlay.border,
+              }}
+            >
+              <X size={20} strokeWidth={1.7} />
+            </button>
+          )
         )}
         <div className="shrink-0" style={{ padding: padding.head }}>
           <div className="flex items-center justify-between gap-4">
-            <h2
-              id={titleId}
-              className="min-w-0 font-semibold text-t2-ink"
-              style={{ fontSize: DT.overlay.titleSize, lineHeight: 1.3 }}
-            >
-              {title}
-            </h2>
+            {title && (
+              <h2
+                id={titleId}
+                className="min-w-0 font-semibold text-t2-ink"
+                style={{ fontSize: DT.overlay.titleSize, lineHeight: 1.3 }}
+              >
+                {title}
+              </h2>
+            )}
             {icon && <div className="shrink-0">{icon}</div>}
           </div>
           {description && (
@@ -94,7 +127,7 @@ export function Dialog({
           )}
         </div>
         <div
-          className="flex-1 overflow-y-auto text-t2-ink"
+          className={`flex-1 overflow-y-auto text-t2-ink ${bodyClassName}`.trim()}
           style={{ padding: padding.body, fontSize: DT.overlay.bodySize }}
         >
           {children}

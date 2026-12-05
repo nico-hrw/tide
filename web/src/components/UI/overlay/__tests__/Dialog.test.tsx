@@ -53,4 +53,13 @@ describe('Dialog', () => {
         expect(inner).toHaveBeenCalledTimes(1);
         expect(outer).not.toHaveBeenCalled();
     });
+
+    it('zeigt standardmäßig den X-Button und schließt per Klick', () => {
+        const onClose = vi.fn();
+        render(<Dialog open onClose={onClose} title="Test">Inhalt</Dialog>);
+        const x = document.body.querySelector<HTMLButtonElement>('button[aria-label="Close dialog"]');
+        expect(x).not.toBeNull();
+        act(() => { x!.click(); });
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
 });
