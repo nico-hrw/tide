@@ -27,7 +27,7 @@ describe('ContactMentionChip', () => {
     const props = (attrs: Record<string, unknown>) =>
         ({ node: { attrs: { id: 'u1', label: 'old-label', type: 'contact', ...attrs } } }) as unknown as NodeViewProps;
     const chipBtn = () => host.querySelector('[data-contact-chip]') as HTMLButtonElement;
-    const card = () => host.querySelector('[data-contact-card]') as HTMLElement | null;
+    const card = () => document.querySelector('[data-contact-card]') as HTMLElement | null;
 
     it('renders the live name and an avatar', () => {
         act(() => root.render(<ContactMentionChip {...props({ shareable: true })} />));

@@ -5,6 +5,7 @@ import { decryptMetadata, decryptFile } from '../lib/crypto';
 import { unwrapDEKData, importDEK } from '../lib/cryptoV2';
 import { Clock, RotateCcw, Calendar, AlertCircle, X } from 'lucide-react';
 import { diffWords, applyLinePatch, getPlainTextFromJSON } from '../lib/diff';
+import { Dialog } from '@/components/UI/overlay';
 
 interface BackupSlot {
     id: string;
@@ -53,26 +54,6 @@ export default function BackupHistory({ fileId, currentContent, onRestore, onCan
             default: return n;
         }
     };
-
-    // Lock body scroll while modal is open
-    useEffect(() => {
-        const originalOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => {
-            document.body.style.overflow = originalOverflow;
-        };
-    }, []);
-
-    // Close on Escape key press
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                onCancel();
-            }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [onCancel]);
 
     useEffect(() => {
         apiFetch(`/api/v1/files/${fileId}/backups`)
@@ -245,14 +226,7 @@ export default function BackupHistory({ fileId, currentContent, onRestore, onCan
     };
 
     return (
-        <div 
-            className="fixed inset-0 z-[150] flex items-center justify-center bg-[color-mix(in_srgb,var(--t2-ink)_20%,transparent)] animate-fade-in p-4"
-            onClick={onCancel}
-        >
-            <div 
-                className="bg-t2-surface  rounded-[24px] shadow-[0px_24px_64px_rgba(17,24,39,0.16)] border border-t2-line  max-w-5xl w-full max-h-[85vh] flex flex-col overflow-hidden"
-                onClick={(e) => e.stopPropagation()}
-            >
+        <Dialog open onClose={onCancel} title="Versionsverlauf & Backups" bare size="xl">
                 
                 {/* Header */}
                 <div className="flex justify-between items-center px-6 py-4 border-b border-t2-line  bg-[color-mix(in_srgb,var(--t2-sub)_50%,transparent)]">
@@ -382,7 +356,6 @@ export default function BackupHistory({ fileId, currentContent, onRestore, onCan
 
                 </div>
 
-            </div>
-        </div>
+        </Dialog>
     );
 }

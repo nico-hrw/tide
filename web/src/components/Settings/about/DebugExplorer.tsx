@@ -5,6 +5,7 @@ import { SettingsBlock } from '../ui/SettingsLayout';
 import { cx } from '../ui/cx';
 import { useT } from '../useT';
 import type { DebugTools, ServerFile, TypeFilter } from './useDebugTools';
+import { Dialog } from '@/components/UI/overlay';
 
 function BlobBadge({ status }: { status?: string }) {
     if (status === 'ok') return <Chip>200 OK</Chip>;
@@ -27,8 +28,7 @@ function JsonModal({ file, onClose }: { file: ServerFile; onClose: () => void })
         setTimeout(() => setCopied(false), 1500);
     };
     return (
-        <div role="dialog" aria-label={t('debug.rawPayload')} className="fixed inset-0 z-[1100] flex items-center justify-center p-4" style={{ backgroundColor: 'color-mix(in srgb, var(--t2-ink) 40%, transparent)' }}>
-            <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-modal bg-t2-surface shadow-modal ring-1 ring-t2-line">
+        <Dialog open onClose={onClose} title={t('debug.rawPayload')} bare size="lg">
                 <div className="flex items-center justify-between gap-3 border-b border-t2-line px-4 py-3">
                     <h3 className="truncate text-[14px] font-semibold text-t2-ink">
                         {t('debug.rawPayload')} <span className="font-mono text-[12px] font-normal text-t2-ink-3">{file.id}</span>
@@ -43,8 +43,7 @@ function JsonModal({ file, onClose }: { file: ServerFile; onClose: () => void })
                     <span>{t('debug.sizeType', { size: file.size || 0, type: file.type || 'note' })}</span>
                     <Button onClick={onClose}>{t('common.close')}</Button>
                 </div>
-            </div>
-        </div>
+        </Dialog>
     );
 }
 

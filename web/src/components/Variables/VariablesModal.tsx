@@ -8,6 +8,7 @@ import type { RegistryEntry } from '@/lib/variableRegistry';
 import { getVariableRegistry } from '@/lib/variableRegistryInstance';
 import { useDataStore } from '@/store/useDataStore';
 import { ManualVarForm, StdlibView, VarRow } from './VariablesParts';
+import { Dialog } from '@/components/UI/overlay';
 
 export interface VariablesModalProps {
     isOpen: boolean;
@@ -61,14 +62,6 @@ function VariablesModalBody({ onClose, onOpenNote }: VariablesModalProps) {
         void registry.ensureLoaded();
         return unsub;
     }, [registry]);
-
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [onClose]);
 
     const noteTitles = useMemo(() => {
         const map = new Map<string, string>();
@@ -195,20 +188,15 @@ function VariablesModalBody({ onClose, onOpenNote }: VariablesModalProps) {
     const addButtonLabel = activeTab === 'functions' ? 'Neue Funktion' : 'Neue Variable';
 
     return (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center sm:p-6">
-            <div
-                onClick={onClose}
-                className="absolute inset-0"
-                style={{ backgroundColor: 'color-mix(in srgb, var(--t2-ink) 20%, transparent)' }}
-            />
-
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-label="Variablen"
-                onClick={(e) => e.stopPropagation()}
-                className="relative flex h-full w-full max-w-[1060px] flex-col overflow-hidden bg-t2-bg text-[14px] leading-[1.45] text-t2-ink shadow-modal ring-1 ring-t2-line sm:h-[min(760px,92vh)] sm:flex-row sm:rounded-modal"
-            >
+        <Dialog
+            open
+            onClose={onClose}
+            title="Variablen"
+            size="xl"
+            bare
+            className="-m-4 !h-dvh !w-[calc(100%+2rem)] !max-h-none !max-w-none !rounded-none !border-0 sm:!m-0 sm:!h-[min(760px,92vh)] sm:!w-full sm:!max-h-[calc(100vh-64px)] sm:!max-w-[1060px] sm:!rounded-[var(--radius-modal,24px)] sm:!border"
+        >
+            <div className="flex h-full min-h-0 w-full flex-col bg-t2-bg text-[14px] leading-[1.45] text-t2-ink sm:flex-row">
                 <aside className="flex shrink-0 flex-col gap-1 border-b border-t2-line bg-t2-sub p-3 sm:w-[240px] sm:border-b-0 sm:border-r">
                     <div className="flex items-center justify-between px-2 pb-2 pt-1">
                         <h1 className="text-[17px] font-semibold tracking-[-0.02em] text-t2-ink">
@@ -357,6 +345,6 @@ function VariablesModalBody({ onClose, onOpenNote }: VariablesModalProps) {
                     </div>
                 </div>
             </div>
-        </div>
+        </Dialog>
     );
 }

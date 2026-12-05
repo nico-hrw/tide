@@ -2,6 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
+import { DT } from '@/lib/designTokens';
+import { Overlay } from '@/components/UI/overlay';
 
 /**
  * Format search: type what you want to do to the text (heading, numbering, link, table …).
@@ -136,12 +138,12 @@ export function FormatSearch({ editor }: { editor: Editor | null }) {
     if (!open || !editor) return null;
 
     return (
-        <div className="fixed inset-0 z-[700] flex items-start justify-center pt-[16vh]" onMouseDown={close}>
+        <Overlay open onClose={close}>
             <div
                 role="dialog"
                 aria-label="Formatierung suchen"
-                className="w-[min(92vw,380px)] rounded-[14px] bg-t2-surface text-t2-ink shadow-[0_0_0_1px_var(--t2-line),0_14px_36px_rgba(0,0,0,0.14)] p-2"
-                onMouseDown={(e) => e.stopPropagation()}
+                className="self-start mt-[12vh] w-[min(92vw,380px)] border text-t2-ink p-2"
+                style={{ background: DT.overlay.surface, borderColor: DT.overlay.border, borderRadius: DT.overlay.radius, boxShadow: DT.overlay.shadow }}
             >
                 <input
                     ref={inputRef}
@@ -175,7 +177,7 @@ export function FormatSearch({ editor }: { editor: Editor | null }) {
                     ))}
                 </div>
             </div>
-        </div>
+        </Overlay>
     );
 }
 

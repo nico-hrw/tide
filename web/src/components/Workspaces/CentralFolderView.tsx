@@ -20,6 +20,7 @@ import {
 import { FOLDER_PALETTE, getFolderColor } from '../../lib/folderColors';
 import type { CountdownEvent } from '../Layout/MobileHeaderWidgets';
 import { useSafes } from '@/store/useDataStore';
+import { Dialog } from '@/components/UI/overlay';
 
 export interface CentralFolderItem {
   id: string;
@@ -761,10 +762,10 @@ export function CentralFolderView({
 
       {/* Modal: Neuer Ordner */}
       {showNewFolderModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+        <Dialog open onClose={() => setShowNewFolderModal(false)} title="Neuen Ordner erstellen" bare size="sm">
           <form
             onSubmit={handleCreateFolderSubmit}
-            className="w-full max-w-sm rounded-2xl bg-t2-surface  border border-t2-line  p-5 shadow-2xl space-y-4"
+            className="p-5 space-y-4"
           >
             <h3 className="text-sm font-bold text-t2-ink ">Neuen Ordner erstellen</h3>
             <div>
@@ -818,7 +819,7 @@ export function CentralFolderView({
               </button>
             </div>
           </form>
-        </div>
+        </Dialog>
       )}
     </div>
   );

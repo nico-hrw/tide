@@ -54,8 +54,8 @@ describe('SaveStatusMenu visibility badge', () => {
   it('shows the badge next to the share status text', () => {
     const props = { fileId: 'f1', saveStatus: 'saved' as const, isProtected: false, onClose: noop, onOpenShare: noop, onOpenSecurity: noop };
     act(() => root.render(<SaveStatusMenu {...props} visibility="private" isShared={false} isSharedByOwner={false} isRecipient={true} />));
-    expect(host.querySelector('[aria-label="Mit mir geteilt"]')).not.toBeNull();
-    expect(host.textContent).toContain('Geteilt mit dir');
+    expect(document.body.querySelector('[aria-label="Mit mir geteilt"]')).not.toBeNull();
+    expect(document.body.textContent).toContain('Geteilt mit dir');
   });
 });
 

@@ -221,7 +221,7 @@ describe('EventMentionField', () => {
         useMentionShareStore.getState().record('e1', 'u1');
         act(() => root.render(<Harness initial={`Hi ${TOKEN}`} />));
         act(() => (host.querySelector('[data-contact-chip]') as HTMLButtonElement).click());
-        expect(host.querySelector('[data-contact-card]')!.textContent).toContain('Termin kann');
+        expect(document.querySelector('[data-contact-card]')!.textContent).toContain('Termin kann');
     });
 
     it('after a confirmed revoke, retyping the name does not bring the token back', async () => {

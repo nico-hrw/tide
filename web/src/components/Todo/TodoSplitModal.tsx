@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { GitFork, Plus, X, Check, ListTree, Tag, AlertCircle } from 'lucide-react';
 import { useDataStore, TaskItem } from '@/store/useDataStore';
 import { useTagRegistry } from './useTodoTags';
 import { Priority, PRIORITY_OPTIONS, TaskWithChildren, getTaskPriority } from './types';
+import { Dialog } from '@/components/UI/overlay';
 
 export interface TodoSplitModalProps {
   isOpen: boolean;
@@ -47,18 +47,6 @@ export const TodoSplitModal: React.FC<TodoSplitModalProps> = ({
       }, 100);
     }
   }, [isOpen, parentTask.id]);
-
-  // Handle escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen) return;
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
 
   // Parse lines into list of subtask titles
   const parsedSubtasks = useMemo(() => {
@@ -127,17 +115,7 @@ export const TodoSplitModal: React.FC<TodoSplitModalProps> = ({
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="relative w-full max-w-lg bg-t2-surface  border border-t2-line  rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-            onClick={(e) => e.stopPropagation()}
-          >
+    <Dialog open={isOpen} onClose={onClose} title="Aufgabe aufteilen" bare size="md" isBusy={isSubmitting}>
             {/* Modal Header */}
             <div className="flex items-center justify-between px-5 py-4 border-b border-t2-line-soft ">
               <div className="flex items-center gap-2.5">
@@ -353,10 +331,7 @@ export const TodoSplitModal: React.FC<TodoSplitModalProps> = ({
                 </button>
               </div>
             </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+    </Dialog>
   );
 };
 

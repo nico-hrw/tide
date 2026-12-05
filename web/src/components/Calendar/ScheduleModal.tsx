@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Download, Upload, Plus, Trash2, X, AlertCircle, ListPlus } from 'lucide-react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import BottomSheet from '@/components/Layout/BottomSheet';
+import { Dialog } from '@/components/UI/overlay';
 
 export interface ScheduleEventData {
     id: string;
@@ -451,9 +452,7 @@ export function ScheduleModal({ isOpen, onClose, onApply, existingThemes, notes,
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-[500] flex items-center justify-center pointer-events-auto">
-            <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose}></div>
-            <div className="relative bg-t2-surface  w-full max-w-4xl max-h-[90vh] rounded-3xl shadow-float flex flex-col m-4 border border-t2-line ">
+        <Dialog open onClose={onClose} title="Schedule Builder" bare size="xl">
 
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-t2-line-soft ">
@@ -467,7 +466,6 @@ export function ScheduleModal({ isOpen, onClose, onApply, existingThemes, notes,
                 </div>
 
                 {modalBody}
-            </div>
-        </div>
+        </Dialog>
     );
 }

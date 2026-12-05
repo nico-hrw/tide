@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useState } from "react";
 import { 
     Check, 
     Loader2, 
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { VisibilityBadge } from "@/components/Visibility/VisibilityBadge";
 import { getVisibilityState } from "@/components/Visibility/visibilityState";
+import { Popover } from "@/components/UI/overlay";
 
 interface SaveStatusMenuProps {
     fileId: string;
@@ -36,7 +37,8 @@ export default function SaveStatusMenu({
     onOpenShare,
     onOpenSecurity
 }: SaveStatusMenuProps) {
-    const menuRef = useRef<HTMLDivElement>(null);
+    // Zero-height marker at the old menu position; the popover hangs under it.
+    const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null);
     // Recipient list is not passed in, so the shared state carries no count.
     const visibilityState = getVisibilityState({
         visibility,
@@ -44,29 +46,15 @@ export default function SaveStatusMenu({
         isShared: isSharedByOwner,
     });
 
-    useEffect(() => {
-        const handleClickOutside = (e: MouseEvent) => {
-            if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-                onClose();
-            }
-        };
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
-        };
-
-        document.addEventListener("mousedown", handleClickOutside);
-        document.addEventListener("keydown", handleKeyDown);
-        return () => {
-            document.removeEventListener("mousedown", handleClickOutside);
-            document.removeEventListener("keydown", handleKeyDown);
-        };
-    }, [onClose]);
-
     return (
-        <div
-            ref={menuRef}
-            className="absolute right-0 top-10 w-72 bg-t2-surface  border border-t2-line  rounded-2xl shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-xl"
-        >
+        <>
+        <span
+            ref={setAnchor}
+            aria-hidden="true"
+            className="absolute right-0 top-[calc(2.5rem-8px)] w-72 h-0 pointer-events-none"
+        />
+        <Popover open onClose={onClose} anchor={anchor} autoClose={false}>
+        <div className="w-72 p-3">
             {/* Header */}
             <div className="px-2 py-1 mb-2 border-b border-t2-line-soft ">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-t2-ink-3 ">
@@ -175,5 +163,7 @@ export default function SaveStatusMenu({
                 </button>
             </div>
         </div>
+        </Popover>
+        </>
     );
 }

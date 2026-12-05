@@ -6,6 +6,7 @@ import Avatar from './Avatar';
 import ProfileWeekCalendar, { ProfileCalendarEvent } from './ProfileWeekCalendar';
 import { useSocialStore } from '@/store/useSocialStore';
 import { useDataStore } from '@/store/useDataStore';
+import { Dialog } from '@/components/UI/overlay';
 import {
     ArrowLeft, CheckCircle, Check, Calendar as CalendarIcon, FileText,
     Download, Eye, MessageSquare, UserPlus, UserMinus, User, Loader2, X
@@ -434,8 +435,7 @@ export default function ProfilePage({ userId, onOpenFile, onMessage, onBack }: P
 
             {/* File Preview Modal */}
             {previewModalFile && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200" onClick={() => setPreviewModalFile(null)}>
-                    <div className="bg-t2-surface  border border-t2-line  rounded-2xl sm:rounded-3xl shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 text-t2-ink " onClick={(e) => e.stopPropagation()}>
+                <Dialog open onClose={() => setPreviewModalFile(null)} title={previewModalFile.title} bare size="lg">
                         <div className="px-6 py-4 border-b border-t2-line-soft  flex items-center justify-between">
                             <div className="flex items-center gap-2.5 min-w-0 pr-4">
                                 <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 shrink-0"><FileText size={18} /></div>
@@ -480,8 +480,7 @@ export default function ProfilePage({ userId, onOpenFile, onMessage, onBack }: P
                                 </button>
                             )}
                         </div>
-                    </div>
-                </div>
+                </Dialog>
             )}
 
             {/* Floating Toast Notification */}

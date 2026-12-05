@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, Check, Info, X } from 'lucide-react';
 import { useFeedbackStore, type Toast } from '@/store/useFeedbackStore';
 import { defaultToastTimerConfig, initialToastTimer, stepToastTimer, toastTimerProgress } from '@/lib/toastTimer';
 import { distanceToRect, getMousePos, trackMouse } from '@/lib/mousePosition';
+import { ButtonDanger, ButtonPrimary, ButtonSecondary, Dialog } from '@/components/UI/overlay';
 
 const RING_R = 12;
 const RING_C = 2 * Math.PI * RING_R;
@@ -79,59 +80,35 @@ function ToastItem({ toast }: { toast: Toast }) {
 function ConfirmDialog() {
     const request = useFeedbackStore((s) => s.confirm);
     const resolve = useFeedbackStore((s) => s.resolveConfirm);
-    const cancelRef = useRef<HTMLButtonElement>(null);
-    const okRef = useRef<HTMLButtonElement>(null);
+    const tone = request?.tone;
 
-    useEffect(() => {
-        if (!request) return;
-        // Destructive questions start on "cancel" so a stray Enter never deletes
-        (request.tone === 'danger' ? cancelRef : okRef).current?.focus();
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); resolve(false); } };
-        window.addEventListener('keydown', onKey, true);
-        return () => window.removeEventListener('keydown', onKey, true);
-    }, [request, resolve]);
+    // Destructive questions start on "cancel" so a stray Enter never deletes.
+    // A callback ref, because the dialog mounts after the first render of this component.
+    const focusFooter = useCallback((el: HTMLSpanElement | null) => {
+        const buttons = el?.querySelectorAll('button');
+        if (buttons?.length) buttons[tone === 'danger' ? 0 : buttons.length - 1].focus();
+    }, [tone]);
 
     if (!request) return null;
     const danger = request.tone === 'danger';
+    const ConfirmButton = danger ? ButtonDanger : ButtonPrimary;
     return (
-        <div
-            className="pointer-events-auto fixed inset-0 z-[1300] flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-100"
-            onMouseDown={() => resolve(false)}
+        <Dialog
+            open
+            onClose={() => resolve(false)}
+            title={request.title}
+            description={request.message ? <span className="whitespace-pre-line">{request.message}</span> : undefined}
+            size="sm"
+            showCloseButton={false}
+            footer={
+                <span ref={focusFooter} className="contents">
+                    <ButtonSecondary onClick={() => resolve(false)}>{request.cancelLabel}</ButtonSecondary>
+                    <ConfirmButton onClick={() => resolve(true)}>{request.confirmLabel}</ConfirmButton>
+                </span>
+            }
         >
-            <div
-                role="alertdialog"
-                aria-modal="true"
-                aria-labelledby="tide-confirm-title"
-                aria-describedby={request.message ? 'tide-confirm-text' : undefined}
-                onMouseDown={(e) => e.stopPropagation()}
-                className="w-full max-w-sm rounded-2xl border border-t2-line bg-t2-surface p-5 text-t2-ink shadow-2xl animate-in zoom-in-95 duration-100"
-            >
-                <h2 id="tide-confirm-title" className="text-[15px] font-semibold">{request.title}</h2>
-                {request.message && (
-                    <p id="tide-confirm-text" className="mt-1.5 whitespace-pre-line text-[13.5px] leading-relaxed text-t2-ink-2">{request.message}</p>
-                )}
-                <div className="mt-5 flex justify-end gap-2">
-                    <button
-                        ref={cancelRef}
-                        type="button"
-                        onClick={() => resolve(false)}
-                        className="rounded-xl border border-t2-line px-4 py-2 text-[13px] font-medium transition-colors hover:bg-t2-hover cursor-pointer"
-                    >
-                        {request.cancelLabel}
-                    </button>
-                    <button
-                        ref={okRef}
-                        type="button"
-                        onClick={() => resolve(true)}
-                        className={`rounded-xl px-4 py-2 text-[13px] font-semibold transition-opacity hover:opacity-90 cursor-pointer ${
-                            danger ? 'bg-t2-late text-white' : 'bg-t2-ink text-t2-bg'
-                        }`}
-                    >
-                        {request.confirmLabel}
-                    </button>
-                </div>
-            </div>
-        </div>
+            {null}
+        </Dialog>
     );
 }
 

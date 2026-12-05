@@ -29,7 +29,7 @@ import {
     ChevronsUpDown,
     type LucideIcon,
 } from 'lucide-react';
-import { DT } from '@/lib/designTokens';
+import { Popover } from '@/components/UI/overlay';
 import { apiFetch, getApiBase } from '@/lib/api';
 import { useReadOnlyNote, setReadOnlyNote } from '@/lib/readOnlyNotes';
 import { useHeadingCollapse, setHeadingCollapseOverride } from '@/lib/headingCollapse';
@@ -170,7 +170,6 @@ const PATTERN_OPTIONS: Array<{
 export const NoteSettingsMenu: React.FC<NoteSettingsMenuProps> = ({
     isOpen,
     onClose,
-    anchorRef,
     noteId,
     noteTitle,
     noteContent,
@@ -190,7 +189,8 @@ export const NoteSettingsMenu: React.FC<NoteSettingsMenuProps> = ({
     className = '',
     style = {},
 }) => {
-    const menuRef = useRef<HTMLDivElement>(null);
+    // Zero-height marker at the old menu position; the popover hangs under it.
+    const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [copiedApi, setCopiedApi] = useState(false);
     const [showUnencryptedWarning, setShowUnencryptedWarning] = useState(false);
@@ -239,37 +239,6 @@ export const NoteSettingsMenu: React.FC<NoteSettingsMenuProps> = ({
             setReencryptedSuccess(false);
         }
     }, [isOpen]);
-
-    // Outside-click & Escape dismissal
-    useEffect(() => {
-        if (!isOpen) return;
-
-        const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-            const target = event.target as Node;
-            if (menuRef.current && !menuRef.current.contains(target)) {
-                if (anchorRef?.current && anchorRef.current.contains(target)) {
-                    return;
-                }
-                onClose();
-            }
-        };
-
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') {
-                onClose();
-            }
-        };
-
-        document.addEventListener('mousedown', handlePointerDown);
-        document.addEventListener('touchstart', handlePointerDown);
-        document.addEventListener('keydown', handleKeyDown);
-
-        return () => {
-            document.removeEventListener('mousedown', handlePointerDown);
-            document.removeEventListener('touchstart', handlePointerDown);
-            document.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [isOpen, onClose, anchorRef]);
 
     if (!isOpen) return null;
 
@@ -590,16 +559,18 @@ export const NoteSettingsMenu: React.FC<NoteSettingsMenuProps> = ({
     };
 
     return (
+        <>
+        <span
+            ref={setAnchor}
+            aria-hidden="true"
+            className="absolute right-0 top-full w-72 sm:w-80 h-0 pointer-events-none"
+        />
+        <Popover open={isOpen} onClose={onClose} anchor={anchor} autoClose={false}>
         <div
-            ref={menuRef}
             role="menu"
             aria-label="Notiz-Einstellungen"
-            style={{
-                borderRadius: DT.radiusLg,
-                boxShadow: DT.shadowFloat,
-                ...style,
-            }}
-            className={`absolute right-0 top-full mt-2 z-50 w-72 sm:w-80 p-2.5 bg-t2-surface  backdrop-blur-md border border-t2-line  text-t2-ink  select-none transition-all duration-150 animate-in fade-in zoom-in-95 ${className}`}
+            style={style}
+            className={`w-72 sm:w-80 p-2.5 text-t2-ink select-none ${className}`}
         >
             {/* Hidden file input for file import */}
             <input
@@ -864,6 +835,8 @@ export const NoteSettingsMenu: React.FC<NoteSettingsMenuProps> = ({
                 </>
             )}
         </div>
+        </Popover>
+        </>
     );
 };
 

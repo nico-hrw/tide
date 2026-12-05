@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { usePopupTimer } from '@/hooks/usePopupTimer';
-import { PopupTimerRing } from '@/components/Popup/PopupTimerRing';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Popover } from '@/components/UI/overlay';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import { useReferenceStore, getReferenceById } from '@/store/useReferenceStore';
@@ -31,28 +30,11 @@ export default function ReferenceEditPopover({ editor }: { editor: Editor | null
     }, []);
 
     const close = useCallback(() => setTarget(null), []);
-    const popupRef = useRef<HTMLDivElement>(null);
-    const { reactiveRef, ceilingRef } = usePopupTimer({ refs: [popupRef], enabled: !!target, duration: 3000, onExpire: close });
-
-    useEffect(() => {
-        if (!target) return;
-        const onDown = (e: MouseEvent) => {
-            if (!(e.target as HTMLElement).closest('[data-reference-popover]')) close();
-        };
-        // The mark itself is clicked to open this popup: ignore the very click that opened it
-        const t = setTimeout(() => document.addEventListener('mousedown', onDown), 0);
-        return () => { clearTimeout(t); document.removeEventListener('mousedown', onDown); };
-    }, [target, close]);
+    const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null);
 
     if (!target || !editor || typeof document === 'undefined') return null;
     const reference = getReferenceById(target.id);
     if (!reference) return null;
-
-    const left = Math.max(12, Math.min(target.rect.left, window.innerWidth - WIDTH - 12));
-    const placeAbove = target.rect.bottom + 330 > window.innerHeight && target.rect.top > 330;
-    const style: React.CSSProperties = placeAbove
-        ? { left, bottom: window.innerHeight - target.rect.top + 8 }
-        : { left, top: target.rect.bottom + 8 };
 
     const save = (v: ReferenceFormValue) => {
         useReferenceStore.getState().updateReference(reference.id, { previewText: v.definition, color: v.color, emoji: v.emoji });
@@ -87,9 +69,17 @@ export default function ReferenceEditPopover({ editor }: { editor: Editor | null
         }
         : undefined;
 
+    // Zero-size marker at the clicked term; the popover hangs under it (and flips above when low on space).
     return createPortal(
-        <div ref={popupRef} data-reference-popover className="fixed z-[1100]" style={style}>
-            <PopupTimerRing reactiveRef={reactiveRef} ceilingRef={ceilingRef} />
+        <>
+        <span
+            ref={setAnchor}
+            aria-hidden="true"
+            className="fixed pointer-events-none"
+            style={{ left: target.rect.left, top: target.rect.bottom, width: 0, height: 0 }}
+        />
+        <Popover open onClose={close} anchor={anchor}>
+        <div data-reference-popover style={{ width: WIDTH }}>
             <ReferenceForm
                 mode="edit"
                 term={reference.term}
@@ -99,7 +89,9 @@ export default function ReferenceEditPopover({ editor }: { editor: Editor | null
                 onRemove={remove}
                 onOpenSource={openSource}
             />
-        </div>,
+        </div>
+        </Popover>
+        </>,
         document.body,
     );
 }

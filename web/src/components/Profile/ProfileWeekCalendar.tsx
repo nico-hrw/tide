@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useDataStore } from '@/store/useDataStore';
 import { getEventTheme, getEffectStyle } from '@/components/Calendar/CalendarEventItem';
+import { Dialog } from '@/components/UI/overlay';
 
 export interface ProfileEventMeta {
     title?: string;
@@ -259,18 +260,6 @@ export default function ProfileWeekCalendar({
         const timer = setInterval(() => setCurrentTime(new Date()), 30000);
         return () => clearInterval(timer);
     }, []);
-
-    // Close modal on Escape
-    useEffect(() => {
-        if (!selectedEvent) return;
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                setSelectedEvent(null);
-            }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [selectedEvent]);
 
     // Monday of current week
     const monday = useMemo(() => {
@@ -707,14 +696,7 @@ export default function ProfileWeekCalendar({
 
             {/* Event Detail Modal */}
             {selectedEvent && (
-                <div
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200"
-                    onClick={() => setSelectedEvent(null)}
-                >
-                    <div
-                        className="bg-t2-surface  border border-t2-line  rounded-2xl sm:rounded-3xl shadow-2xl max-w-md w-full p-6 relative overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col gap-4 text-t2-ink "
-                        onClick={(e) => e.stopPropagation()}
-                    >
+                <Dialog open onClose={() => setSelectedEvent(null)} title={selectedEvent.title} bare size="md" className="p-6 gap-4">
                         {/* Color accent pill & Close button */}
                         <div className="flex items-center justify-between">
                             <div
@@ -827,8 +809,7 @@ export default function ProfileWeekCalendar({
                                 </div>
                             )}
                         </div>
-                    </div>
-                </div>
+                </Dialog>
             )}
         </div>
     );

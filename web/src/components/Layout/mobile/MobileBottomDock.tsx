@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
+import { Overlay } from '@/components/UI/overlay';
 import {
   CalendarPlus,
   Check,
@@ -171,11 +172,7 @@ export const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
       />
 
       {isPlusMenuOpen && (
-        <>
-          <div
-            className="fixed inset-0 z-40 bg-black/20"
-            onClick={() => setIsPlusMenuOpen(false)}
-          />
+        <Overlay open onClose={() => setIsPlusMenuOpen(false)}>
           {/* A bubble right above the + button: the page's own action large, the rest small and quiet below it. */}
           <div
             role="menu"
@@ -217,7 +214,7 @@ export const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
               className="absolute -bottom-[6px] right-[20px] h-3 w-3 rotate-45 border-b border-r border-t2-line bg-t2-surface"
             />
           </div>
-        </>
+        </Overlay>
       )}
     </>
   );

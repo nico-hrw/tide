@@ -8,6 +8,7 @@ import { notify, notifyError } from '@/lib/feedback';
 import { downloadStoredFile, uploadStoredFile } from '@/lib/noteFiles';
 import { formatBytes, formatLabel, previewKindOf, previewMimeOf, type PreviewKind } from '@/lib/fileKinds';
 import type { DataItem } from '@/store/slices/types';
+import { Dialog } from '@/components/UI/overlay';
 
 /** Opens the viewer for a stored file (detail: { id }). */
 export const OPEN_FILE_EVENT = 'tide:open-file';
@@ -95,13 +96,6 @@ export default function FileViewer() {
         setPreview(null);
     }, [release]);
 
-    useEffect(() => {
-        if (!preview) return;
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [preview, close]);
-
     const onPicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files ?? []);
         e.target.value = '';
@@ -141,13 +135,13 @@ export default function FileViewer() {
         <>
             <input ref={inputRef} type="file" multiple className="hidden" onChange={(e) => void onPicked(e)} />
             {preview && typeof document !== 'undefined' && createPortal(
-                <div className="fixed inset-0 z-[400] flex items-center justify-center bg-[color-mix(in_srgb,var(--t2-ink)_30%,transparent)] p-4" onClick={close}>
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={typeof preview.item.title === 'string' ? preview.item.title : 'Datei'}
-                        onClick={(e) => e.stopPropagation()}
-                        className="flex h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-t2-line bg-t2-surface shadow-2xl"
+                    <Dialog
+                        open
+                        onClose={close}
+                        bare
+                        size="xl"
+                        title={typeof preview.item.title === 'string' ? preview.item.title : 'Datei'}
+                        className="h-[88dvh]"
                     >
                         <div className="flex items-center gap-3 border-b border-t2-line-soft px-4 py-3">
                             <Paperclip size={15} className="shrink-0 text-t2-ink-3" aria-hidden="true" />
@@ -174,8 +168,7 @@ export default function FileViewer() {
                             {preview.error && <p className="p-6 text-[13px] text-t2-late">{preview.error}</p>}
                             {!loading && !preview.error && <PreviewBody preview={preview} />}
                         </div>
-                    </div>
-                </div>,
+                    </Dialog>,
                 document.body,
             )}
         </>

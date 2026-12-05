@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Search, FileText, Calendar, CheckSquare, X, Loader2 } from 'lucide-react';
 import Fuse from 'fuse.js';
 import { loadSearchIndex, SearchIndexEntry } from '@/lib/searchIndex';
 import { useDataStore } from '@/store/useDataStore';
 import { useShallow } from 'zustand/react/shallow';
 import { DT } from '@/lib/designTokens';
+import { Overlay } from '@/components/UI/overlay';
 
 export interface SearchOverlayProps {
     isOpen: boolean;
@@ -62,18 +62,13 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         return () => window.removeEventListener('keydown', handleGlobalKeyDown);
     }, [isOpen, onClose, onOpen]);
 
-    // Handle modal lifecycle & body scroll lock
+    // Handle modal lifecycle (the Overlay locks body scroll)
     useEffect(() => {
         if (!isOpen) return;
-        const prev = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
         setQuery('');
         setSelectedIndex(0);
         const timer = setTimeout(() => inputRef.current?.focus(), 50);
-        return () => {
-            document.body.style.overflow = prev;
-            clearTimeout(timer);
-        };
+        return () => clearTimeout(timer);
     }, [isOpen]);
 
     // Eager index load
@@ -148,19 +143,13 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
     };
 
     return (
-        <AnimatePresence>
-            {isOpen && (
-                <div className="fixed inset-0 z-[1000] flex items-start justify-center pt-[12vh] px-4">
-                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        className="fixed inset-0 bg-black/60" onClick={onClose} />
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.96, y: -8 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.96, y: -8 }}
-                        transition={{ duration: 0.15, ease: 'easeOut' }}
-                        className="relative w-full max-w-xl overflow-hidden rounded-2xl shadow-2xl border flex flex-col"
+        <Overlay open={isOpen} onClose={onClose}>
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Suche"
+                        className="self-start mt-[12vh] relative w-full max-w-xl overflow-hidden rounded-2xl shadow-2xl border flex flex-col"
                         style={{ backgroundColor: DT.cardBg(isDark), borderColor: DT.borderColor, color: DT.primaryText(isDark) }}
-                        onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center gap-3 px-4 py-3 border-b" style={{ borderColor: DT.borderColor }}>
                             <Search className="w-5 h-5 shrink-0" style={{ color: DT.mutedText(isDark) }} />
@@ -232,10 +221,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                             <span>Navigate with ↑↓</span>
                             <span>Select with ↵</span>
                         </div>
-                    </motion.div>
-                </div>
-            )}
-        </AnimatePresence>
+                    </div>
+        </Overlay>
     );
 };
 

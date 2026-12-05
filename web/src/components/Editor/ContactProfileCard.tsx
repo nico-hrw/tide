@@ -4,6 +4,7 @@ import React from 'react';
 import { Eye } from 'lucide-react';
 import Avatar from '@/components/Profile/Avatar';
 import { useT } from '@/components/Settings/useT';
+import { Popover } from '@/components/UI/overlay';
 
 interface ContactProfileCardProps {
     userId: string;
@@ -11,23 +12,23 @@ interface ContactProfileCardProps {
     avatarSeed: string;
     avatarStyle: 'notionists' | 'openPeeps';
     shared: boolean;
-    alignRight?: boolean;
+    /** The chip button the card hangs under. */
+    anchor: HTMLElement | null;
+    onClose: () => void;
     /** What is shared: a note (default) or an event */
     kind?: 'note' | 'event';
     onOpenProfile: () => void;
 }
 
 /** Small card under a contact mention chip: avatar, name, access line and a profile button. */
-export function ContactProfileCard({ userId, username, avatarSeed, avatarStyle, shared, alignRight, kind, onOpenProfile }: ContactProfileCardProps) {
+export function ContactProfileCard({ userId, username, avatarSeed, avatarStyle, shared, anchor, onClose, kind, onOpenProfile }: ContactProfileCardProps) {
     const t = useT();
     return (
+        <Popover open onClose={onClose} anchor={anchor}>
         <div
             data-contact-card
-            role="dialog"
             aria-label={username}
-            contentEditable={false}
-            className={`absolute ${alignRight ? 'right-0' : 'left-0'} top-full mt-1.5 z-50 w-56 p-3 rounded-2xl border border-t2-line bg-t2-surface shadow-float text-t2-ink font-normal text-left whitespace-normal`}
-            onMouseDown={(e) => e.stopPropagation()}
+            className="w-56 p-3 text-t2-ink font-normal text-left whitespace-normal"
         >
             <div className="flex items-center gap-3">
                 <Avatar seed={avatarSeed || userId} style={avatarStyle} size={48} />
@@ -51,6 +52,7 @@ export function ContactProfileCard({ userId, username, avatarSeed, avatarStyle, 
                 {t('mention.openProfile')}
             </button>
         </div>
+        </Popover>
     );
 }
 

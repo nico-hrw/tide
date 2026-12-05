@@ -13,6 +13,7 @@ import PlannerWeekCalendar from './PlannerWeekCalendar';
 import PlannerQuickLinks from './PlannerQuickLinks';
 import PlannerTermStatus from './PlannerTermStatus';
 import PlannerSemesterBoard from './PlannerSemesterBoard';
+import { Dialog } from '@/components/UI/overlay';
 
 interface JobPlannerProps {
     onCreateGroup?: (title: string, color?: string, effect?: string) => Promise<string | undefined>;
@@ -218,8 +219,8 @@ export default function JobPlanner({
 
             {/* Event Quick Create Modal */}
             {createModal.isOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-                    <div className="w-full max-w-sm bg-t2-surface  border border-t2-line  rounded-2xl shadow-2xl p-5 animate-in fade-in zoom-in-95 duration-150">
+                <Dialog open onClose={() => setCreateModal(prev => ({ ...prev, isOpen: false }))} title="Neuer Termin" bare size="sm">
+                    <div className="p-5">
                         <div className="flex items-center justify-between pb-3 border-b border-t2-line-soft ">
                             <h3 className="text-sm font-bold text-t2-ink  flex items-center gap-2">
                                 <Clock size={16} className="text-t2-accent" />
@@ -308,7 +309,7 @@ export default function JobPlanner({
                             </button>
                         </div>
                     </div>
-                </div>
+                </Dialog>
             )}
         </div>
     );

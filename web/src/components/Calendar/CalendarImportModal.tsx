@@ -13,6 +13,7 @@ import {
     applyImportRules, loadImportRules, saveImportRules, suggestPrefixRules, type ImportRule,
 } from '@/lib/importRules';
 import { ImportTagSettings, type MainTagChoice } from './ImportTagSettings';
+import { Dialog } from '@/components/UI/overlay';
 
 // New tags cycle through the five calendar colours so tag dots, badges and events share one palette.
 const NEW_TAG_COLORS = CALENDAR_CATEGORIES.map((c) => c.hex);
@@ -67,14 +68,6 @@ export function CalendarImportModal({ isOpen, onClose, themes = [], onCreateTag 
         if (!isOpen) resetState();
         else setRules(loadImportRules());
     }, [isOpen, resetState]);
-
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && isOpen && step !== 'importing') onClose();
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen, step, onClose]);
 
     if (!isOpen) return null;
 
@@ -251,14 +244,7 @@ export function CalendarImportModal({ isOpen, onClose, themes = [], onCreateTag 
     };
 
     return (
-        <div
-            className="fixed inset-0 z-[500] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-            onClick={() => { if (step !== 'importing') onClose(); }}
-        >
-            <div
-                className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl border border-t2-line  bg-t2-surface  text-t2-ink  shadow-2xl overflow-hidden"
-                onClick={(e) => e.stopPropagation()}
-            >
+        <Dialog open onClose={onClose} title="Kalender importieren" bare size="lg" isBusy={step === 'importing'}>
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-t2-line-soft ">
                     <div className="flex items-center space-x-3">
@@ -508,8 +494,7 @@ export function CalendarImportModal({ isOpen, onClose, themes = [], onCreateTag 
                         </div>
                     )}
                 </div>
-            </div>
-        </div>
+        </Dialog>
     );
 }
 
