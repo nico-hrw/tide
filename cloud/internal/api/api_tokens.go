@@ -102,7 +102,7 @@ func (h *APITokenHandler) ListScopes(w http.ResponseWriter, r *http.Request) {
 		{Key: "settings:read", Description: SupportedScopes["settings:read"], Implemented: true},
 		{Key: "settings:write", Description: SupportedScopes["settings:write"], Implemented: true},
 		{Key: ScopeStorageExpand, Description: SupportedScopes[ScopeStorageExpand], Implemented: true},
-		{Key: "*", Description: "Vollzugriff auf die gesamte API (ausgenommen sensible Kontodaten wie PIN, E-Mail, Vault und API-Tokens)", Implemented: true},
+		{Key: "*", Description: "Vollzugriff auf die gesamte API (ausgenommen sensible Kontodaten wie PIN, E-Mail, Vault und API-Tokens sowie Mail, dafür ist der Scope mail:read nötig)", Implemented: true},
 	}
 
 	w.Header().Set("Content-Type", "application/json")

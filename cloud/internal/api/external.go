@@ -88,8 +88,15 @@ func tokenMatchesScope(tokenScopes []string, requiredScopes []string) bool {
 	if len(requiredScopes) == 0 {
 		return true
 	}
+	// Mail content is sensitive: a "*" token does not grant it, only the explicit mail scope does.
+	wildcardAllowed := true
+	for _, req := range requiredScopes {
+		if strings.HasPrefix(req, "mail:") {
+			wildcardAllowed = false
+		}
+	}
 	for _, sc := range tokenScopes {
-		if sc == "*" {
+		if sc == "*" && wildcardAllowed {
 			return true
 		}
 		for _, req := range requiredScopes {
