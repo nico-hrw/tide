@@ -37,7 +37,7 @@ describe('MobileEditEventSheet: Privat halten', () => {
             onSetPrivate={onSetPrivate}
         />,
     ));
-    const sw = () => host.querySelector('button[role="switch"]') as HTMLButtonElement | null;
+    const sw = () => document.querySelector('button[role="switch"]') as HTMLButtonElement | null;
 
     beforeEach(() => {
         vi.mocked(revokeEventShares).mockClear();
@@ -60,7 +60,7 @@ describe('MobileEditEventSheet: Privat halten', () => {
     it('shows the lock for an own event', () => {
         render('e1', vi.fn(async () => undefined));
         expect(sw()).not.toBeNull();
-        expect(host.textContent).toContain('Privat halten');
+        expect(document.body.textContent).toContain('Privat halten');
     });
 
     it('hides the lock for a foreign event, a draft, or without a save callback', () => {

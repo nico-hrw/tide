@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Overlay } from '@/components/UI/overlay';
 import { Search, SearchX, X, Calendar, CheckCircle2, FileText, Check, Sparkles } from 'lucide-react';
 
 export interface SearchEventItem {
@@ -395,6 +396,7 @@ export const MobileSearchOverlay: React.FC<MobileSearchOverlayProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
+        <Overlay open onClose={onClose} closeOnBackdrop={false}>
         <motion.div
           key="mobile-search-backdrop"
           initial={{ opacity: 0 }}
@@ -581,9 +583,8 @@ export const MobileSearchOverlay: React.FC<MobileSearchOverlayProps> = ({
                 value={query}
                 onChange={(e) => onQueryChange(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    onClose();
-                  } else if (e.key === 'Enter' && topResult) {
+                  // Escape closes through the shared overlay's key handler.
+                  if (e.key === 'Enter' && topResult) {
                     if (topResult.type === 'event') onSelectEvent?.(topResult.item);
                     else if (topResult.type === 'todo') onSelectTodo?.(topResult.item);
                     else if (topResult.type === 'note') onSelectNote?.(topResult.item);
@@ -621,6 +622,7 @@ export const MobileSearchOverlay: React.FC<MobileSearchOverlayProps> = ({
             </div>
           </motion.div>
         </motion.div>
+        </Overlay>
       )}
     </AnimatePresence>
   );

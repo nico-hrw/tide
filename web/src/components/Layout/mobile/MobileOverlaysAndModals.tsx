@@ -19,6 +19,7 @@ import {
 } from './MobileBottomSheets';
 import { MobileCreateModal } from './MobileCreateModal';
 import { draftNewEventMeta, isDraftEvent } from './quickEditState';
+import { Overlay } from '@/components/UI/overlay';
 import {
   MobileFilterPopover,
   type PriorityOption,
@@ -192,6 +193,7 @@ export const MobileOverlaysAndModals: React.FC<MobileOverlaysAndModalsProps> = (
     <>
       <AnimatePresence>
         {(isEditingNote || Boolean(activeNoteId)) && editorElement && (
+          <Overlay open onClose={() => {}} closeOnBackdrop={false}>
           <motion.div
             key="editor"
             initial={{ x: '100%' }}
@@ -235,6 +237,7 @@ export const MobileOverlaysAndModals: React.FC<MobileOverlaysAndModalsProps> = (
               {editorElement}
             </div>
           </motion.div>
+          </Overlay>
         )}
 
         {isExamsOpen && (

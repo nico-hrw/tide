@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { Sheet } from '@/components/UI/overlay';
 import { X, Trash2, Ban } from 'lucide-react';
 import { format } from 'date-fns';
 import { CALENDAR_CATEGORIES, resolveCategory } from '@/lib/calendarColors';
@@ -183,28 +183,14 @@ export const MobileEditEventSheet = ({
   const inputClass = 'bg-transparent text-right text-t2-ink font-medium outline-none';
 
   return (
-    <div className="fixed inset-0 z-[65] pointer-events-auto">
-      <motion.div
-        key="edit-sheet-backdrop"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[60]"
-        style={{ background: 'rgba(0,0,0,0.35)' }}
-        onClick={(e) => { e.stopPropagation(); cancel(); }}
-      />
-      <motion.div
-        key="edit-sheet-content"
-        initial={{ y: '100%' }}
-        animate={{ y: 0 }}
-        exit={{ y: '100%' }}
-        transition={{ type: 'spring', damping: 32, stiffness: 320 }}
-        className="fixed left-0 right-0 z-[65] rounded-t-[26px] overflow-hidden flex flex-col bg-t2-bg"
-        style={{ bottom: 0, maxHeight: '92vh', paddingBottom: 'max(20px, calc(env(safe-area-inset-bottom) + 12px))' }}
-      >
-        <div className="flex justify-center pt-2.5 pb-1 shrink-0">
-          <div className="w-10 h-1 rounded-full bg-t2-line" />
-        </div>
+    <Sheet
+      open
+      onClose={cancel}
+      ariaLabel="Termin"
+      maxHeight="92vh"
+      scrollBody={false}
+      style={{ background: 'var(--t2-bg)', paddingBottom: 'max(20px, calc(env(safe-area-inset-bottom) + 12px))' }}
+    >
         <div className="flex items-center justify-between px-5 pb-2 shrink-0">
           <button type="button" onClick={cancel} aria-label="Schließen" className="grid h-9 w-9 place-items-center rounded-full text-t2-ink-2">
             <X size={18} />
@@ -389,8 +375,7 @@ export const MobileEditEventSheet = ({
             )}
           </div>
         )}
-      </motion.div>
-    </div>
+    </Sheet>
   );
 };
 

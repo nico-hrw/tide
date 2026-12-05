@@ -8,3 +8,5 @@ export { LoadingIndicator } from './LoadingIndicator';
 export type { LoadingIndicatorProps } from './LoadingIndicator';
 export { ButtonDanger, ButtonPrimary, ButtonSecondary } from './ButtonDanger';
 export type { OverlayButtonProps } from './ButtonDanger';
+export { Sheet } from './Sheet';
+export type { SheetProps } from './Sheet';

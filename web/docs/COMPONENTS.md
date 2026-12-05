@@ -150,7 +150,8 @@ Docs: [extensions/MAIL_PLUGIN.md](extensions/MAIL_PLUGIN.md) (accounts, security
 | Content cold-search | ⚠ | `window.__mobileNoteCache` only populated for notes opened this session; background IDB indexing not implemented |
 | Event drag | ✓ | Fixed: `transition:none` during drag + React 18 auto-batching |
 | Infinite scroll snap | ⚠ | **Known bug**: carousel re-centers after week navigation and on partial swipe, which iOS Safari renders as a visible snap/jump. Root cause: `useLayoutEffect` sets `scrollLeft = offsetWidth` synchronously but browser still shows transition. `flushSync`-before-scrollLeft approach (update slides then jump) may fix it — not yet tried. Approaches that did NOT fix it: `scrollSnapType: 'none'` on container, removing `scrollSnapAlign`, RAF wrapping, temporarily setting `scrollSnapType = 'none'` before jump. |
-| BottomSheet | `web/src/components/Layout/BottomSheet.tsx` | Slide-up sheet (mobile modals) |
+| BottomSheet | `web/src/components/Layout/BottomSheet.tsx` | Thin wrapper around `Sheet` (same props) |
+| Sheet | `web/src/components/UI/overlay/Sheet.tsx` | Bottom-anchored sheet on `Overlay` (portal, Escape stack, body scroll lock), grab handle, scrolling content, optional title/footer. Used by `BottomSheet`, `MobileEditEventSheet`, `MobileNewEventSheet`, `EventSheet`, `MobileContextMenuSheet`, `MobileRenameModal`. Full-screen mobile layers (`OverlayShell`, note editor, `MobileCreateModal`, `MobileSearchOverlay`, `MobileFilterPopover`) sit on `Overlay` directly. |
 | AuthGuard | `web/src/components/AuthGuard.tsx` | Route protection wrapper |
 
 ## Editor (Notes)

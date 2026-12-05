@@ -13,6 +13,7 @@ import { useDataStore } from '@/store/useDataStore';
 import { pruneTagFilter } from '@/lib/tagFilter';
 import { needsNoTagConfirm, defaultTagIds } from '@/lib/tagPrompt';
 import { MobileTagField } from './MobileTagField';
+import { Overlay, LoadingIndicator } from '@/components/UI/overlay';
 
 export interface MobileCreateModalProps {
   isOpen: boolean;
@@ -277,6 +278,7 @@ export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
   };
 
   return (
+    <Overlay open={isOpen} onClose={handleCancel} closeOnBackdrop={false}>
     <motion.div
       initial={{ y: '100%' }}
       animate={{ y: 0 }}
@@ -321,7 +323,7 @@ export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
               : 'text-t2-ink-3  cursor-not-allowed'
           }`}
         >
-          Hinzufügen
+          {isSubmitting ? <LoadingIndicator size="xs" /> : 'Hinzufügen'}
         </button>
       </div>
 
@@ -709,6 +711,7 @@ export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
         </div>
       </form>
     </motion.div>
+    </Overlay>
   );
 };
 

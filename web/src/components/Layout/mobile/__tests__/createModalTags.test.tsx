@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 function typeTitle(value: string) {
-  const input = host.querySelector('input[type="text"]') as HTMLInputElement;
+  const input = document.querySelector('input[type="text"]') as HTMLInputElement;
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   act(() => {
     setter.call(input, value);
@@ -29,7 +29,7 @@ function typeTitle(value: string) {
   });
 }
 const button = (text: string) =>
-  Array.from(host.querySelectorAll('button')).find((b) => b.textContent?.trim() === text) as HTMLButtonElement;
+  Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === text) as HTMLButtonElement;
 
 type OnSaveEvent = NonNullable<MobileCreateModalProps['onSaveEvent']>;
 type OnSaveTodo = NonNullable<MobileCreateModalProps['onSaveTodo']>;
@@ -48,7 +48,7 @@ describe('MobileCreateModal tag prompt (event)', () => {
     renderEventModal(onSave);
     typeTitle('Meeting');
     await act(async () => { button('Hinzufügen').click(); });
-    expect(host.textContent).toContain('Ohne Tag speichern?');
+    expect(document.body.textContent).toContain('Ohne Tag speichern?');
     expect(onSave).not.toHaveBeenCalled();
     await act(async () => { button('Ohne Tag speichern').click(); });
     expect(onSave).toHaveBeenCalledTimes(1);
@@ -59,10 +59,10 @@ describe('MobileCreateModal tag prompt (event)', () => {
     const onSave = vi.fn<OnSaveEvent>();
     renderEventModal(onSave);
     typeTitle('Meeting');
-    act(() => { (host.querySelector('button[aria-label="Tag hinzufügen"]') as HTMLButtonElement).click(); });
+    act(() => { (document.querySelector('button[aria-label="Tag hinzufügen"]') as HTMLButtonElement).click(); });
     act(() => { (Array.from(document.querySelectorAll('[role="option"]')).find((o) => o.textContent === 'Privat') as HTMLElement).click(); });
     await act(async () => { button('Hinzufügen').click(); });
-    expect(host.textContent).not.toContain('Ohne Tag speichern?');
+    expect(document.body.textContent).not.toContain('Ohne Tag speichern?');
     expect(onSave.mock.calls[0][2]).toMatchObject({ groupIds: ['b'], parent_id: 'b' });
   });
 });
@@ -91,7 +91,7 @@ describe('MobileCreateModal event preselect', () => {
     renderEventModal(onSave);
     typeTitle('Meeting');
     await act(async () => { button('Hinzufügen').click(); });
-    expect(host.textContent).not.toContain('Ohne Tag speichern?');
+    expect(document.body.textContent).not.toContain('Ohne Tag speichern?');
     expect(onSave.mock.calls[0][2]).toMatchObject({ groupIds: ['b'], parent_id: 'b' });
     useDataStore.getState().setCalendarTagFilter({ tagIds: [], untagged: false });
   });

@@ -39,7 +39,7 @@ describe('MobileEditEventSheet mentions: discarding', () => {
             onDismiss={onDismiss}
         />,
     ));
-    const ta = () => host.querySelector('textarea[aria-label="Notiz"]') as HTMLTextAreaElement;
+    const ta = () => document.querySelector('textarea[aria-label="Notiz"]') as HTMLTextAreaElement;
     const type = (text: string) => {
         const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
         act(() => {
@@ -51,7 +51,7 @@ describe('MobileEditEventSheet mentions: discarding', () => {
     };
     const key = (k: string) => act(() => { ta().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); });
     const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    const closeBtn = () => host.querySelector('button[aria-label="Schließen"]') as HTMLButtonElement;
+    const closeBtn = () => document.querySelector('button[aria-label="Schließen"]') as HTMLButtonElement;
 
     beforeEach(() => {
         revokeMock.mockClear();
@@ -117,7 +117,7 @@ describe('MobileEditEventSheet mentions: discarding', () => {
     it('pick, then save: nothing is revoked', async () => {
         render();
         await pick();
-        act(() => { host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+        act(() => { document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
         await flush();
         expect(onSave).toHaveBeenCalled();
         expect(onSave.mock.calls[0][3].description).toContain(TOKEN);

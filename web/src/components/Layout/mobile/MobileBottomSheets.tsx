@@ -25,6 +25,7 @@ import { isFromOtherWorkspace } from '@/lib/todoSafes';
 import { useHiddenExternal } from '@/lib/hiddenExternal';
 import { CALENDAR_CATEGORIES, categoryVar } from '@/lib/calendarColors';
 import { T } from './mobileTheme';
+import { Overlay, Sheet } from '@/components/UI/overlay';
 
 export interface OverlayShellProps {
   title: string;
@@ -39,6 +40,7 @@ export const OverlayShell = ({
   children,
   from = 'right',
 }: OverlayShellProps) => (
+  <Overlay open onClose={onBack} closeOnBackdrop={false}>
   <motion.div
     initial={{ [from === 'right' ? 'x' : 'y']: '100%' }}
     animate={{ [from === 'right' ? 'x' : 'y']: 0 }}
@@ -64,6 +66,7 @@ export const OverlayShell = ({
     </div>
     {children}
   </motion.div>
+  </Overlay>
 );
 
 export interface EventSheetProps {
@@ -127,23 +130,18 @@ export const EventSheet = ({
   };
 
   return (
-    <motion.div
-      initial={{ y: '100%' }}
-      animate={{ y: 0 }}
-      exit={{ y: '100%' }}
-      transition={{ type: 'spring', damping: 32, stiffness: 300 }}
-      className="fixed left-0 right-0 z-[65] rounded-t-3xl overflow-hidden"
+    <Sheet
+      open
+      onClose={onDismiss}
+      ariaLabel="Termin"
+      maxHeight="60vh"
+      className="rounded-t-3xl"
       style={{
-        bottom: 0,
         background: T.card,
         border: `1px solid ${T.brd}`,
-        maxHeight: '60vh',
         paddingBottom: 'max(80px, calc(env(safe-area-inset-bottom) + 64px))',
       }}
     >
-      <div className="flex justify-center pt-2.5 pb-1">
-        <div className="w-9 h-1 rounded-full" style={{ background: T.brd }} />
-      </div>
       <div className="px-5 pb-6 pt-2">
         <div className="flex items-start gap-3 mb-3">
           <div
@@ -239,7 +237,7 @@ export const EventSheet = ({
           </button>
         </div>
       </div>
-    </motion.div>
+    </Sheet>
   );
 };
 
@@ -331,32 +329,19 @@ export const MobileNewEventSheet = ({
   };
 
   return (
-    <>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[60]"
-        style={{ background: 'rgba(0,0,0,0.45)' }}
-        onClick={onDismiss}
-      />
-      <motion.div
-        initial={{ y: '100%' }}
-        animate={{ y: 0 }}
-        exit={{ y: '100%' }}
-        transition={{ type: 'spring', damping: 32, stiffness: 320 }}
-        className="fixed left-0 right-0 z-[65] rounded-t-3xl overflow-hidden flex flex-col"
-        style={{
-          bottom: 0,
-          background: T.card,
-          border: `1px solid ${T.brd}`,
-          maxHeight: '88vh',
-          paddingBottom: 'max(28px, calc(env(safe-area-inset-bottom) + 16px))',
-        }}
-      >
-        <div className="flex justify-center pt-2.5 pb-1 shrink-0">
-          <div className="w-10 h-1 rounded-full" style={{ background: T.brd }} />
-        </div>
+    <Sheet
+      open
+      onClose={onDismiss}
+      ariaLabel="Neuer Termin"
+      maxHeight="88vh"
+      scrollBody={false}
+      className="rounded-t-3xl"
+      style={{
+        background: T.card,
+        border: `1px solid ${T.brd}`,
+        paddingBottom: 'max(28px, calc(env(safe-area-inset-bottom) + 16px))',
+      }}
+    >
         <form onSubmit={handleSubmit} className="px-5 pt-2 flex flex-col gap-3 overflow-y-auto min-h-0 flex-1">
           <div className="flex items-center justify-between">
             <span className="font-extrabold text-base" style={{ color: T.pri }}>Neuer Termin</span>
@@ -550,8 +535,7 @@ export const MobileNewEventSheet = ({
             Termin anlegen
           </button>
         </form>
-      </motion.div>
-    </>
+    </Sheet>
   );
 };
 
@@ -657,32 +641,17 @@ export const MobileContextMenuSheet = ({
   ];
 
   return (
-    <>
-      <motion.div
-        key="cm-back"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[70]"
-        style={{ background: 'rgba(0,0,0,0.3)' }}
-        onClick={onClose}
-      />
-      <motion.div
-        key="cm"
-        initial={{ y: '100%' }}
-        animate={{ y: 0 }}
-        exit={{ y: '100%' }}
-        transition={{ type: 'spring', damping: 32, stiffness: 320 }}
-        className="fixed left-0 right-0 z-[75] rounded-t-3xl overflow-hidden"
-        style={{
-          bottom: 0,
-          background: T.card,
-          paddingBottom: 'max(28px, calc(env(safe-area-inset-bottom) + 12px))',
-        }}
-      >
-        <div className="flex justify-center pt-3 pb-1">
-          <div className="w-10 h-1.5 rounded-full" style={{ background: T.brd }} />
-        </div>
+    <Sheet
+      open
+      onClose={onClose}
+      ariaLabel={contextMenu.title}
+      maxHeight="90vh"
+      className="rounded-t-3xl"
+      style={{
+        background: T.card,
+        paddingBottom: 'max(28px, calc(env(safe-area-inset-bottom) + 12px))',
+      }}
+    >
         <div
           className="px-6 pt-2 pb-3 flex items-center gap-3"
           style={{ borderBottom: `1px solid ${T.brd}` }}
@@ -715,8 +684,7 @@ export const MobileContextMenuSheet = ({
             )}
           </button>
         ))}
-      </motion.div>
-    </>
+    </Sheet>
   );
 };
 
@@ -754,18 +722,14 @@ export const MobileRenameModal = ({
   };
 
   return (
-    <motion.div
-      key="rename-overlay"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[80] flex items-end justify-center"
-      style={{ background: 'rgba(0,0,0,0.4)' }}
-      onClick={e => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <Sheet
+      open
+      onClose={onClose}
+      ariaLabel="Umbenennen"
+      className="rounded-t-3xl p-6"
+      style={{ background: T.card }}
     >
-      <div className="w-full rounded-t-3xl p-6" style={{ background: T.card }}>
+      <div>
         <p className="text-sm font-bold mb-3" style={{ color: T.pri }}>
           Umbenennen
         </p>
@@ -798,7 +762,7 @@ export const MobileRenameModal = ({
           </button>
         </div>
       </div>
-    </motion.div>
+    </Sheet>
   );
 };
 

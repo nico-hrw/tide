@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SlidersHorizontal, Calendar } from 'lucide-react';
+import { Overlay } from '@/components/UI/overlay';
 
 export type PriorityOption = 'high' | 'medium' | 'low';
 export type StatusOption = 'active' | 'in_progress' | 'completed';
@@ -71,13 +72,7 @@ export const MobileFilterPopover: React.FC<MobileFilterPopoverProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <>
-          {/* Backdrop to capture outside clicks */}
-          <div
-            className="fixed inset-0 z-20 cursor-pointer"
-            onClick={onClose}
-            aria-hidden="true"
-          />
+        <Overlay open onClose={onClose}>
 
           {/* Filter Popover Card */}
           <motion.div
@@ -308,7 +303,7 @@ export const MobileFilterPopover: React.FC<MobileFilterPopoverProps> = ({
               </div>
             </div>
           </motion.div>
-        </>
+        </Overlay>
       )}
     </AnimatePresence>
   );
