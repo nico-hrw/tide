@@ -86,14 +86,19 @@ export function WorkspaceSelect({ safe, onChange }: { safe: string; onChange: (s
     );
 }
 
+/** Position and size of the duration bar on the 24-hour band, in percent. */
+export function timeBarGeometry(startMin: number, durationMin: number): { left: number; width: number } {
+    const width = Math.min(Math.max(durationMin, 0), MINUTES_PER_DAY - startMin);
+    return { left: (startMin / MINUTES_PER_DAY) * 100, width: (width / MINUTES_PER_DAY) * 100 };
+}
+
 /** Date row and a time line on a 24-hour band: times outside the bar, duration centered in it. */
 export function TimeBand({ start, end, allDay, cancelled }: { start: string; end: string; allDay?: boolean; cancelled: boolean }) {
     const s = new Date(start);
     const e = new Date(end);
     const startMin = s.getHours() * 60 + s.getMinutes();
     const duration = Math.max(0, Math.round((e.getTime() - s.getTime()) / 60000));
-    const left = (startMin / MINUTES_PER_DAY) * 100;
-    const width = (Math.min(duration, MINUTES_PER_DAY - startMin) / MINUTES_PER_DAY) * 100;
+    const { left, width } = timeBarGeometry(startMin, duration);
     return (
         <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2 text-[13px] font-semibold text-t2-ink">

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { useDataStore } from '@/store/useDataStore';
+import { timeBarGeometry } from '../EventPopoverParts';
 import EventPopover, { type EventPopoverEvent } from '../EventPopover';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -93,5 +94,11 @@ describe('EventPopover layout (Fassung 5)', () => {
     const bar = popover().querySelector('[data-testid="time-bar"]') as HTMLElement;
     expect(bar.style.left).toBe('37.5%');
     expect(parseFloat(bar.style.width)).toBeCloseTo(33.33, 1);
+  });
+
+  it('computes the bar proportionally to the 24 h band', () => {
+    const g = timeBarGeometry(9 * 60, 8 * 60);
+    expect(g.left).toBeCloseTo(37.5, 2);
+    expect(g.width).toBeCloseTo(33.33, 1);
   });
 });

@@ -71,7 +71,7 @@ export function Popover({ open, onClose, anchor, autoClose = true, children }: P
     <div
       ref={ref}
       role="dialog"
-      className="fixed z-50 border text-t2-ink"
+      className="fixed z-[1000] border text-t2-ink"
       style={{
         top: pos?.top ?? 0,
         left: pos?.left ?? 0,
