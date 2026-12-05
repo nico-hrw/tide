@@ -72,7 +72,7 @@ export const MobileFilterPopover: React.FC<MobileFilterPopoverProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <Overlay open onClose={onClose}>
+        <Overlay open onClose={onClose} backdrop="none">
 
           {/* Filter Popover Card */}
           <motion.div

@@ -51,9 +51,11 @@ export interface OverlayProps {
   onClose: () => void;
   children: React.ReactNode;
   closeOnBackdrop?: boolean;
+  /** 'none' keeps the layer transparent and does not lock body scroll. Default 'dim'. */
+  backdrop?: 'dim' | 'none';
 }
 
-export function Overlay({ open, onClose, children, closeOnBackdrop = true }: OverlayProps) {
+export function Overlay({ open, onClose, children, closeOnBackdrop = true, backdrop = 'dim' }: OverlayProps) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -61,17 +63,17 @@ export function Overlay({ open, onClose, children, closeOnBackdrop = true }: Ove
   useEscapeStack(active, onClose);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || backdrop === 'none') return;
     lockScroll();
     return unlockScroll;
-  }, [active]);
+  }, [active, backdrop]);
 
   if (!active) return null;
 
   return createPortal(
     <div
       className="fixed inset-0 z-[1000] flex items-center justify-center p-4 sm:p-6"
-      style={{ background: DT.overlay.backdrop }}
+      style={{ background: backdrop === 'dim' ? DT.overlay.backdrop : 'transparent' }}
       onClick={closeOnBackdrop ? onClose : undefined}
     >
       <div onClick={(e) => e.stopPropagation()} className="contents">

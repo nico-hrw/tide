@@ -130,18 +130,23 @@ export const EventSheet = ({
   };
 
   return (
-    <Sheet
-      open
-      onClose={onDismiss}
-      ariaLabel="Termin"
-      maxHeight="60vh"
-      className="rounded-t-3xl"
+    <motion.div
+      initial={{ y: '100%' }}
+      animate={{ y: 0 }}
+      exit={{ y: '100%' }}
+      transition={{ type: 'spring', damping: 32, stiffness: 300 }}
+      className="fixed left-0 right-0 z-[65] rounded-t-3xl overflow-hidden"
       style={{
+        bottom: 0,
         background: T.card,
         border: `1px solid ${T.brd}`,
+        maxHeight: '60vh',
         paddingBottom: 'max(80px, calc(env(safe-area-inset-bottom) + 64px))',
       }}
     >
+      <div className="flex justify-center pt-2.5 pb-1">
+        <div className="w-9 h-1 rounded-full" style={{ background: T.brd }} />
+      </div>
       <div className="px-5 pb-6 pt-2">
         <div className="flex items-start gap-3 mb-3">
           <div
@@ -237,7 +242,7 @@ export const EventSheet = ({
           </button>
         </div>
       </div>
-    </Sheet>
+    </motion.div>
   );
 };
 
