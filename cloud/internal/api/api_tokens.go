@@ -39,6 +39,7 @@ var SupportedScopes = map[string]string{
 	"workspaces:write": "Workspaces erstellen, bearbeiten & löschen (Schreibrechte)",
 	"settings:read":    "Einstellungen abfragen (Leserechte)",
 	"settings:write":   "Einstellungen ändern (Schreibrechte)",
+	"mail:read":        "Mail abfragen: Konten, Nachrichten, Ordner, Filter und Feed (nur Leserechte)",
 }
 
 type APITokenHandler struct {
@@ -95,6 +96,7 @@ func (h *APITokenHandler) ListScopes(w http.ResponseWriter, r *http.Request) {
 		{Key: "folders:write", Description: SupportedScopes["folders:write"], Implemented: true},
 		{Key: "tags:read", Description: SupportedScopes["tags:read"], Implemented: true},
 		{Key: "tags:write", Description: SupportedScopes["tags:write"], Implemented: true},
+		{Key: "mail:read", Description: SupportedScopes["mail:read"], Implemented: true},
 		{Key: "workspaces:read", Description: SupportedScopes["workspaces:read"], Implemented: true},
 		{Key: "workspaces:write", Description: SupportedScopes["workspaces:write"], Implemented: true},
 		{Key: "settings:read", Description: SupportedScopes["settings:read"], Implemented: true},

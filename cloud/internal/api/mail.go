@@ -50,6 +50,17 @@ func (h *MailHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/feed", h.GetFeed)
 }
 
+// RegisterReadRoutes mounts the read-only mail routes for API tokens (scope mail:read).
+// The caller adds the token auth; these routes do not add the session middleware.
+func (h *MailHandler) RegisterReadRoutes(r chi.Router) {
+	r.Get("/accounts", h.ListAccounts)
+	r.Get("/messages", h.ListMessages)
+	r.Get("/messages/{id}", h.GetMessage)
+	r.Get("/folders", h.ListFolders)
+	r.Get("/filters", h.ListFilters)
+	r.Get("/feed", h.GetFeed)
+}
+
 func userIDFromCtx(r *http.Request) (string, bool) {
 	id, ok := r.Context().Value("user_id").(string)
 	return id, ok && id != ""

@@ -20,6 +20,13 @@ type ExternalHandler struct {
 	Store     *store.SQLiteStore
 	BlobStore store.BlobStore
 	Broker    *Broker
+	// Mail is optional; when set, its read-only routes are exposed under /external/mail (scope mail:read).
+	Mail *MailHandler
+}
+
+func (h *ExternalHandler) WithMail(m *MailHandler) *ExternalHandler {
+	h.Mail = m
+	return h
 }
 
 func NewExternalHandler(s *store.SQLiteStore, b ...store.BlobStore) *ExternalHandler {
@@ -307,6 +314,13 @@ func (h *ExternalHandler) RegisterRoutes(r chi.Router) {
 	})
 
 	r.Route("/todos", NewTodosHandler(h.Store).WithBroker(h.Broker).RegisterRoutes)
+
+	if h.Mail != nil {
+		r.Route("/mail", func(r chi.Router) {
+			r.Use(auth("mail:read"))
+			h.Mail.RegisterReadRoutes(r)
+		})
+	}
 }
 
 type externalFileMeta struct {

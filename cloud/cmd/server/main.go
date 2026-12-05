@@ -241,6 +241,7 @@ func main() {
 	todosHandler := api.NewTodosHandler(sqliteStore).WithBroker(broker)
 	activitiesHandler := api.NewActivitiesHandler(sqliteStore).WithBroker(broker)
 	mailHandler := api.NewMailHandler(sqliteStore, masterKey)
+	externalHandler.WithMail(mailHandler)
 	mail.SetActivityPublisher(activitiesHandler)
 	mail.SetNoteWriter(api.NewMailNoteWriter(sqliteStore, blobStore, broker))
 
