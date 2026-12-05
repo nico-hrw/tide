@@ -92,6 +92,13 @@ export function timeBarGeometry(startMin: number, durationMin: number): { left: 
     return { left: (startMin / MINUTES_PER_DAY) * 100, width: (width / MINUTES_PER_DAY) * 100 };
 }
 
+const BAR_TRACK_PX = 220;
+
+/** True when the label fits in the bar (about 7 px per character plus padding on a ~220 px track). */
+export function durationFitsInBar(widthPercent: number, label: string): boolean {
+    return (widthPercent / 100) * BAR_TRACK_PX >= label.length * 7 + 12;
+}
+
 /** Date row and a time line on a 24-hour band: times outside the bar, duration centered in it. */
 export function TimeBand({ start, end, allDay, cancelled }: { start: string; end: string; allDay?: boolean; cancelled: boolean }) {
     const s = new Date(start);
@@ -99,6 +106,8 @@ export function TimeBand({ start, end, allDay, cancelled }: { start: string; end
     const startMin = s.getHours() * 60 + s.getMinutes();
     const duration = Math.max(0, Math.round((e.getTime() - s.getTime()) / 60000));
     const { left, width } = timeBarGeometry(startMin, duration);
+    const label = formatDuration(duration);
+    const inside = durationFitsInBar(width, label);
     return (
         <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2 text-[13px] font-semibold text-t2-ink">
@@ -116,10 +125,11 @@ export function TimeBand({ start, end, allDay, cancelled }: { start: string; end
                             className="absolute top-0 bottom-0 rounded-full flex items-center justify-center text-[11px] font-bold text-t2-accent-ink bg-t2-accent whitespace-nowrap"
                             style={{ left: `${left}%`, width: `${width}%` }}
                         >
-                            {formatDuration(duration)}
+                            {inside ? label : null}
                         </div>
                     </div>
                     <span className="tabular-nums">{format(e, "HH:mm")}</span>
+                    {!inside && <span data-testid="duration-outside" className="text-[11px] font-bold text-t2-accent whitespace-nowrap">{label}</span>}
                 </div>
             )}
         </div>

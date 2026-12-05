@@ -101,4 +101,42 @@ describe('EventPopover layout (Fassung 5)', () => {
     expect(g.left).toBeCloseTo(37.5, 2);
     expect(g.width).toBeCloseTo(33.33, 1);
   });
+
+  it('renders the duration outside the bar on short events and inside on long ones', () => {
+    renderPopover({ ...fixtureEvent, end: '2026-01-05T09:30:00' });
+    const bar = popover().querySelector('[data-testid="time-bar"]') as HTMLElement;
+    expect(bar.textContent).toBe('');
+    expect(popover().querySelector('[data-testid="duration-outside"]')?.textContent).toBe('30 min');
+    renderPopover(fixtureEvent);
+    expect((popover().querySelector('[data-testid="time-bar"]') as HTMLElement).textContent).toBe('8 h');
+    expect(popover().querySelector('[data-testid="duration-outside"]')).toBeNull();
+  });
+
+  it('opens the menu with Favorit, disabled Als belegt markieren, Teilen and Löschen in danger color', () => {
+    renderPopover(fixtureEvent);
+    act(() => (popover().querySelector('button[aria-label="Menü"]') as HTMLButtonElement).click());
+    const items = Array.from(popover().querySelectorAll('[role="menuitem"]')) as HTMLButtonElement[];
+    const find = (t: string) => items.find((i) => i.textContent?.includes(t));
+    expect(find('Favorit')).toBeTruthy();
+    expect(find('Als belegt markieren')?.disabled).toBe(true);
+    expect(find('Teilen')).toBeTruthy();
+    expect(find('Löschen')?.getAttribute('style')).toContain('--overlay-danger-text');
+  });
+
+  it('shows tags as #-boxes and a dashed + Tag button', () => {
+    renderPopover(fixtureEvent);
+    expect(popover().querySelector('[data-tag-chip]')?.textContent).toContain('#Arbeit');
+    const add = popover().querySelector('button[aria-label="Tag hinzufügen"]') as HTMLElement;
+    expect(add.className).toContain('border-dashed');
+    expect(add.textContent).toContain('Tag');
+  });
+
+  it('has the note placeholder and a 14 px gap before the footer', () => {
+    renderPopover(fixtureEvent);
+    expect(popover().querySelector('textarea[placeholder="Notiz schreiben …"]')).not.toBeNull();
+    const column = popover().querySelector('#active-event-popover') as HTMLElement;
+    expect(column.className.split(/\s+/)).toContain('gap-3.5');
+    const mehr = Array.from(popover().querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Mehr') as HTMLElement;
+    expect(mehr.parentElement?.parentElement).toBe(column);
+  });
 });
