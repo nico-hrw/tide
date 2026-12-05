@@ -85,6 +85,24 @@ export function FormatSearch({ editor }: { editor: Editor | null }) {
         return () => window.removeEventListener('tide:format-search', onOpen);
     }, []);
 
+    // Text is selected in the editor and the user starts typing: the format search opens
+    // right away with the typed character as its query, without clicking the bubble button.
+    useEffect(() => {
+        if (!editor) return;
+        const dom = editor.view.dom;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+            const { from, to, empty } = editor.state.selection;
+            if (empty || from === to) return;
+            e.preventDefault();
+            setQuery(e.key);
+            setActive(0);
+            setOpen(true);
+        };
+        dom.addEventListener('keydown', onKey);
+        return () => dom.removeEventListener('keydown', onKey);
+    }, [editor]);
+
     const names = useMemo(() => new Set(editor?.extensionManager.extensions.map((e) => e.name) ?? []), [editor]);
 
     const available = useMemo(() => COMMANDS.filter((c) => c.needs.every((n) => names.has(n))), [names]);

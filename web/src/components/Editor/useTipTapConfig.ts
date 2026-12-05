@@ -63,6 +63,7 @@ import { MentionNodeView } from './MentionNodeView';
 import { storeNoteImage } from '@/lib/noteImageAssets';
 import { HeadingNumbers } from '@/components/extensions/HeadingNumbers';
 import { HeadingCollapse } from '@/components/extensions/HeadingCollapse';
+import { PasteUrlAsLink } from '@/components/extensions/PasteUrlAsLink';
 import { PLACELHODER_QUOTES, COLORS } from './editorConstants';
 import { isDocEmpty, getCleanDocContent } from './editorUtils';
 
@@ -244,7 +245,7 @@ export function useTipTapConfig({
             TiptapItalic.extend({ addInputRules: () => [], addPasteRules: () => [] }).configure({ HTMLAttributes: { class: 'italic' } }),
             TiptapBold.extend({ addInputRules: () => [], addPasteRules: () => [] }).configure({ HTMLAttributes: { class: 'font-bold' } }),
             TiptapStrike.extend({ addInputRules: () => [], addPasteRules: () => [] }).configure({ HTMLAttributes: { class: 'line-through' } }),
-            TextStyle, Color, Highlight.configure({ multicolor: true }), FontSize, DoubleTabPageBreak, PageBreakNode, CleanClipboard, MarkdownTaskInput, AnimatedEmoji, HeadingNumbers, HeadingCollapse,
+            TextStyle, Color, Highlight.configure({ multicolor: true }), FontSize, DoubleTabPageBreak, PageBreakNode, CleanClipboard, MarkdownTaskInput, AnimatedEmoji, HeadingNumbers, HeadingCollapse, PasteUrlAsLink,
             Mention.extend({
                 addAttributes: () => ({
                     id: { default: null, parseHTML: el => el.getAttribute('data-id') },

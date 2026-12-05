@@ -15,6 +15,7 @@ import {
     Clock,
     PinIcon,
     Link2,
+    Link as LinkIcon,
   Search,
 } from 'lucide-react';
 import { useDataStore } from '@/store/useDataStore';
@@ -47,6 +48,8 @@ export function EditorBubbleMenu({
     const [showReferencePicker, setShowReferencePicker] = useState(false);
     const [pendingRefRange, setPendingRefRange] = useState<{ from: number; to: number } | null>(null);
     const [fontSizeInput, setFontSizeInput] = useState<string>("");
+    const [showLinkInput, setShowLinkInput] = useState(false);
+    const [linkValue, setLinkValue] = useState('');
 
     useEffect(() => {
         if (!editor) return;
@@ -256,6 +259,48 @@ export function EditorBubbleMenu({
             </div>
 
             <div className="w-px h-5 bg-t2-line  mx-1" />
+
+            {/* Link: set / change / remove the link on the selected text */}
+            <div className="relative">
+                <button
+                    title="Link setzen" aria-label="Link setzen" onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                        setLinkValue(editor.getAttributes('link').href ?? '');
+                        setShowLinkInput((prev) => !prev);
+                        setShowColorPicker(null);
+                        setShowReferencePicker(false);
+                    }}
+                    className={`${btnBase} flex items-center justify-center ${editor.isActive('link') ? btnActive : btnInactive}`}
+                >
+                    <LinkIcon size={15} />
+                </button>
+                {showLinkInput && (
+                    <form
+                        className="absolute top-full mt-2 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 bg-t2-surface shadow-lg border border-t2-line rounded-xl p-1.5"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            const raw = linkValue.trim();
+                            if (raw) {
+                                const href = /^(https?:|mailto:)/i.test(raw) ? raw : `https://${raw}`;
+                                editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
+                            } else {
+                                editor.chain().focus().extendMarkRange('link').unsetLink().run();
+                            }
+                            setShowLinkInput(false);
+                        }}
+                    >
+                        <input
+                            autoFocus
+                            value={linkValue}
+                            onChange={(e) => setLinkValue(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setShowLinkInput(false); editor.commands.focus(); } }}
+                            placeholder="https://… (leer = entfernen)"
+                            className="w-56 bg-transparent px-2 py-1 text-sm outline-none text-t2-ink"
+                        />
+                        <button type="submit" className="px-2 py-1 rounded-md text-sm font-semibold text-t2-accent hover:bg-t2-sub">OK</button>
+                    </form>
+                )}
+            </div>
 
             {/* Insert Math Button */}
             <button
