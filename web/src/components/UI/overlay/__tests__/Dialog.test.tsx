@@ -3,6 +3,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Dialog } from '../Dialog';
 import { Overlay } from '../Overlay';
+import { Sheet } from '../Sheet';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -114,5 +115,13 @@ describe('Overlay focus', () => {
         expect(document.activeElement?.getAttribute('aria-label')).toBe('feld');
         act(() => { root!.render(<Auto open={false} />); });
         expect(document.activeElement).toBe(opener);
+    });
+
+    it('Sheet mit Textfeld als erstem Element: Fokus auf den Container, nicht auf das Feld (iOS-Tastatur)', () => {
+        render(<Sheet open onClose={() => {}}><input aria-label="name" /><button type="button">OK</button></Sheet>);
+        const active = document.activeElement as HTMLElement;
+        expect(active.tagName).not.toBe('INPUT');
+        expect(active.getAttribute('tabindex')).toBe('-1');
+        expect(active.contains(document.body.querySelector('input'))).toBe(true);
     });
 });

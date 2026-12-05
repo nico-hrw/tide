@@ -78,7 +78,8 @@ export default function ReferenceEditPopover({ editor }: { editor: Editor | null
             className="fixed pointer-events-none"
             style={{ left: target.rect.left, top: target.rect.bottom, width: 0, height: 0 }}
         />
-        <Popover open onClose={close} anchor={anchor}>
+        {/* A form: stays open until saved, cancelled, Escape or a click outside (no auto-close). */}
+        <Popover open onClose={close} anchor={anchor} autoClose={false}>
         <div data-reference-popover style={{ width: WIDTH }}>
             <ReferenceForm
                 mode="edit"

@@ -2,6 +2,16 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Popover } from '../Popover';
+import type { Editor } from '@tiptap/react';
+import ReferenceEditPopover from '@/components/Editor/ReferenceEditPopover';
+
+vi.mock('@/store/useReferenceStore', () => ({
+    useReferenceStore: { getState: () => ({ updateReference: vi.fn(), removeReference: vi.fn(), addReference: vi.fn() }) },
+    getReferenceById: (id: string) => ({ id, term: 'Begriff', previewText: 'Text', color: 'blue', emoji: '', sourceNoteId: null }),
+}));
+vi.mock('@/components/Editor/ReferenceForm', () => ({
+    default: () => <form data-testid="reference-form"><input aria-label="definition" /></form>,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -76,5 +86,23 @@ describe('Popover placement', () => {
         expect(surface().style.maxHeight).toBe('calc(100vh - 16px)');
         expect(surface().style.overflowY).toBe('auto');
         expect(parseFloat(surface().style.top)).toBeGreaterThanOrEqual(8);
+    });
+});
+
+describe('ReferenceEditPopover', () => {
+    it('ist ein Formular ohne Auto-Close: Maus 10 s weit weg schließt es nicht', () => {
+        vi.useFakeTimers();
+        try {
+            render(<ReferenceEditPopover editor={{} as Editor} />);
+            act(() => {
+                window.dispatchEvent(new CustomEvent('tide:reference-edit', { detail: { id: 'r1', rect: { left: 10, top: 10, bottom: 20 } } }));
+            });
+            expect(document.querySelector('[data-testid="reference-form"]')).not.toBeNull();
+            act(() => { window.dispatchEvent(new PointerEvent('pointermove', { clientX: 1000, clientY: 700, pointerType: 'mouse' })); });
+            act(() => { vi.advanceTimersByTime(10000); });
+            expect(document.querySelector('[data-testid="reference-form"]')).not.toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

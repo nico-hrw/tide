@@ -79,7 +79,9 @@ export function Overlay({ open, onClose, children, closeOnBackdrop = true, backd
     if (!active || !container) return;
     if (!container.contains(document.activeElement)) {
       const first = container.querySelector<HTMLElement>(FOCUSABLE);
-      (first ?? container).focus({ preventScroll: true });
+      // A text field would raise the iOS keyboard on open: focus the layer instead.
+      const isField = first instanceof HTMLInputElement || first instanceof HTMLTextAreaElement || first instanceof HTMLSelectElement;
+      (first && !isField ? first : container).focus({ preventScroll: true });
     }
     return () => {
       const current = document.activeElement;
