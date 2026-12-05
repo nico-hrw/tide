@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { askConfirm, notifyError } from '@/lib/feedback';
-import { Users, ShieldAlert } from "lucide-react";
-import { ButtonDanger, Dialog, LoadingIndicator } from "@/components/UI/overlay";
+import { Users, ShieldAlert, X } from "lucide-react";
+import { ButtonDanger, LoadingIndicator, Popover } from "@/components/UI/overlay";
 import { apiFetch } from "@/lib/api";
 import Avatar from "@/components/Profile/Avatar";
 import { ShareOriginLabel, useItemGroupIds } from "@/components/Share/ShareOriginLabel";
@@ -33,6 +33,8 @@ export default function ShareManagementPanel({ fileId, onClose, isOwner, myPermi
     const [error, setError] = useState<string | null>(null);
     const [revokingId, setRevokingId] = useState<string | null>(null);
     const groupIds = useItemGroupIds(fileId);
+    const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+    const confirmingRef = useRef(false);
 
     useEffect(() => {
         loadShares();
@@ -58,7 +60,10 @@ export default function ShareManagementPanel({ fileId, onClose, isOwner, myPermi
     };
 
     const handleRevoke = async (userId: string) => {
-        if (!(await askConfirm({ title: 'Zugriff entfernen?', message: 'Der Nutzer kann die Notiz danach nicht mehr öffnen.', confirmLabel: 'Entfernen', tone: 'danger' }))) return;
+        confirmingRef.current = true;
+        const confirmed = await askConfirm({ title: 'Zugriff entfernen?', message: 'Der Nutzer kann die Notiz danach nicht mehr öffnen.', confirmLabel: 'Entfernen', tone: 'danger' });
+        confirmingRef.current = false;
+        if (!confirmed) return;
         setRevokingId(userId);
         try {
             const res = await apiFetch(`/api/v1/files/${fileId}/shares/${userId}`, {
@@ -94,16 +99,27 @@ export default function ShareManagementPanel({ fileId, onClose, isOwner, myPermi
         }
     };
 
+    // Same footprint and place as the former absolute panel (right 0 / top 12 of the relative header cell).
+    const handleClose = () => {
+        if (confirmingRef.current || revokingId !== null) return;
+        onClose();
+    };
+
     return (
-        <Dialog
-            open
-            onClose={onClose}
-            title="Geteilter Zugriff"
-            icon={<Users size={16} className="text-t2-accent" />}
-            size="sm"
-            isBusy={revokingId !== null}
-        >
-            <div>
+        <>
+            <span ref={setAnchor} aria-hidden className="pointer-events-none absolute right-0 top-[calc(3rem-8px)] h-0 w-88 max-w-[calc(100vw-2rem)]" />
+            <Popover open onClose={handleClose} anchor={anchor} autoClose={false}>
+        <div className="w-88 max-w-[calc(100vw-2rem)]">
+            <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
+                <div className="flex items-center gap-2 text-t2-ink font-semibold text-sm">
+                    <Users size={16} className="text-t2-accent" />
+                    <span>Geteilter Zugriff</span>
+                </div>
+                <button type="button" onClick={handleClose} aria-label="Schließen" className="p-1 rounded-full text-t2-ink-3 hover:bg-t2-hover hover:text-t2-ink-2 transition-colors">
+                    <X size={16} />
+                </button>
+            </div>
+            <div className="p-3 max-h-72 overflow-y-auto">
                 {loading ? (
                     <div className="py-8 flex items-center justify-center text-t2-ink-3">
                         <LoadingIndicator size="md" />
@@ -180,6 +196,8 @@ export default function ShareManagementPanel({ fileId, onClose, isOwner, myPermi
                     </div>
                 )}
             </div>
-        </Dialog>
+        </div>
+            </Popover>
+        </>
     );
 }

@@ -137,8 +137,9 @@ describe('CalendarShareDialog', () => {
         act(() => (document.querySelector('button[aria-label="Anna entfernen"]') as HTMLButtonElement).click());
         act(() => (button('Speichern') as HTMLButtonElement).click());
         await flush();
-        const busy = document.querySelector('button[aria-busy="true"]');
-        expect(busy?.querySelector('[role="status"][aria-label="Lädt"]')).not.toBeNull();
+        const busy = [...document.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('Speichern')) as HTMLButtonElement;
+        expect(busy.disabled).toBe(true);
+        expect(busy.querySelector('[role="status"][aria-label="Lädt"]')).not.toBeNull();
         await act(async () => finish({ done: 1, failed: 0, total: 1, events: [], pendingRevoke: [], persistFailed: false }));
         act(() => root.unmount());
     });

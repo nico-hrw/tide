@@ -36,7 +36,9 @@ describe('sharing dialogs on the shared overlay', () => {
         expect(document.querySelector('[role="dialog"]')).not.toBeNull();
         await typeInto(document.querySelector('input[type="email"]'), 'x@y.de');
         await click(buttonByText('Suchen'));
-        expect(showsLoading(document.querySelector('button[aria-busy="true"]'))).toBe(true);
+        const searchBtn = buttonByText('Suchen') as HTMLButtonElement;
+        expect(searchBtn.disabled).toBe(true);
+        expect(showsLoading(searchBtn)).toBe(true);
         await act(async () => searchGate.current!.resolve({ ok: true, status: 200, json: async () => [] }));
     });
 
@@ -46,7 +48,9 @@ describe('sharing dialogs on the shared overlay', () => {
         const revoke = buttonByText('Entfernen');
         expect(isDanger(revoke)).toBe(true);
         await click(revoke);
-        expect(showsLoading(buttonByText('Entfernen') ?? document.querySelector('button[aria-busy="true"]'))).toBe(true);
+        const busy = buttonByText('Entfernen') as HTMLButtonElement;
+        expect(busy.disabled).toBe(true);
+        expect(showsLoading(busy)).toBe(true);
         await act(async () => deleteGate.current!.resolve({ ok: true, status: 200, json: async () => ({}) }));
     });
 

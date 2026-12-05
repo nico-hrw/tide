@@ -33,7 +33,9 @@ describe('security dialogs on the shared overlay', () => {
         );
         await typeInto(document.querySelector('input[aria-label="Passwort"]'), 'abc');
         await submit(document.querySelector('form'));
-        expect(showsLoading(document.querySelector('button[type="submit"]'))).toBe(true);
+        const unlock = document.querySelector('button[type="submit"]') as HTMLButtonElement;
+        expect(unlock.disabled).toBe(true);
+        expect(showsLoading(unlock)).toBe(true);
         await act(async () => d.resolve(true));
     });
 
@@ -47,7 +49,9 @@ describe('security dialogs on the shared overlay', () => {
         await click(buttonByText('Weiter'));
         await typeInto(document.querySelector('input[placeholder^="PIN erneut"]'), 'new');
         await click(buttonByText('Speichern'));
-        expect(showsLoading(buttonByText('Speichern') ?? document.querySelector('button[aria-busy="true"]'))).toBe(true);
+        const save = buttonByText('Speichern') as HTMLButtonElement;
+        expect(save.disabled).toBe(true);
+        expect(showsLoading(save)).toBe(true);
         await act(async () => d.resolve());
     });
 
