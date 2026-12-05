@@ -12,6 +12,9 @@ export const AUTO_CLOSE = {
   speedTowardDivisor: 300,
 } as const;
 
+/** Longest time step per frame; a hidden tab must not drain both timers in one step. */
+const MAX_DT_S = 0.1;
+
 /** Re-render only when a displayed value moved by more than this fraction. */
 const RENDER_EPSILON = 0.002;
 
@@ -92,7 +95,7 @@ export function useAutoClose({
     const onMove = (e: PointerEvent) => { pointer = { x: e.clientX, y: e.clientY }; };
 
     const tick = (now: number) => {
-      const dt = Math.max(0, (now - last) / 1000);
+      const dt = Math.min(MAX_DT_S, Math.max(0, (now - last) / 1000));
       last = now;
       const el = targetRef.current;
       // Without a known pointer position, treat it as just outside the near zone.

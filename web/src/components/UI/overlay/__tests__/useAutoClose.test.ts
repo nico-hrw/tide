@@ -40,6 +40,52 @@ describe('stepAutoClose', () => {
         expect(s.C).toBe(AUTO_CLOSE.graceS);
     });
 
+    it('schnellere Bewegung bei gleichem Abstand leert R stärker', () => {
+        const slow = createAutoCloseState(6);
+        const fast = createAutoCloseState(6);
+        stepAutoClose(slow, 0.1, 100, 100);
+        stepAutoClose(fast, 0.1, 100, 3000);
+        expect(fast.R).toBeLessThan(slow.R);
+    });
+
+    it('größerer Abstand bei gleicher Geschwindigkeit leert R stärker', () => {
+        const near = createAutoCloseState(6);
+        const far = createAutoCloseState(6);
+        stepAutoClose(near, 0.1, 50, 500);
+        stepAutoClose(far, 0.1, 800, 500);
+        expect(far.R).toBeLessThan(near.R);
+    });
+
+    it('R wird beim Zurückkehren auf C begrenzt', () => {
+        const s = createAutoCloseState(6);
+        s.C = 2;
+        stepAutoClose(s, 0.1, 100, -3000);
+        expect(s.R).toBeLessThanOrEqual(s.C);
+    });
+
+    it('gibt true zurück, wenn R oder C 0 erreicht, sonst false', () => {
+        const a = createAutoCloseState(6);
+        expect(stepAutoClose(a, 0.1, 100, 0)).toBe(false);
+        const r = createAutoCloseState(6);
+        r.R = 0.05;
+        expect(stepAutoClose(r, 0.1, 100, 0)).toBe(true);
+        const c = createAutoCloseState(6);
+        c.C = 0.05;
+        expect(stepAutoClose(c, 0.1, 100, -3000)).toBe(true);
+    });
+
+    it('C ist der erste Timer, der schließt: Schließzeit entspricht der Basis', () => {
+        const s = createAutoCloseState(6);
+        let t = 0;
+        let closed = false;
+        while (!closed && t < 10) {
+            closed = stepAutoClose(s, 0.01, 1000, -600);
+            t += 0.01;
+        }
+        expect(closed).toBe(true);
+        expect(t).toBeCloseTo(6, 1);
+    });
+
     it('R wird auf C begrenzt und C läuft in Echtzeit ab', () => {
         const s = createAutoCloseState(6);
         stepAutoClose(s, 1, 100, 0);
@@ -83,6 +129,27 @@ describe('useAutoClose', () => {
         expect(onClose).toHaveBeenCalledTimes(1);
         act(() => { vi.advanceTimersByTime(3000); });
         expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('räumt beim Unmount Listener und Animation-Frame auf', () => {
+        const remove = vi.spyOn(window, 'removeEventListener');
+        const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame');
+        render(true, vi.fn());
+        act(() => { root!.unmount(); });
+        root = null;
+        expect(remove.mock.calls.some(([type]) => type === 'pointermove')).toBe(true);
+        expect(cancel).toHaveBeenCalled();
+        remove.mockRestore();
+        cancel.mockRestore();
+    });
+
+    it('enabled auf false stoppt onClose', () => {
+        const onClose = vi.fn();
+        render(true, onClose);
+        act(() => { vi.advanceTimersByTime(2000); });
+        act(() => { root!.render(React.createElement(Probe, { enabled: false, onClose })); });
+        act(() => { vi.advanceTimersByTime(10000); });
+        expect(onClose).not.toHaveBeenCalled();
     });
 
     it('ruft onClose nicht auf, solange enabled false ist', () => {

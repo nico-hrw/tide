@@ -68,7 +68,7 @@ export function Dialog({
         }}
       >
         {autoClose && (
-          <div className="absolute" style={{ top: 8, right: 8 }}>
+          <div className="absolute" style={{ top: 6, right: 6 }}>
             <CloseRing remaining={timer.remaining} ceiling={timer.ceiling} />
           </div>
         )}
