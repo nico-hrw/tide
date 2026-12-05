@@ -69,6 +69,24 @@ export const DT = {
         border: (isDark = false) => isDark ? '#27272a' : '#e5e7eb',
     },
 
+    // Overlay system (Dialog, Popover, buttons). Danger colors live in globals.css (light + dark).
+    overlay: {
+        backdrop: 'color-mix(in srgb, var(--t2-ink) 20%, transparent)',
+        radius: 'var(--radius-modal, 24px)',
+        shadow: 'var(--shadow-modal)',
+        surface: 'var(--t2-surface)',
+        border: 'var(--t2-line)',
+        padding: { head: '24px 24px 8px', body: '8px 24px', foot: '16px 24px 24px' },
+        titleSize: '22px',
+        descriptionSize: '14px',
+        bodySize: '14px',
+        danger: {
+            bg: 'var(--overlay-danger-bg)',
+            hover: 'var(--overlay-danger-hover)',
+            text: 'var(--overlay-danger-text)',
+        },
+    },
+
     // Colors & Typography tokens (Figma Design System)
     foreground: '#111827',
     textBody: '#2c2c2c',

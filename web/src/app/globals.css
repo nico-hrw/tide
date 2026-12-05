@@ -135,6 +135,9 @@
   --t2-blue: var(--t2-accent);
   --t2-now: #E5484D;
   --t2-late: #C4443F;
+  --overlay-danger-bg: #B42318;
+  --overlay-danger-hover: #912018;
+  --overlay-danger-text: #FFFFFF;
   --t2-stage: #EDEDF0;
   --t2-r: 10px;
   --t2-r-lg: 14px;
@@ -224,6 +227,9 @@
   --t2-blue: var(--t2-accent);
   --t2-now: #FF6369;
   --t2-late: #F0777A;
+  --overlay-danger-bg: #F04438;
+  --overlay-danger-hover: #F97066;
+  --overlay-danger-text: #0B0B0D;
   --t2-stage: #050506;
 
   --background: var(--t2-bg);
