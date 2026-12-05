@@ -139,7 +139,7 @@ Die meisten Popups schließen sich von selbst, wenn die Maus weg ist. Sichtbar i
 3. **Pause:** Liegt die Maus nah am Popup (`d ≤ 24 px`), laufen R und C nicht weiter.
 4. **Hover-Gnade:** Liegt die Maus auf dem Popup und ist C kleiner als 0,75 s, wird C auf 0,75 s gesetzt. R kann sich dann bis 0,75 s wieder aufladen.
 
-**Anzeige:** Der Ring zeigt R an, geteilt durch die Basis von 6 s. C ist nicht sichtbar.
+**Anzeige:** Der Ring zeigt R, geteilt durch die Basis von 6 s, als gefüllten Bogen. C wird indirekt sichtbar: Der Bogen kann nie über C hinaus gefüllt werden. Der Bereich über C bleibt leer und wird als gestrichelte Spur gezeichnet. Fällt C, schrumpft die Spur sichtbar, bevor R selbst leer ist.
 
 **Schließen:** Wenn R auf 0 fällt, schließt das Popup. Das Warn-Dreieck läuft genauso ab.
 
