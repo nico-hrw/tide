@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, Trash2, X } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
+import { ButtonDanger, ButtonPrimary, ButtonSecondary, Dialog } from '@/components/UI/overlay';
 import {
     createMailRule,
     deleteMailRule,
@@ -29,6 +30,7 @@ interface MailRuleModalProps {
     onSaved: () => void;
 }
 
+const FORM_ID = 'mail-rule-form';
 const COLORS = ['#6366F1', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#EC4899'];
 const HIGHLIGHT_COLORS = ['#FACC15', '#FB923C', '#F87171', '#34D399', '#60A5FA', '#C084FC'];
 const field = 'w-full rounded-lg border border-t2-line bg-t2-sub px-3 py-1.5 text-sm text-t2-ink outline-none focus:border-t2-ink-3';
@@ -45,6 +47,7 @@ export default function MailRuleModal({ open, rule, accounts, onClose, onSaved }
     const [testing, setTesting] = useState(false);
     const [testResult, setTestResult] = useState<MailRuleTestResult | null>(null);
     const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [notifyHint, setNotifyHint] = useState<string | null>(null);
 
@@ -129,6 +132,7 @@ export default function MailRuleModal({ open, rule, accounts, onClose, onSaved }
     const remove = async () => {
         if (!rule) return;
         setSaving(true);
+        setDeleting(true);
         try {
             await deleteMailRule(rule.id);
             onSaved();
@@ -137,21 +141,39 @@ export default function MailRuleModal({ open, rule, accounts, onClose, onSaved }
             setError(err instanceof Error ? err.message : 'Regel konnte nicht gelöscht werden');
         } finally {
             setSaving(false);
+            setDeleting(false);
         }
     };
 
     const hl = actions.highlight;
     const hlChoice = hl ? (hl.until_read ? 'read' : String(hl.hours ?? 24)) : '';
 
-    return (
-        <div className="fixed inset-0 z-[900] flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true" aria-label="Regel">
-            <div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-2xl border border-t2-line bg-t2-surface shadow-2xl">
-                <div className="flex items-center justify-between border-b border-t2-line-soft px-5 py-3.5">
-                    <h2 className="text-sm font-semibold text-t2-ink">{rule ? 'Regel bearbeiten' : 'Neue Regel'}</h2>
-                    <button type="button" aria-label="Schließen" onClick={onClose} className="rounded-lg p-1.5 text-t2-ink-3 hover:bg-t2-hover cursor-pointer"><X size={16} /></button>
-                </div>
+    const footer = (
+        <div className="flex w-full items-center justify-between gap-2">
+            <div>
+                {rule && (
+                    <ButtonDanger onClick={() => void remove()} busy={deleting} disabled={saving}>
+                        <span className="flex items-center gap-1"><Trash2 size={13} /> Löschen</span>
+                    </ButtonDanger>
+                )}
+            </div>
+            <div className="flex items-center gap-2">
+                <ButtonSecondary onClick={onClose} disabled={saving}>Abbrechen</ButtonSecondary>
+                <ButtonPrimary type="submit" form={FORM_ID} busy={saving && !deleting} disabled={saving}>Speichern</ButtonPrimary>
+            </div>
+        </div>
+    );
 
-                <form onSubmit={save} className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+    return (
+        <Dialog
+            open={open}
+            onClose={onClose}
+            title={rule ? 'Regel bearbeiten' : 'Neue Regel'}
+            size="lg"
+            isBusy={saving}
+            footer={footer}
+        >
+                <form id={FORM_ID} onSubmit={save} className="space-y-5">
                     <div className="grid grid-cols-[1fr_auto] items-end gap-3">
                         <div>
                             <label className="mb-1 block text-xs font-medium text-t2-ink-2">Name</label>
@@ -185,9 +207,7 @@ export default function MailRuleModal({ open, rule, accounts, onClose, onSaved }
                         <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-t2-ink-3">Wenn</h3>
                         <RuleBuilder value={expr} onChange={(next) => { setExpr(next); setTestResult(null); }} />
                         <div className="mt-2 flex items-center gap-3">
-                            <button type="button" onClick={() => void runTest()} disabled={testing} className="flex items-center gap-1.5 rounded-lg border border-t2-line px-2.5 py-1 text-xs font-medium text-t2-ink-2 hover:bg-t2-hover disabled:opacity-50 cursor-pointer">
-                                {testing && <Loader2 size={12} className="animate-spin" />} An letzten Mails testen
-                            </button>
+                            <ButtonSecondary onClick={() => void runTest()} busy={testing}>An letzten Mails testen</ButtonSecondary>
                             {testResult && (
                                 <span className="text-xs text-t2-ink-2">
                                     {testResult.matched} von {testResult.checked} Mails passen
@@ -283,7 +303,7 @@ export default function MailRuleModal({ open, rule, accounts, onClose, onSaved }
                             )}
                         </div>
 
-                        {notifyHint && <p className="text-[11px] text-amber-600">{notifyHint}</p>}
+                        {notifyHint && <p className="text-[11px] text-t2-ink-2">{notifyHint}</p>}
                         {actions.notify && <p className="text-[11px] text-t2-ink-3">Die Benachrichtigung kommt, solange Tide (oder die Android-App) geöffnet ist. Einen Push bei geschlossener App gibt es noch nicht.</p>}
                         <label className="flex items-center gap-2 text-xs text-t2-ink-2 cursor-pointer">
                             <input type="checkbox" checked={stop} onChange={(e) => setStop(e.target.checked)} /> Danach keine weiteren Regeln mehr prüfen
@@ -295,25 +315,8 @@ export default function MailRuleModal({ open, rule, accounts, onClose, onSaved }
                     <p className="rounded-lg bg-t2-sub px-3 py-2 text-xs leading-relaxed text-t2-ink-2">{summary}</p>
                     <p className="text-[11px] text-t2-ink-3">Regeln laufen bei neuen Mails im Posteingang. Auf vorhandene Mails kannst du sie in der Regelliste von Hand anwenden.</p>
 
-                    {error && <div role="alert" className="rounded-lg bg-red-500/15 px-3 py-2 text-xs text-red-500">{error}</div>}
-
-                    <div className="flex items-center justify-between pt-1">
-                        <div>
-                            {rule && (
-                                <button type="button" onClick={() => void remove()} disabled={saving} className="flex items-center gap-1 rounded-lg border border-red-500/30 px-3 py-1.5 text-xs font-medium text-red-500 hover:bg-red-500/10 cursor-pointer">
-                                    <Trash2 size={13} /> Löschen
-                                </button>
-                            )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <button type="button" onClick={onClose} className="rounded-lg px-3 py-1.5 text-xs font-medium text-t2-ink-2 hover:bg-t2-hover cursor-pointer">Abbrechen</button>
-                            <button type="submit" disabled={saving} className="flex items-center gap-1.5 rounded-lg bg-t2-ink px-4 py-1.5 text-xs font-medium text-t2-surface hover:opacity-90 disabled:opacity-50 cursor-pointer">
-                                {saving && <Loader2 size={13} className="animate-spin" />} Speichern
-                            </button>
-                        </div>
-                    </div>
+                    {error && <div role="alert" className="rounded-lg bg-t2-sub px-3 py-2 text-xs text-t2-late">{error}</div>}
                 </form>
-            </div>
-        </div>
+        </Dialog>
     );
 }

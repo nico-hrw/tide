@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronDown, X, Eye, Edit3, Share2, Link2, Check, Loader2, Variable, Search, Plus } from "lucide-react";
+import { ChevronDown, Eye, Edit3, Share2, Link2, Check, Variable, Search, Plus } from "lucide-react";
+import { ButtonPrimary, ButtonSecondary, Dialog, LoadingIndicator } from "@/components/UI/overlay";
 import { askConfirm, notifyError } from '@/lib/feedback';
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import * as Y from "yjs";
 import { apiFetch } from "@/lib/api";
 import { useDataStore } from "@/store/useDataStore";
@@ -69,7 +70,6 @@ export default function ShareModal({
     groups
 }: ShareModalProps) {
     const t = useT();
-    const dialogRef = useRef<HTMLDivElement>(null);
     const groupIds = useItemGroupIds(fileId);
     const groupTitles = Object.fromEntries((groups ?? []).map((g) => [g.id, g.title]));
     const [contacts, setContacts] = useState<Contact[]>([]);
@@ -104,23 +104,6 @@ export default function ShareModal({
     const [usedGlobals, setUsedGlobals] = useState<{ defs: Definition[]; names: string[] }>({ defs: [], names: [] });
     const [pendingShareContact, setPendingShareContact] = useState<Contact | null>(null);
     const [includeVariables, setIncludeVariables] = useState(true);
-
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape") {
-                onClose();
-            }
-        };
-        window.addEventListener("keydown", handleKeyDown);
-
-        const originalOverflow = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-
-        return () => {
-            window.removeEventListener("keydown", handleKeyDown);
-            document.body.style.overflow = originalOverflow;
-        };
-    }, [onClose]);
 
     const loadExistingShares = useCallback(async () => {
         if (callerPermission !== 'owner') return;
@@ -537,33 +520,28 @@ export default function ShareModal({
         }
     };
 
-    return (
-        <div className="fixed inset-0 bg-[color-mix(in_srgb,var(--t2-ink)_20%,transparent)] flex items-center justify-center z-50 p-4 animate-in fade-in duration-200" onClick={onClose}>
-            <div
-                ref={dialogRef}
-                className="bg-t2-surface  border border-t2-line  rounded-[20px] shadow-[0px_24px_64px_rgba(17,24,39,0.16)] max-w-[540px] w-full relative overflow-hidden animate-in zoom-in-95 duration-150"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="share-modal-title"
-                onClick={(e) => e.stopPropagation()}
-            >
-                {/* Header */}
-                <div className="px-5 pt-4 pb-3 flex items-center justify-between">
-                    <div>
-                        <h2 id="share-modal-title" className="text-[15px] font-medium text-t2-ink truncate max-w-[380px]">{t('share.title', { name: fileName })}</h2>
-                    </div>
-                    <button
-                        onClick={onClose}
-                        className="h-8 w-8 rounded-full hover:bg-t2-sub flex items-center justify-center text-t2-ink-2 transition-colors"
-                        aria-label="Schließen"
-                    >
-                        <X size={18} />
-                    </button>
-                </div>
+    const footer = pendingShareContact ? (
+        <>
+            <ButtonSecondary disabled={sharing} onClick={() => setPendingShareContact(null)}>Abbrechen</ButtonSecondary>
+            <ButtonPrimary busy={sharing} onClick={() => executeShare(pendingShareContact)}>Teilen</ButtonPrimary>
+        </>
+    ) : (
+        <ButtonPrimary onClick={onClose} disabled={sharing}>{t('share.done')}</ButtonPrimary>
+    );
 
-                <div className="max-h-[520px] overflow-y-auto">
+    return (
+        <Dialog
+            open
+            onClose={onClose}
+            title={t('share.title', { name: fileName })}
+            size="md"
+            isBusy={sharing}
+            footer={footer}
+        >
+            <div>
+                <div>
                     {pendingShareContact ? (
-                        <div className="p-6 space-y-4">
+                        <div className="space-y-4">
                             <div className="flex items-start gap-2.5">
                                 <div className="w-8 h-8 rounded-[10px] bg-t2-sub border border-t2-line flex items-center justify-center text-t2-ink shrink-0">
                                     <Variable size={16} />
@@ -646,31 +624,11 @@ export default function ShareModal({
                                     </div>
                                 </div>
                             </div>
-
-                            <div className="flex items-center justify-end gap-2 pt-2">
-                                <button
-                                    type="button"
-                                    disabled={sharing}
-                                    onClick={() => setPendingShareContact(null)}
-                                    className="px-3.5 py-2 rounded-[10px] text-xs font-semibold bg-t2-sub hover:bg-t2-hover text-t2-ink border border-t2-line transition-colors disabled:opacity-50"
-                                >
-                                    Abbrechen
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={sharing}
-                                    onClick={() => executeShare(pendingShareContact)}
-                                    className="px-4 py-2 rounded-[10px] text-xs font-semibold bg-t2-accent text-t2-accent-ink hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-1.5"
-                                >
-                                    {sharing && <Loader2 size={13} className="animate-spin" />}
-                                    <span>Teilen</span>
-                                </button>
-                            </div>
                         </div>
                     ) : (
                     <>
                     {/* Add people: search by name or e-mail (contacts below act as suggestions) */}
-                    <div className="px-5 pt-1 pb-2">
+                    <div className="pt-1 pb-2">
                         <div className="flex gap-2">
                             <div className="flex-1 flex items-center gap-2 h-9 px-3 rounded-[10px] bg-t2-sub text-t2-ink-2 focus-within:ring-2 focus-within:ring-t2-accent">
                                 <Search size={14} aria-hidden="true" className="shrink-0" />
@@ -684,13 +642,9 @@ export default function ShareModal({
                                 />
                             </div>
                             {customEmail.trim() && (
-                                <button
-                                    onClick={handleSearchEmail}
-                                    disabled={loading}
-                                    className="h-9 px-3.5 rounded-[10px] bg-t2-ink text-t2-surface text-xs font-semibold disabled:opacity-50 shrink-0"
-                                >
-                                    {loading ? '...' : 'Suchen'}
-                                </button>
+                                <ButtonPrimary onClick={handleSearchEmail} busy={loading} className="shrink-0">
+                                    Suchen
+                                </ButtonPrimary>
                             )}
                         </div>
                         {searchResult && (
@@ -709,12 +663,12 @@ export default function ShareModal({
 
                     {/* People with access: owner sees rights menus, origin line for everyone listed */}
                     {callerPermission === 'owner' && existingShares.length > 0 && (
-                        <div className="px-5 py-2">
+                        <div className="py-2">
                             <div className="flex items-center justify-between mb-1">
                                 <h3 className="text-[11px] font-medium text-t2-ink-3">
                                     {t('share.people')} ({existingShares.length})
                                 </h3>
-                                {loadingShares && <Loader2 size={12} className="animate-spin text-t2-ink-3" />}
+                                {loadingShares && <span className="text-t2-ink-3"><LoadingIndicator size="xs" /></span>}
                             </div>
                             <SharePeopleList
                                 fileId={fileId}
@@ -732,7 +686,7 @@ export default function ShareModal({
 
                     {/* Contacts as suggestions */}
                     {contacts.length > 0 && (
-                        <div className="px-5 py-2">
+                        <div className="py-2">
                             <h3 className="text-[11px] font-medium text-t2-ink-3 mb-1">Vorschläge aus deinen Kontakten</h3>
                             <div>
                                 {contacts.map(contact => (
@@ -750,7 +704,7 @@ export default function ShareModal({
                                             <p className="text-[11px] text-t2-ink-3 truncate">{contact.email}</p>
                                         </div>
                                         {sharedContactId === contact.id ? (
-                                            <Check size={15} className="text-emerald-500 shrink-0" />
+                                            sharing ? <LoadingIndicator size="xs" /> : <Check size={15} className="text-t2-ink shrink-0" />
                                         ) : (
                                             <span className="text-xs text-t2-ink-2 flex items-center gap-1 shrink-0 pr-1"><Plus size={13} aria-hidden="true" />Hinzufügen</span>
                                         )}
@@ -762,7 +716,7 @@ export default function ShareModal({
 
                     {/* Linked Files & Dependencies Section */}
                     {dependencies.length > 0 && (
-                        <div className="px-5 py-2">
+                        <div className="py-2">
                             <div className="flex items-center justify-between mb-1">
                                 <h4 className="text-[11px] font-medium text-t2-ink-3 flex items-center gap-1.5">
                                     <Link2 size={12} />
@@ -804,7 +758,7 @@ export default function ShareModal({
                     )}
 
                     {/* Permission for new invites: coloured segments */}
-                    <div className="px-5 pt-2 pb-4">
+                    <div className="pt-2 pb-4">
                         <h3 className="text-[11px] font-medium text-t2-ink-3 mb-1.5">{t('share.newPermission')}</h3>
                         <div className="flex gap-1 p-0.5 rounded-[10px] bg-t2-sub" role="radiogroup" aria-label={t('share.newPermission')}>
                             {([
@@ -870,18 +824,7 @@ export default function ShareModal({
                     </>
                     )}
                 </div>
-                {!pendingShareContact && (
-                    <div className="px-5 pb-4 pt-1 flex justify-end">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="h-9 px-4 rounded-[10px] bg-t2-ink text-t2-surface font-medium text-xs hover:opacity-90 transition-opacity"
-                        >
-                            {t('share.done')}
-                        </button>
-                    </div>
-                )}
             </div>
-        </div>
+        </Dialog>
     );
 }

@@ -1,21 +1,17 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { askConfirm } from '@/lib/feedback';
-import { 
-    Shield, 
-    Lock, 
-    Key, 
-    Mail, 
-    Check, 
-    X, 
-    AlertTriangle, 
-    Trash2, 
-    RefreshCw,
+import {
+    Shield,
+    Check,
+    AlertTriangle,
+    Trash2,
     CheckCircle2,
     ArrowRight,
     ArrowLeft
 } from 'lucide-react';
+import { ButtonDanger, ButtonPrimary, ButtonSecondary, Dialog } from '@/components/UI/overlay';
 import { 
     ItemSecuritySettings, 
     generateSalt, 
@@ -89,28 +85,7 @@ export default function SecuritySettingsModal({
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
-
-    // Escape key listener & body scroll lock
-    useEffect(() => {
-        if (!isOpen) return;
-
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                onClose();
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
-        const originalOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-
-        return () => {
-            window.removeEventListener('keydown', handleKeyDown);
-            document.body.style.overflow = originalOverflow;
-        };
-    }, [isOpen, onClose]);
-
-    if (!isOpen) return null;
+    const [isRemoving, setIsRemoving] = useState(false);
 
     const handleFirstPinSubmit = (e?: React.FormEvent) => {
         if (e) e.preventDefault();
@@ -190,6 +165,7 @@ export default function SecuritySettingsModal({
         }
 
         setIsSaving(true);
+        setIsRemoving(true);
         try {
             await onSaveSettings(null);
             lockItem(item.id);
@@ -201,6 +177,7 @@ export default function SecuritySettingsModal({
             setErrorMessage(e.message || 'Fehler beim Entfernen des Schutzes.');
         } finally {
             setIsSaving(false);
+            setIsRemoving(false);
         }
     };
 
@@ -263,49 +240,50 @@ export default function SecuritySettingsModal({
     const isMatch = confirmPin.length > 0 && confirmPin === firstPin;
     const isMismatch = confirmPin.length > 0 && confirmPin !== firstPin;
 
-    return (
-        <div 
-            onClick={onClose}
-            className="fixed inset-0 z-[250] flex items-center justify-center p-4 bg-[color-mix(in_srgb,var(--t2-ink)_20%,transparent)] animate-in fade-in duration-200"
-        >
-            <div 
-                className="w-full max-w-md rounded-[24px] shadow-[0px_24px_64px_rgba(17,24,39,0.16)] border border-t2-line  bg-t2-surface  overflow-hidden p-6 animate-in zoom-in-95 duration-150 flex flex-col gap-4"
-                onClick={(e) => e.stopPropagation()}
-            >
-                {/* Header */}
-                <div className="flex justify-between items-center border-b border-t2-line  pb-3">
-                    <div className="flex items-center gap-3">
-                        <div className="h-[40px] w-[40px] rounded-[12px] bg-t2-hover  border border-t2-line  flex items-center justify-center text-t2-ink ">
-                            <Shield size={18} />
-                        </div>
-                        <div>
-                            <h2 className="text-[15px] font-bold text-t2-ink ">
-                                {isCurrentlyProtected ? 'Sicherheit & PIN verwalten' : 'PIN-Schutz aktivieren'}
-                            </h2>
-                            <p className="text-[12px] text-t2-ink-2  truncate max-w-[240px]">
-                                {item.title}
-                            </p>
-                        </div>
-                    </div>
-                    <button 
-                        type="button"
-                        onClick={onClose}
-                        className="h-[44px] w-[44px] rounded-[12px] bg-t2-sub hover:bg-t2-hover   border border-t2-line  flex items-center justify-center text-t2-ink  cursor-pointer transition-colors"
-                        aria-label="Schließen"
-                    >
-                        <X size={18} />
-                    </button>
-                </div>
+    const recoveryBusy = recoveryStep === 'sending' || recoveryStep === 'verifying';
 
+    const footer = (
+        <div className="flex w-full items-center justify-between gap-2">
+            {isCurrentlyProtected ? (
+                <ButtonDanger onClick={handleRemoveProtection} busy={isRemoving} disabled={isSaving}>
+                    <span className="flex items-center gap-1.5"><Trash2 size={15} /> Schutz entfernen</span>
+                </ButtonDanger>
+            ) : <div />}
+
+            <div className="flex items-center gap-2">
+                <ButtonSecondary onClick={onClose} disabled={isSaving}>Abbrechen</ButtonSecondary>
+                <ButtonPrimary
+                    onClick={handleSavePin}
+                    busy={isSaving && !isRemoving}
+                    disabled={isSaving || (pinStep === 'confirm' && (!isMatch || isMismatch))}
+                >
+                    <span className="flex items-center gap-2"><Check size={15} /> Speichern</span>
+                </ButtonPrimary>
+            </div>
+        </div>
+    );
+
+    return (
+        <Dialog
+            open={isOpen}
+            onClose={onClose}
+            title={isCurrentlyProtected ? 'Sicherheit & PIN verwalten' : 'PIN-Schutz aktivieren'}
+            description={<span className="block truncate">{item.title}</span>}
+            icon={<Shield size={18} />}
+            size="md"
+            isBusy={isSaving || recoveryBusy}
+            footer={footer}
+            bodyClassName="flex flex-col gap-4"
+        >
                 {/* Notifications */}
                 {errorMessage && (
-                    <div className="p-3 rounded-[12px] bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
+                    <div className="p-3 rounded-[12px] bg-t2-sub border border-t2-line text-t2-late text-xs flex items-center gap-2">
                         <AlertTriangle size={15} className="shrink-0" />
                         <span>{errorMessage}</span>
                     </div>
                 )}
                 {successMessage && (
-                    <div className="p-3 rounded-[12px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
+                    <div className="p-3 rounded-[12px] bg-t2-sub border border-t2-line text-t2-ink text-xs flex items-center gap-2">
                         <CheckCircle2 size={15} className="shrink-0" />
                         <span>{successMessage}</span>
                     </div>
@@ -339,7 +317,7 @@ export default function SecuritySettingsModal({
                     )}
 
                     {/* Recovery Flow Banner */}
-                    {recoveryStep === 'code_sent' && (
+                    {(recoveryStep === 'code_sent' || recoveryStep === 'verifying') && (
                         <div className="p-3.5 rounded-[12px] bg-t2-sub  border border-t2-line  space-y-2.5">
                             <p className="text-xs text-t2-ink  font-medium">{recoveryMessage}</p>
                             <div className="flex gap-2">
@@ -351,13 +329,9 @@ export default function SecuritySettingsModal({
                                     placeholder="6-stelliger Code..."
                                     className="flex-1 h-[40px] px-3 rounded-[8px] border border-t2-line  bg-t2-surface  text-xs font-mono text-center text-t2-ink  focus:outline-none focus:ring-2 focus:ring-t2-accent focus:ring-offset-2"
                                 />
-                                <button
-                                    type="button"
-                                    onClick={handleVerifyRecoveryOtp}
-                                    className="bg-t2-accent hover:opacity-90 text-t2-accent-ink rounded-[8px] h-[40px] px-3.5 font-semibold text-xs transition-colors"
-                                >
+                                <ButtonPrimary onClick={handleVerifyRecoveryOtp} busy={recoveryStep === 'verifying'}>
                                     Prüfen
-                                </button>
+                                </ButtonPrimary>
                             </div>
                         </div>
                     )}
@@ -390,15 +364,9 @@ export default function SecuritySettingsModal({
                                     placeholder="PIN / Passwort eingeben..."
                                     className="flex-1 h-[42px] px-3.5 rounded-[8px] border border-t2-line  bg-t2-surface  text-xs text-t2-ink  focus:outline-none focus:ring-2 focus:ring-t2-accent focus:ring-offset-2 transition-colors"
                                 />
-                                <button
-                                    type="button"
-                                    onClick={handleFirstPinSubmit}
-                                    disabled={!firstPin.trim()}
-                                    className="h-[42px] px-4 rounded-[8px] bg-t2-accent hover:opacity-90 text-t2-accent-ink text-xs font-semibold disabled:opacity-50 transition-colors flex items-center gap-1.5"
-                                >
-                                    <span>Weiter</span>
-                                    <ArrowRight size={13} />
-                                </button>
+                                <ButtonPrimary onClick={() => handleFirstPinSubmit()} disabled={!firstPin.trim()}>
+                                    <span className="flex items-center gap-1.5">Weiter <ArrowRight size={13} /></span>
+                                </ButtonPrimary>
                             </div>
                         ) : (
                             <div className="relative">
@@ -410,19 +378,19 @@ export default function SecuritySettingsModal({
                                     onKeyDown={e => { if (e.key === 'Enter' && isMatch) handleSavePin(); }}
                                     placeholder="PIN erneut eingeben..."
                                     className={`w-full h-[42px] pl-3.5 pr-10 rounded-[8px] border text-xs text-t2-ink  focus:outline-none transition-colors ${
-                                        isMatch ? 'border-emerald-500 ring-2 ring-emerald-500/20 bg-emerald-500/5' :
-                                        isMismatch ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-500/5' :
+                                        isMatch ? 'border-t2-ink ring-2 ring-t2-line bg-t2-surface' :
+                                        isMismatch ? 'border-t2-late ring-2 ring-t2-line bg-t2-surface' :
                                         'border-t2-line  bg-t2-surface  focus:ring-2 focus:ring-t2-accent focus:ring-offset-2'
                                     }`}
                                 />
                                 <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
                                     {isMatch && (
-                                        <span title="PIN identisch" className="text-emerald-500 flex items-center gap-1 text-[11px] font-medium animate-in fade-in">
+                                        <span title="PIN identisch" className="text-t2-ink flex items-center gap-1 text-[11px] font-medium animate-in fade-in">
                                             <CheckCircle2 size={16} />
                                         </span>
                                     )}
                                     {isMismatch && (
-                                        <span title="PIN nicht identisch" className="text-rose-500 flex items-center gap-1 text-[11px] font-medium animate-in fade-in">
+                                        <span title="PIN nicht identisch" className="text-t2-late flex items-center gap-1 text-[11px] font-medium animate-in fade-in">
                                             <AlertTriangle size={16} />
                                         </span>
                                     )}
@@ -520,41 +488,6 @@ export default function SecuritySettingsModal({
                         <span>PIN auch für freigegebene Empfänger verlangen</span>
                     </label>
                 </div>
-
-                {/* Actions Footer */}
-                <div className="flex items-center justify-between pt-2 border-t border-t2-line ">
-                    {isCurrentlyProtected ? (
-                        <button
-                            type="button"
-                            onClick={handleRemoveProtection}
-                            disabled={isSaving}
-                            className="h-[44px] px-3 rounded-[8px] text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-[14px] font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
-                        >
-                            <Trash2 size={15} />
-                            <span>Schutz entfernen</span>
-                        </button>
-                    ) : <div />}
-
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="bg-t2-surface  text-t2-ink  border border-t2-line  rounded-[8px] h-[44px] px-4 font-semibold text-[14px] hover:bg-t2-sub  transition-colors"
-                        >
-                            Abbrechen
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handleSavePin}
-                            disabled={isSaving || (pinStep === 'confirm' && (!isMatch || isMismatch))}
-                            className="bg-t2-accent hover:opacity-90 text-t2-accent-ink rounded-[8px] h-[44px] px-4 font-semibold text-[14px] disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
-                        >
-                            {isSaving ? <RefreshCw size={15} className="animate-spin" /> : <Check size={15} />}
-                            <span>Speichern</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+        </Dialog>
     );
 }

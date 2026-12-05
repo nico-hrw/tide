@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, Rss, Trash2, X } from 'lucide-react';
-import DT from '@/lib/designTokens';
+import { Rss, Trash2 } from 'lucide-react';
+import { ButtonDanger, ButtonPrimary, ButtonSecondary, Dialog } from '@/components/UI/overlay';
 import {
     createMailFilter,
     deleteMailFilter,
@@ -22,6 +22,8 @@ interface MailFilterModalProps {
     onSaved: () => void;
 }
 
+const FORM_ID = 'mail-filter-form';
+
 const FILTER_COLORS = ['#6366F1', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#EC4899'];
 
 /** Saved search: the same condition builder as mail rules, without actions. */
@@ -34,6 +36,7 @@ export default function MailFilterModal({ open, filter, accounts, onClose, onSav
     const [showInFeed, setShowInFeed] = useState(true);
 
     const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
@@ -99,6 +102,7 @@ export default function MailFilterModal({ open, filter, accounts, onClose, onSav
     const handleDelete = async () => {
         if (!filter) return;
         setSaving(true);
+        setDeleting(true);
         setError(null);
         try {
             await deleteMailFilter(filter.id);
@@ -108,30 +112,38 @@ export default function MailFilterModal({ open, filter, accounts, onClose, onSav
             setError(err instanceof Error ? err.message : 'Löschen fehlgeschlagen');
         } finally {
             setSaving(false);
+            setDeleting(false);
         }
     };
 
-    return (
-        <div className="fixed inset-0 z-[900] flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
-            <div
-                className="flex max-h-[90vh] w-full max-w-xl flex-col border border-t2-line bg-t2-surface p-6 text-t2-ink shadow-xl"
-                style={{ borderRadius: DT.modal.radius }}
-            >
-                <div className="mb-4 flex items-center justify-between">
-                    <h2 className="text-base font-semibold">
-                        {filter ? 'Suche bearbeiten' : 'Neue Suche erstellen'}
-                    </h2>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="rounded-lg p-1.5 text-t2-ink-3 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
-                        aria-label="Schließen"
-                    >
-                        <X size={16} />
-                    </button>
-                </div>
+    const footer = (
+        <div className="flex w-full items-center justify-between gap-2">
+            <div>
+                {filter && (
+                    <ButtonDanger onClick={handleDelete} busy={deleting} disabled={saving}>
+                        <span className="flex items-center gap-1"><Trash2 size={13} /> Löschen</span>
+                    </ButtonDanger>
+                )}
+            </div>
+            <div className="flex items-center gap-2">
+                <ButtonSecondary onClick={onClose} disabled={saving}>Abbrechen</ButtonSecondary>
+                <ButtonPrimary type="submit" form={FORM_ID} busy={saving && !deleting} disabled={saving}>
+                    Speichern
+                </ButtonPrimary>
+            </div>
+        </div>
+    );
 
-                <form onSubmit={handleSave} className="flex min-h-0 flex-col gap-3.5 overflow-y-auto text-sm">
+    return (
+        <Dialog
+            open={open}
+            onClose={onClose}
+            title={filter ? 'Suche bearbeiten' : 'Neue Suche erstellen'}
+            size="lg"
+            isBusy={saving}
+            footer={footer}
+        >
+                <form id={FORM_ID} onSubmit={handleSave} className="flex min-h-0 flex-col gap-3.5 text-sm">
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className="mb-1 block text-xs font-medium text-t2-ink-2">Name der Suche</label>
@@ -214,41 +226,8 @@ export default function MailFilterModal({ open, filter, accounts, onClose, onSav
                         <Rss size={13} /> Im Aktivitäts-Feed anzeigen
                     </label>
 
-                    {error && <div className="rounded-lg bg-red-500/15 px-3 py-2 text-xs text-red-500">{error}</div>}
-
-                    <div className="flex items-center justify-between pt-2">
-                        <div>
-                            {filter && (
-                                <button
-                                    type="button"
-                                    onClick={handleDelete}
-                                    disabled={saving}
-                                    className="flex items-center gap-1 rounded-lg border border-red-500/30 px-3 py-1.5 text-xs font-medium text-red-500 hover:bg-red-500/10 cursor-pointer"
-                                >
-                                    <Trash2 size={13} /> Löschen
-                                </button>
-                            )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                className="rounded-lg px-3 py-1.5 text-xs font-medium text-t2-ink-2 hover:bg-t2-hover cursor-pointer"
-                            >
-                                Abbrechen
-                            </button>
-                            <button
-                                type="submit"
-                                disabled={saving}
-                                className="flex items-center gap-1.5 rounded-lg bg-t2-ink px-4 py-1.5 text-xs font-medium text-t2-surface hover:opacity-90 disabled:opacity-50 cursor-pointer"
-                            >
-                                {saving && <Loader2 size={13} className="animate-spin" />}
-                                Speichern
-                            </button>
-                        </div>
-                    </div>
+                    {error && <div className="rounded-lg bg-t2-sub px-3 py-2 text-xs text-t2-late">{error}</div>}
                 </form>
-            </div>
-        </div>
+        </Dialog>
     );
 }

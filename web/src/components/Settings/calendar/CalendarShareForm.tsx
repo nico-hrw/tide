@@ -2,7 +2,8 @@
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { Button, IconButton, Toggle } from '../ui/Controls';
+import { IconButton, Toggle } from '../ui/Controls';
+import { ButtonPrimary, ButtonSecondary } from '@/components/UI/overlay';
 import { useT } from '../useT';
 import { useDataStore } from '@/store/useDataStore';
 import { useCalendarShareStore } from '@/store/useCalendarShareStore';
@@ -20,15 +21,16 @@ export interface CalendarShareFormProps {
     group: { id: string; title: string };
     /** The stored rule as just loaded (the form is only mounted once the rules are loaded). */
     rule?: CalendarShareRule;
-    titleId: string;
     onClose: () => void;
+    /** Reports while a save or sync is in flight (the dialog then ignores Escape and backdrop clicks). */
+    onBusyChange?: (busy: boolean) => void;
 }
 
 /**
  * Body of the calendar share dialog (Mockup 4). Nothing is shared or revoked before the user confirms; then
  * the rule is stored and the shares of every own event of the calendar are brought in line, one after another.
  */
-export function CalendarShareForm({ group, rule, titleId, onClose }: CalendarShareFormProps) {
+export function CalendarShareForm({ group, rule, onClose, onBusyChange }: CalendarShareFormProps) {
     const t = useT();
     const listId = useId();
     const inputRef = useRef<HTMLInputElement>(null);
@@ -49,6 +51,7 @@ export function CalendarShareForm({ group, rule, titleId, onClose }: CalendarSha
     const [error, setError] = useState<string | null>(null);
     const [lastSync, setLastSync] = useState<SyncArgs | null>(null);
     const busy = submitting || progress !== null;
+    useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
 
     const showResult = (res: GroupSyncResult, args: SyncArgs) => {
         if (!mounted.current) {
@@ -175,13 +178,7 @@ export function CalendarShareForm({ group, rule, titleId, onClose }: CalendarSha
 
     return (
         <>
-            <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1">
-                    <h2 id={titleId} className="text-base font-semibold">{t('calShare.title', { name: group.title })}</h2>
-                    <p className="mt-1 text-[13px] text-t2-ink-2">{t(autoShareNew ? 'calShare.intro' : 'calShare.introNoAuto')}</p>
-                </div>
-                <IconButton label={t('calShare.close')} onClick={onClose}><X className="h-[15px] w-[15px]" /></IconButton>
-            </div>
+            <p className="text-[13px] text-t2-ink-2">{t(autoShareNew ? 'calShare.intro' : 'calShare.introNoAuto')}</p>
 
             <div>
                 <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.04em] text-t2-ink-3">{t('calShare.people')}</div>
@@ -262,10 +259,10 @@ export function CalendarShareForm({ group, rule, titleId, onClose }: CalendarSha
             {error && <p role="alert" className="text-[12.5px] text-t2-late">{error}</p>}
 
             <div className="flex justify-end gap-2">
-                <Button onClick={onClose}>{result ? t('calShare.close') : t('calShare.cancel')}</Button>
-                <Button variant="primary" disabled={busy || !dirty} onClick={() => void confirm()}>
+                <ButtonSecondary onClick={onClose}>{result ? t('calShare.close') : t('calShare.cancel')}</ButtonSecondary>
+                <ButtonPrimary busy={busy} disabled={!dirty} onClick={() => void confirm()}>
                     {rule ? t('calShare.save') : t('calShare.confirm')}
-                </Button>
+                </ButtonPrimary>
             </div>
         </>
     );

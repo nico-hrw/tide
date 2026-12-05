@@ -53,7 +53,7 @@ beforeEach(() => {
 describe('CalendarShareDialog', () => {
     it('shows no form and cannot confirm until the stored rule is loaded, then seeds from it', async () => {
         render();
-        expect(document.body.textContent).toContain('Freigaben werden geladen');
+        expect(document.querySelector('[role="status"][aria-label="Lädt"]')).not.toBeNull();
         expect(button('Teilen')?.disabled).toBe(true);
         expect(document.body.textContent).not.toContain('Anna');
         await act(async () => { release?.(); });
@@ -127,5 +127,19 @@ describe('CalendarShareDialog', () => {
         act(() => (button('Speichern') as HTMLButtonElement).click());
         await settle();
         expect(stored.g1?.pendingRevoke?.sort()).toEqual(['anna', 'carl']);
+    });
+
+    it('save shows LoadingIndicator in the primary button while the sync is pending (no delete action here)', async () => {
+        let finish!: (r: Awaited<ReturnType<typeof startGroupSync>>) => void;
+        vi.mocked(startGroupSync).mockReturnValueOnce(new Promise((r) => { finish = r; }));
+        const root = render();
+        await settle();
+        act(() => (document.querySelector('button[aria-label="Anna entfernen"]') as HTMLButtonElement).click());
+        act(() => (button('Speichern') as HTMLButtonElement).click());
+        await flush();
+        const busy = document.querySelector('button[aria-busy="true"]');
+        expect(busy?.querySelector('[role="status"][aria-label="Lädt"]')).not.toBeNull();
+        await act(async () => finish({ done: 1, failed: 0, total: 1, events: [], pendingRevoke: [], persistFailed: false }));
+        act(() => root.unmount());
     });
 });

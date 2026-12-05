@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, Trash2, X } from 'lucide-react';
-import DT from '@/lib/designTokens';
+import { CheckCircle2, Trash2 } from 'lucide-react';
+import { ButtonDanger, ButtonPrimary, ButtonSecondary, Dialog } from '@/components/UI/overlay';
 import {
     createMailAccount,
     deleteMailAccount,
@@ -27,6 +27,8 @@ const PROVIDER_PRESETS = [
     { id: 'fastmail', label: 'Fastmail', host: 'imap.fastmail.com', port: 993, tls: true },
 ] as const;
 
+const FORM_ID = 'mail-account-form';
+
 const COLOR_SWATCHES = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#06B6D4', '#6B7280'];
 
 export default function MailAccountModal({ open, account, onClose, onSaved }: MailAccountModalProps) {
@@ -44,6 +46,7 @@ export default function MailAccountModal({ open, account, onClose, onSaved }: Ma
     const [testing, setTesting] = useState(false);
     const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
     const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
@@ -166,6 +169,7 @@ export default function MailAccountModal({ open, account, onClose, onSaved }: Ma
     const handleDelete = async () => {
         if (!account) return;
         setSaving(true);
+        setDeleting(true);
         setError(null);
         try {
             await deleteMailAccount(account.id);
@@ -175,30 +179,45 @@ export default function MailAccountModal({ open, account, onClose, onSaved }: Ma
             setError(err instanceof Error ? err.message : 'Löschen fehlgeschlagen');
         } finally {
             setSaving(false);
+            setDeleting(false);
         }
     };
 
-    return (
-        <div className="fixed inset-0 z-[900] flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
-            <div
-                className="w-full max-w-lg border border-t2-line bg-t2-surface p-6 text-t2-ink shadow-xl"
-                style={{ borderRadius: DT.modal.radius }}
-            >
-                <div className="mb-4 flex items-center justify-between">
-                    <h2 className="text-base font-semibold">
-                        {account ? 'Postfach bearbeiten' : 'Postfach verbinden (IMAP)'}
-                    </h2>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="rounded-lg p-1.5 text-t2-ink-3 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
-                        aria-label="Schließen"
-                    >
-                        <X size={16} />
-                    </button>
-                </div>
+    const footer = (
+        <div className="flex w-full items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+                {account && (
+                    <ButtonDanger onClick={handleDelete} busy={deleting} disabled={saving}>
+                        <span className="flex items-center gap-1"><Trash2 size={13} /> Entfernen</span>
+                    </ButtonDanger>
+                )}
+                <ButtonSecondary
+                    onClick={handleTest}
+                    busy={testing}
+                    disabled={saving || !imapHost || (!password && !account)}
+                >
+                    Verbindung testen
+                </ButtonSecondary>
+            </div>
+            <div className="flex items-center gap-2">
+                <ButtonSecondary onClick={onClose} disabled={saving || testing}>Abbrechen</ButtonSecondary>
+                <ButtonPrimary type="submit" form={FORM_ID} busy={saving && !deleting} disabled={saving || testing}>
+                    Speichern
+                </ButtonPrimary>
+            </div>
+        </div>
+    );
 
-                <form onSubmit={handleSave} className="space-y-3.5 text-sm">
+    return (
+        <Dialog
+            open={open}
+            onClose={onClose}
+            title={account ? 'Postfach bearbeiten' : 'Postfach verbinden (IMAP)'}
+            size="md"
+            isBusy={saving || testing}
+            footer={footer}
+        >
+                <form id={FORM_ID} onSubmit={handleSave} className="space-y-3.5 text-sm">
                     {!account && (
                         <div>
                             <label className="mb-1 block text-xs font-medium text-t2-ink-2">Anbieter-Vorlage</label>
@@ -329,56 +348,14 @@ export default function MailAccountModal({ open, account, onClose, onSaved }: Ma
                     </label>
 
                     {testResult && (
-                        <div className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs ${testResult.ok ? 'bg-emerald-500/15 text-emerald-600' : 'bg-red-500/15 text-red-500'}`}>
+                        <div className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs ${testResult.ok ? 'bg-t2-sub text-t2-ink' : 'bg-t2-sub text-t2-late'}`}>
                             {testResult.ok && <CheckCircle2 size={14} />}
                             <span>{testResult.message}</span>
                         </div>
                     )}
 
-                    {error && <div className="rounded-lg bg-red-500/15 px-3 py-2 text-xs text-red-500">{error}</div>}
-
-                    <div className="flex items-center justify-between pt-2">
-                        <div className="flex items-center gap-2">
-                            {account && (
-                                <button
-                                    type="button"
-                                    onClick={handleDelete}
-                                    disabled={saving}
-                                    className="flex items-center gap-1 rounded-lg border border-red-500/30 px-3 py-1.5 text-xs font-medium text-red-500 hover:bg-red-500/10 cursor-pointer"
-                                >
-                                    <Trash2 size={13} /> Entfernen
-                                </button>
-                            )}
-                            <button
-                                type="button"
-                                onClick={handleTest}
-                                disabled={testing || !imapHost || (!password && !account)}
-                                className="flex items-center gap-1.5 rounded-lg border border-t2-line bg-t2-sub px-3 py-1.5 text-xs font-medium text-t2-ink hover:bg-t2-hover disabled:opacity-50 cursor-pointer"
-                            >
-                                {testing && <Loader2 size={13} className="animate-spin" />}
-                                Verbindung testen
-                            </button>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <button
-                                type="button"
-                                onClick={onClose}
-                                className="rounded-lg px-3 py-1.5 text-xs font-medium text-t2-ink-2 hover:bg-t2-hover cursor-pointer"
-                            >
-                                Abbrechen
-                            </button>
-                            <button
-                                type="submit"
-                                disabled={saving}
-                                className="flex items-center gap-1.5 rounded-lg bg-t2-ink px-4 py-1.5 text-xs font-medium text-t2-surface hover:opacity-90 disabled:opacity-50 cursor-pointer"
-                            >
-                                {saving && <Loader2 size={13} className="animate-spin" />}
-                                Speichern
-                            </button>
-                        </div>
-                    </div>
+                    {error && <div className="rounded-lg bg-t2-sub px-3 py-2 text-xs text-t2-late">{error}</div>}
                 </form>
-            </div>
-        </div>
+        </Dialog>
     );
 }

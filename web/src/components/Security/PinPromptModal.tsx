@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from 'react';
-import { Dialog } from '@/components/UI/overlay';
-import { Lock, Eye, EyeOff, AlertCircle, Mail, RefreshCw, ArrowLeft } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ButtonPrimary, ButtonSecondary, Dialog, LoadingIndicator } from '@/components/UI/overlay';
+import { Lock, Eye, EyeOff, AlertCircle, Mail, ArrowLeft } from 'lucide-react';
 import { ItemSecuritySettings, verifyPin, recordItemUnlock } from '@/lib/pinSecurity';
 import { apiFetch } from '@/lib/api';
 import type { PinDialogItem } from '@/lib/dialogHost';
@@ -25,17 +25,17 @@ interface PinUnlockCardProps {
     onOpenSecuritySettings?: () => void;
     /** `panel`: sits in the note area (no frame of its own). `card`: a framed dialog. */
     layout?: 'card' | 'panel';
+    /** Reports while a password check or recovery request is in flight. */
+    onBusyChange?: (busy: boolean) => void;
 }
 
 const INPUT_CLASS =
     'w-full h-[44px] rounded-[10px] border border-t2-line bg-t2-surface text-t2-ink placeholder:text-t2-ink-3 text-sm transition-colors focus:outline-none focus:border-t2-ink-3 focus:ring-2 focus:ring-t2-line';
-const PRIMARY_CLASS =
-    'w-full h-[44px] rounded-[10px] bg-t2-accent text-t2-accent-ink font-semibold text-[14px] transition-opacity hover:opacity-90 disabled:opacity-40 flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-t2-line focus:ring-offset-2';
-const GHOST_CLASS =
-    'w-full h-[40px] rounded-[10px] text-t2-ink-2 hover:text-t2-ink hover:bg-t2-sub font-medium text-[13px] transition-colors flex items-center justify-center cursor-pointer focus:outline-none';
+const PRIMARY_CLASS = 'w-full !h-[44px]';
+const GHOST_CLASS = 'w-full';
 
 /** Password entry for a protected note or folder, with e-mail recovery. Used by the popup and by the note area. */
-export function PinUnlockCard({ item, userEmail, onUnlock, onCancel, onOpenSecuritySettings, layout = 'card' }: PinUnlockCardProps) {
+export function PinUnlockCard({ item, userEmail, onUnlock, onCancel, onOpenSecuritySettings, layout = 'card', onBusyChange }: PinUnlockCardProps) {
     const [pin, setPin] = useState('');
     const [showPin, setShowPin] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -46,6 +46,9 @@ export function PinUnlockCard({ item, userEmail, onUnlock, onCancel, onOpenSecur
     const [recoveryStep, setRecoveryStep] = useState<'idle' | 'sending' | 'code_sent' | 'verifying' | 'success'>('idle');
     const [recoveryOtp, setRecoveryOtp] = useState('');
     const [recoveryMessage, setRecoveryMessage] = useState<string | null>(null);
+
+    const busy = isVerifying || recoveryStep === 'sending' || recoveryStep === 'verifying';
+    useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
 
     const securitySettings: ItemSecuritySettings | null =
         item.metadata?.security_settings ||
@@ -162,7 +165,7 @@ export function PinUnlockCard({ item, userEmail, onUnlock, onCancel, onOpenSecur
             </p>
 
             {error && (
-                <div className="mb-3 flex w-full items-center gap-2 rounded-[10px] border border-red-500/20 bg-red-500/10 p-2.5 text-left text-xs text-red-600 dark:text-red-400">
+                <div className="mb-3 flex w-full items-center gap-2 rounded-[10px] border border-t2-line bg-t2-sub p-2.5 text-left text-xs text-t2-late">
                     <AlertCircle size={14} className="shrink-0" />
                     <span>{error}</span>
                 </div>
@@ -191,10 +194,10 @@ export function PinUnlockCard({ item, userEmail, onUnlock, onCancel, onOpenSecur
                         </button>
                     </div>
 
-                    <button type="submit" disabled={isVerifying || !pin} className={PRIMARY_CLASS}>
-                        {isVerifying ? 'Prüfe…' : 'Entsperren'}
-                    </button>
-                    <button type="button" onClick={onCancel} className={GHOST_CLASS}>Abbrechen</button>
+                    <ButtonPrimary type="submit" busy={isVerifying} disabled={!pin} className={PRIMARY_CLASS}>
+                        Entsperren
+                    </ButtonPrimary>
+                    <ButtonSecondary onClick={onCancel} disabled={isVerifying} className={GHOST_CLASS}>Abbrechen</ButtonSecondary>
                     <button
                         type="button"
                         onClick={() => setShowRecovery(true)}
@@ -214,22 +217,21 @@ export function PinUnlockCard({ item, userEmail, onUnlock, onCancel, onOpenSecur
                     </div>
 
                     {recoveryStep === 'idle' && (
-                        <button type="button" onClick={handleRequestRecoveryEmail} className={PRIMARY_CLASS}>
+                        <ButtonPrimary onClick={handleRequestRecoveryEmail} className={PRIMARY_CLASS}>
                             Bestätigungscode anfordern
-                        </button>
+                        </ButtonPrimary>
                     )}
 
                     {recoveryStep === 'sending' && (
                         <div className="flex items-center justify-center gap-2 py-3 text-xs text-t2-ink">
-                            <RefreshCw size={14} className="animate-spin" />
-                            <span>Sende E-Mail…</span>
+                            <LoadingIndicator size="sm" />
                         </div>
                     )}
 
                     {(recoveryStep === 'code_sent' || recoveryStep === 'verifying') && (
                         <div className="flex flex-col gap-2.5">
                             {recoveryMessage && (
-                                <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">{recoveryMessage}</p>
+                                <p className="text-xs font-medium text-t2-ink">{recoveryMessage}</p>
                             )}
                             <div className="flex gap-2">
                                 <input
@@ -240,25 +242,24 @@ export function PinUnlockCard({ item, userEmail, onUnlock, onCancel, onOpenSecur
                                     placeholder="6-stelliger Code"
                                     className={`${INPUT_CLASS} flex-1 px-3 text-center font-mono tracking-widest`}
                                 />
-                                <button
-                                    type="button"
+                                <ButtonPrimary
                                     onClick={handleVerifyRecoveryOtp}
-                                    disabled={recoveryStep === 'verifying'}
-                                    className={`${PRIMARY_CLASS} !w-auto px-5`}
+                                    busy={recoveryStep === 'verifying'}
+                                    className="!h-[44px] px-5"
                                 >
-                                    {recoveryStep === 'verifying' ? '…' : 'OK'}
-                                </button>
+                                    OK
+                                </ButtonPrimary>
                             </div>
                         </div>
                     )}
 
-                    <button
-                        type="button"
+                    <ButtonSecondary
                         onClick={() => { setShowRecovery(false); setError(null); }}
+                        disabled={busy}
                         className={GHOST_CLASS}
                     >
                         <ArrowLeft size={14} className="mr-1.5" /> Zurück zur Passwort-Eingabe
-                    </button>
+                    </ButtonSecondary>
                 </div>
             )}
         </div>
@@ -274,8 +275,9 @@ export default function PinPromptModal({
     onUnlock,
     onOpenSecuritySettings
 }: PinPromptModalProps) {
+    const [busy, setBusy] = useState(false);
     return (
-        <Dialog open={isOpen} onClose={onClose} title="Passwort" size="sm" bare>
+        <Dialog open={isOpen} onClose={onClose} title="Passwort" size="sm" bare isBusy={busy}>
             <div className="min-h-0 overflow-y-auto p-6">
                 <PinUnlockCard
                     item={item}
@@ -283,6 +285,7 @@ export default function PinPromptModal({
                     onUnlock={onUnlock}
                     onCancel={onClose}
                     onOpenSecuritySettings={onOpenSecuritySettings}
+                    onBusyChange={setBusy}
                 />
             </div>
         </Dialog>

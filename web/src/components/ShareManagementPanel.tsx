@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { askConfirm, notifyError } from '@/lib/feedback';
-import { Users, X, ShieldAlert, UserMinus, Loader2 } from "lucide-react";
+import { Users, ShieldAlert } from "lucide-react";
+import { ButtonDanger, Dialog, LoadingIndicator } from "@/components/UI/overlay";
 import { apiFetch } from "@/lib/api";
 import Avatar from "@/components/Profile/Avatar";
 import { ShareOriginLabel, useItemGroupIds } from "@/components/Share/ShareOriginLabel";
@@ -94,28 +95,21 @@ export default function ShareManagementPanel({ fileId, onClose, isOwner, myPermi
     };
 
     return (
-        <div className="absolute right-0 top-12 w-88 max-w-[calc(100vw-2rem)] bg-t2-surface  rounded-2xl shadow-2xl border border-t2-line-soft  z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-4 border-b border-t2-line-soft  flex items-center justify-between bg-t2-sub ">
-                <div className="flex items-center gap-2 text-t2-ink  font-semibold text-sm">
-                    <Users size={16} className="text-t2-accent" />
-                    <span>Geteilter Zugriff</span>
-                </div>
-                <button 
-                    onClick={onClose} 
-                    className="p-1 hover:bg-t2-stage  rounded-full text-t2-ink-3 hover:text-t2-ink-2  transition-colors"
-                >
-                    <X size={16} />
-                </button>
-            </div>
-            
-            <div className="p-3 max-h-72 overflow-y-auto">
+        <Dialog
+            open
+            onClose={onClose}
+            title="Geteilter Zugriff"
+            icon={<Users size={16} className="text-t2-accent" />}
+            size="sm"
+            isBusy={revokingId !== null}
+        >
+            <div>
                 {loading ? (
-                    <div className="py-8 flex flex-col items-center justify-center gap-2 text-xs text-t2-ink-3">
-                        <Loader2 size={20} className="animate-spin text-t2-accent" />
-                        <span>Lade Berechtigungen...</span>
+                    <div className="py-8 flex items-center justify-center text-t2-ink-3">
+                        <LoadingIndicator size="md" />
                     </div>
                 ) : error ? (
-                    <div className="py-6 text-center text-xs text-rose-500 font-medium">{error}</div>
+                    <div className="py-6 text-center text-xs text-t2-late font-medium">{error}</div>
                 ) : !isOwner ? (
                     <div className="p-4 flex flex-col items-center justify-center text-center space-y-2.5">
                         <ShieldAlert size={32} className="text-t2-accent mb-1 opacity-80" />
@@ -126,12 +120,9 @@ export default function ShareManagementPanel({ fileId, onClose, isOwner, myPermi
                             Deine Rolle: {myPermission === 'view' ? 'Lesezugriff' : myPermission === 'edit' ? 'Bearbeiter' : 'Vollzugriff'}
                         </div>
                         {onLeave && (
-                            <button
-                                onClick={onLeave}
-                                className="mt-3 w-full py-2 px-3 text-xs font-semibold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 text-rose-600 dark:text-rose-400 rounded-xl transition-all border border-rose-200/50 dark:border-rose-900/40 active:scale-[0.98]"
-                            >
+                            <ButtonDanger onClick={onLeave} className="mt-3 w-full">
                                 Notiz verlassen
-                            </button>
+                            </ButtonDanger>
                         )}
                     </div>
                 ) : shares.length === 0 ? (
@@ -174,20 +165,21 @@ export default function ShareManagementPanel({ fileId, onClose, isOwner, myPermi
                                         <option value="edit">Bearbeiten</option>
                                         <option value="share">Vollzugriff</option>
                                     </select>
-                                    <button 
+                                    <ButtonDanger
                                         onClick={() => handleRevoke(share.user_id)}
-                                        disabled={revokingId === share.user_id}
-                                        className="p-1.5 text-t2-ink-3 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg opacity-0 group-hover:opacity-100 transition-all shrink-0 disabled:opacity-50"
+                                        busy={revokingId === share.user_id}
+                                        disabled={revokingId !== null}
                                         title="Zugriff entfernen"
+                                        className="shrink-0 !h-8 !px-3 text-xs"
                                     >
-                                        <UserMinus size={14} />
-                                    </button>
+                                        Entfernen
+                                    </ButtonDanger>
                                 </div>
                             </div>
                         ))}
                     </div>
                 )}
             </div>
-        </div>
+        </Dialog>
     );
 }
