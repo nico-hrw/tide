@@ -449,7 +449,7 @@ export default function CalendarPage() {
         }
 
         // Deleting the whole series
-        if (!(await askConfirm({ title: 'Alle Wiederholungen löschen?', message: 'Der Termin und alle künftigen Wiederholungen werden gelöscht.', confirmLabel: 'Löschen', tone: 'danger' }))) return;
+        if (!(await askConfirm({ title: 'Ganze Serie löschen?', message: 'Der Termin und alle künftigen Termine der Serie werden gelöscht.', confirmLabel: 'Löschen', tone: 'danger' }))) return;
         try {
             const res = await apiFetch(`/api/v1/files/${baseId}`, { method: "DELETE" });
             if (!res.ok) throw new Error("Failed to delete");

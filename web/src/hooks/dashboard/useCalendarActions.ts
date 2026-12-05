@@ -515,7 +515,7 @@ export function useCalendarActions({
                     const ts = occurrenceTimestamp(id);
                     const key = occurrenceKey(ts !== null ? ts : (seriesEvt.start || Date.now()));
                     await handleEventSave(id, { removed_dates: toggleDateInList(seriesEvt.removed_dates, key, true) });
-                    notifyUndo("Wiederholung gelöscht", () =>
+                    notifyUndo("Serie gelöscht", () =>
                         handleEventSave(id, { removed_dates: (seriesEvt.removed_dates ?? []).filter((d) => d !== key) }));
                     return;
                 }

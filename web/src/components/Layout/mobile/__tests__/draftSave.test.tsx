@@ -63,7 +63,7 @@ describe('saving a draft from the edit form', () => {
 
     expect(document.querySelector('[aria-label="Termin löschen"]')).toBeNull();
 
-    const freq = document.querySelector<HTMLSelectElement>('select[aria-label="Wiederholung"]')!;
+    const freq = document.querySelector<HTMLSelectElement>('select[aria-label="Serie"]')!;
     act(() => setValue(freq, 'weekly'));
     const form = document.getElementById('edit-event-form') as HTMLFormElement;
     act(() => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });

@@ -196,7 +196,7 @@ export function ScheduleModal({ isOpen, onClose, onApply, existingThemes, notes,
                                     <span className="truncate text-t2-ink-2 ">
                                         {event.dateOverride ? new Date(event.dateOverride).toLocaleDateString('de-DE', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Kein Datum'}
                                         {!event.allDay ? ` • ${event.startTime} - ${event.endTime}` : ' • Ganztags'}
-                                        {event.recurrence !== 'none' && ` • Wiederholt: ${event.recurrence}`}
+                                        {event.recurrence !== 'none' && ` • Serie: ${event.recurrence}`}
                                     </span>
                                     <svg className={`w-4 h-4 text-t2-ink-3 shrink-0 transition-transform ${activeDateSettings === event.id ? 'rotate-180' : ''}`} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                 </button>
@@ -228,7 +228,7 @@ export function ScheduleModal({ isOpen, onClose, onApply, existingThemes, notes,
                                         </label>
 
                                         <label className="flex flex-col gap-1 text-xs font-semibold text-t2-ink-2">
-                                            Wiederholung
+                                            Serie
                                             <select
                                                 value={event.recurrence}
                                                 onChange={(e) => updateEvent(event.id, { recurrence: e.target.value as any })}

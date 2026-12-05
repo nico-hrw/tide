@@ -629,7 +629,7 @@ export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
                 className="text-[16px]"
                 style={{ color: 'var(--t2-ink)' }}
               >
-                Wiederholung
+                Serie
               </span>
             </div>
             <select

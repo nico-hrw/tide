@@ -4,8 +4,8 @@ import type { RecurrenceScope } from '@/lib/recurrence';
 import type { ScopeAction } from '@/lib/dialogHost';
 
 const COPY = {
-    move: { heading: 'Wiederholenden Termin ändern', this: 'Nur dieser Termin', all: 'Alle Wiederholungen' },
-    delete: { heading: 'Wiederholenden Termin löschen', this: 'Nur dieser Termin', all: 'Alle Wiederholungen löschen' },
+    move: { heading: 'Serientermin ändern', this: 'Nur dieser Termin', all: 'Ganze Serie' },
+    delete: { heading: 'Serientermin löschen', this: 'Nur dieser Termin', all: 'Ganze Serie löschen' },
 } as const;
 
 interface RecurrenceScopeViewProps {

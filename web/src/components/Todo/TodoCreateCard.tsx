@@ -100,7 +100,7 @@ export const TodoCreateCard: React.FC<TodoCreateCardProps> = ({
                       <select
                         value={draft.recurrence} onChange={(e) => setDraft((p) => ({ ...p, recurrence: e.target.value as RecurrenceType }))}
                         className="px-3 py-1.5 text-xs bg-t2-sub  border border-t2-line  rounded-xl text-t2-ink  focus:outline-none cursor-pointer min-h-[36px]"
-                        aria-label="Wiederholung"
+                        aria-label="Serie"
                       >
                         {RECURRENCE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </select>
@@ -111,7 +111,7 @@ export const TodoCreateCard: React.FC<TodoCreateCardProps> = ({
                         <input
                           type="date" value={draft.recurrenceEnd} onChange={(e) => setDraft((p) => ({ ...p, recurrenceEnd: e.target.value }))}
                           className="px-3 py-1.5 text-xs bg-t2-sub  border border-t2-line  rounded-xl text-t2-ink  focus:outline-none cursor-pointer min-h-[36px]"
-                          aria-label="Wiederholen bis"
+                          aria-label="Serie bis"
                         />
                       </div>
                     )}

@@ -309,7 +309,7 @@ export const MobileEditEventSheet = ({
 
             {/* Wiederholung: Auswahl in der Zeile, bei Einheit davor die Zahl */}
             <div className={rowClass}>
-              <span className={keyClass}>Wiederholung</span>
+              <span className={keyClass}>Serie</span>
               <div className="flex-1 flex items-center justify-end gap-2">
                 {freq !== 'none' && <span className="text-t2-ink-2">alle</span>}
                 {freq !== 'none' && (
@@ -326,7 +326,7 @@ export const MobileEditEventSheet = ({
                 <select
                   value={freq}
                   onChange={(e) => setFreq(e.target.value as Freq)}
-                  aria-label="Wiederholung"
+                  aria-label="Serie"
                   className={`${inputClass} appearance-none`}
                 >
                   {UNITS.map((u) => (

@@ -485,7 +485,7 @@ export const MobileNewEventSheet = ({
 
           {/* Recurrence controls */}
           <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider mb-1.5 block" style={{ color: T.mut }}>Wiederholung</label>
+            <label className="text-[11px] font-bold uppercase tracking-wider mb-1.5 block" style={{ color: T.mut }}>Serie</label>
             <div className="flex items-center gap-1.5 overflow-x-auto py-1" style={{ scrollbarWidth: 'none' }}>
               {RECURRENCE_OPTIONS.map(opt => {
                 const isSelected = recurrenceFreq === opt.value;

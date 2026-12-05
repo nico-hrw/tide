@@ -516,7 +516,7 @@ export default function EventPopover({
 
                 {/* Wiederholen */}
                 <div className="flex flex-col gap-1">
-                    <span className="flex items-center gap-1.5 text-[11px] font-bold text-t2-ink-3 uppercase tracking-widest px-1"><Repeat size={11} />Wiederholen</span>
+                    <span className="flex items-center gap-1.5 text-[11px] font-bold text-t2-ink-3 uppercase tracking-widest px-1"><Repeat size={11} />Serie</span>
                     <ModernDropdown
                         value={freq}
                         options={[
