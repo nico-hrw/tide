@@ -28,6 +28,7 @@ export interface EventMentionFieldProps {
     placeholder?: string;
     rows?: number;
     className?: string;
+    style?: React.CSSProperties;
     ariaLabel?: string;
     /** Layer of the share hint, above the host popover or sheet */
     toastZIndex?: number;
@@ -48,7 +49,7 @@ const chipNode = (m: EventMention, known: boolean, shareable: boolean) =>
  * people show as chips (avatar + name, click opens the profile) in a "Mit" row below.
  * Mount with `key={eventId}`: the question "revoke access too?" compares against this event only.
  */
-export function EventMentionField({ eventId, value, onChange, onBlur, isPrivate, placeholder, rows = 2, className, ariaLabel, toastZIndex, session }: EventMentionFieldProps) {
+export function EventMentionField({ eventId, value, onChange, onBlur, isPrivate, placeholder, rows = 2, className, style, ariaLabel, toastZIndex, session }: EventMentionFieldProps) {
     const t = useT();
     const listId = useId();
     const contacts = useDataStore((s) => s.contacts);
@@ -182,6 +183,7 @@ export function EventMentionField({ eventId, value, onChange, onBlur, isPrivate,
                 aria-controls={menu ? listId : undefined}
                 aria-activedescendant={activeId}
                 className={className}
+                style={style}
             />
             {menu && (
                 <ul
