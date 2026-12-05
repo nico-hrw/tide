@@ -92,6 +92,22 @@ export function greetingFor(now: Date = new Date()): string {
     return 'Guten Abend';
 }
 
+const GREETING_VARIANTS = {
+    night: ['Gute Nacht', 'Schlaf gut', 'Noch wach'],
+    morning: ['Guten Morgen', 'Schönen Morgen', 'Frisch in den Tag', 'Guten Start in den Tag'],
+    day: ['Guten Tag', 'Schönen Tag', 'Hallo', 'Gut, dass du da bist'],
+    evening: ['Guten Abend', 'Schönen Abend', 'Entspannten Abend', 'Hallo, schön dich zu sehen'],
+} as const;
+
+/** Time-of-day greeting with a few variants. One variant per day, so it does not change while the page is open. */
+export function homeGreeting(now: Date = new Date()): string {
+    const h = now.getHours();
+    const slot = h < 5 ? 'night' : h < 11 ? 'morning' : h < 18 ? 'day' : 'evening';
+    const list = GREETING_VARIANTS[slot];
+    const dayIndex = Math.floor(now.getTime() / 86_400_000);
+    return list[dayIndex % list.length];
+}
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The sentence under the date, e.g. "Du hast heute 3 Termine und 2 überfällige Aufgaben." */

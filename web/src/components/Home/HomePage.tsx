@@ -7,8 +7,9 @@ import { followActivityLink, type ActivityNavigationHandlers } from "@/lib/activ
 import type { ActivityLink } from "@/lib/activity/types";
 import { ActivityFeed } from "./ActivityFeed";
 import { NextEventWidget, TasksWidget } from "./HomeWidgets";
+import { fireConfetti } from "@/components/Layout/MobileHeaderWidgets";
 import {
-    dailySentence, formatLongDate, greetingFor, summarizeEvents, summarizeTasks, type HomeEvent,
+    dailySentence, formatLongDate, homeGreeting, summarizeEvents, summarizeTasks, type HomeEvent,
 } from "./homeSummary";
 
 export interface HomePageProps {
@@ -38,7 +39,18 @@ export default function HomePage({ userName, events, navigation }: HomePageProps
             <div className="mx-auto max-w-[880px] px-6 pb-16 pt-[16vh] min-[1100px]:px-10">
                 <header className="mb-5">
                     <h1 className="text-[36px] font-bold leading-[1.15] tracking-[-0.02em] text-t2-ink">
-                        {greetingFor(now)}{userName ? `, ${userName}` : ""}
+                        {homeGreeting(now)}
+                        {userName ? (
+                            <>
+                                {", "}
+                                <span
+                                    className="inline-block text-[52px] leading-[1.1] text-t2-accent"
+                                    onMouseEnter={(e) => fireConfetti(e.currentTarget)}
+                                >
+                                    {userName}
+                                </span>
+                            </>
+                        ) : null}
                     </h1>
                     <div className="mt-3.5 text-[20px] font-semibold text-t2-ink">{formatLongDate(now)}</div>
                     <p className="mt-1.5 text-[17px] leading-[1.5] text-t2-ink-3">{dailySentence(eventSummary, taskSummary)}</p>
