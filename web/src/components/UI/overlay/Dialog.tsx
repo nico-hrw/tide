@@ -87,68 +87,68 @@ export function Dialog({
           children
         ) : (
           <>
-        {autoClose ? (
-          <div className="absolute" style={{ top: 6, right: 6 }}>
-            <CloseRing remaining={timer.remaining} ceiling={timer.ceiling} />
-          </div>
-        ) : (
-          showCloseButton && (
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isBusy}
-              aria-label="Close dialog"
-              className="absolute flex items-center justify-center border cursor-pointer text-t2-ink disabled:opacity-60 disabled:cursor-not-allowed"
-              style={{
-                top: 6,
-                right: 6,
-                width: 44,
-                height: 44,
-                borderRadius: 12,
-                borderColor: DT.overlay.border,
-              }}
-            >
-              <X size={20} strokeWidth={1.7} />
-            </button>
-          )
-        )}
-        <div className="shrink-0" style={{ padding: padding.head }}>
-          <div className="flex items-center justify-between gap-4">
-            {title && (
-              <h2
-                id={titleId}
-                className="min-w-0 font-semibold text-t2-ink"
-                style={{ fontSize: DT.overlay.titleSize, lineHeight: 1.3 }}
-              >
-                {title}
-              </h2>
+            {autoClose ? (
+              <div className="absolute" style={{ top: 6, right: 6 }}>
+                <CloseRing remaining={timer.remaining} ceiling={timer.ceiling} />
+              </div>
+            ) : (
+              showCloseButton && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={isBusy}
+                  aria-label="Close dialog"
+                  className="absolute flex items-center justify-center border cursor-pointer text-t2-ink disabled:opacity-60 disabled:cursor-not-allowed"
+                  style={{
+                    top: 6,
+                    right: 6,
+                    width: 44,
+                    height: 44,
+                    borderRadius: 12,
+                    borderColor: DT.overlay.border,
+                  }}
+                >
+                  <X size={20} strokeWidth={1.7} />
+                </button>
+              )
             )}
-            {icon && <div className="shrink-0">{icon}</div>}
-          </div>
-          {description && (
-            <p
-              id={descriptionId}
-              className="mt-1 text-t2-ink-2"
-              style={{ fontSize: DT.overlay.descriptionSize }}
+            <div className="shrink-0" style={{ padding: padding.head }}>
+              <div className="flex items-center justify-between gap-4">
+                {title && (
+                  <h2
+                    id={titleId}
+                    className="min-w-0 font-semibold text-t2-ink"
+                    style={{ fontSize: DT.overlay.titleSize, lineHeight: 1.3 }}
+                  >
+                    {title}
+                  </h2>
+                )}
+                {icon && <div className="shrink-0">{icon}</div>}
+              </div>
+              {description && (
+                <p
+                  id={descriptionId}
+                  className="mt-1 text-t2-ink-2"
+                  style={{ fontSize: DT.overlay.descriptionSize }}
+                >
+                  {description}
+                </p>
+              )}
+            </div>
+            <div
+              className={`flex-1 overflow-y-auto text-t2-ink ${bodyClassName}`.trim()}
+              style={{ padding: padding.body, fontSize: DT.overlay.bodySize }}
             >
-              {description}
-            </p>
-          )}
-        </div>
-        <div
-          className={`flex-1 overflow-y-auto text-t2-ink ${bodyClassName}`.trim()}
-          style={{ padding: padding.body, fontSize: DT.overlay.bodySize }}
-        >
-          {children}
-        </div>
-        {footer && (
-          <div
-            className="shrink-0 flex items-center justify-end gap-3"
-            style={{ padding: padding.foot }}
-          >
-            {footer}
-          </div>
-        )}
+              {children}
+            </div>
+            {footer && (
+              <div
+                className="shrink-0 flex items-center justify-end gap-3"
+                style={{ padding: padding.foot }}
+              >
+                {footer}
+              </div>
+            )}
           </>
         )}
       </div>

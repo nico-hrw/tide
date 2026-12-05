@@ -3,9 +3,10 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { useReportBusy } from '../ui/busy';
 
+let reportSaving = true;
 vi.mock('../pages/AboutPage', () => ({
     AboutPage: () => {
-        useReportBusy(true);
+        useReportBusy(reportSaving);
         return <div>speichert</div>;
     },
 }));
@@ -29,6 +30,7 @@ function pressEscape() {
 }
 
 afterEach(() => {
+    reportSaving = true;
     act(() => { root?.unmount(); });
     host?.remove();
     root = null;
@@ -41,5 +43,13 @@ describe('SettingsModal', () => {
         render(<SettingsModal isOpen onClose={onClose} initialTab="about" enabledExtensions={[]} onToggleExtension={() => {}} />);
         pressEscape();
         expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('Escape schließt die Einstellungen, wenn nichts speichert', () => {
+        reportSaving = false;
+        const onClose = vi.fn();
+        render(<SettingsModal isOpen onClose={onClose} initialTab="about" enabledExtensions={[]} onToggleExtension={() => {}} />);
+        pressEscape();
+        expect(onClose).toHaveBeenCalledTimes(1);
     });
 });

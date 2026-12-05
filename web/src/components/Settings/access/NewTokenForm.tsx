@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button, Chip, Notice, SelectField, TextField } from '../ui/Controls';
 import { cx } from '../ui/cx';
 import { useT, useTDynamic } from '../useT';
+import { useReportBusy } from '../ui/busy';
 import { DEFAULT_EXPIRY_DAYS, DEFAULT_SCOPES, EXPIRY_CHOICES, groupScopes } from './scopes';
 import type { CreateTokenInput } from './useApiTokens';
 
@@ -17,6 +18,7 @@ export function NewTokenForm({ onSubmit, onCancel }: NewTokenFormProps) {
     const [scopes, setScopes] = useState<string[]>([...DEFAULT_SCOPES]);
     const [days, setDays] = useState<number>(DEFAULT_EXPIRY_DAYS);
     const [busy, setBusy] = useState(false);
+    useReportBusy(busy);
     const [error, setError] = useState<string | null>(null);
 
     const toggleScope = (key: string) => setScopes((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));

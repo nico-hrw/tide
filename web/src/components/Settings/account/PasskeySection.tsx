@@ -9,6 +9,7 @@ import { fetchRecoveryVault } from '@/lib/recovery/recoveryApi';
 import { SettingsCard, SettingsRow, SettingsSection } from '../ui/SettingsLayout';
 import { Button, ConfirmButton, Notice, TextField } from '../ui/Controls';
 import { useLocale, useT } from '../useT';
+import { useReportBusy } from '../ui/busy';
 import { useMailCode, type FreshLogin } from './useMailCode';
 
 type Mode = 'idle' | 'add-name' | 'add-code' | 'add-pin' | 'del-code';
@@ -29,6 +30,7 @@ export function PasskeySection({ email: profileEmail }: { email?: string }) {
     const [fresh, setFresh] = useState<FreshLogin | null>(null);
     const [target, setTarget] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    useReportBusy(busy);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
 

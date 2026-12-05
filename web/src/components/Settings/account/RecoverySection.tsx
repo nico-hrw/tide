@@ -8,6 +8,7 @@ import { RecoverySecretCard } from '@/components/Auth/RecoverySecretCard';
 import { SettingsCard, SettingsRow, SettingsSection } from '../ui/SettingsLayout';
 import { Button, Notice, StatusPill, TextField } from '../ui/Controls';
 import { useT } from '../useT';
+import { useReportBusy } from '../ui/busy';
 
 interface FreshLogin {
     token: string;
@@ -34,6 +35,7 @@ export function RecoverySection({ email: profileEmail }: { email?: string }) {
     const [fresh, setFresh] = useState<FreshLogin | null>(null);
     const [secret, setSecret] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    useReportBusy(busy);
     const [error, setError] = useState('');
 
     useEffect(() => {
