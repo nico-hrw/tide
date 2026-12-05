@@ -25,6 +25,7 @@ export function Popover({ open, onClose, anchor, children }: PopoverProps) {
   useEscapeStack(active, onClose);
 
   useLayoutEffect(() => {
+    setPos(null);
     if (!active || !anchor || !ref.current) return;
     const place = () => {
       if (!ref.current) return;

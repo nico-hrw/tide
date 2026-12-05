@@ -13,7 +13,7 @@ export interface LoadingIndicatorProps {
 export function LoadingIndicator({ size = 'sm' }: LoadingIndicatorProps) {
   const dot = DOT_PX[size];
   return (
-    <span role="status" aria-label="Loading" className="inline-flex items-center" style={{ gap: dot / 2 }}>
+    <span role="status" aria-label="Lädt" className="inline-flex items-center" style={{ gap: dot / 2 }}>
       <style>{`@keyframes overlay-dot-wave{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-${dot * 0.6}px);opacity:1}}`}</style>
       {DELAYS_MS.map((delay) => (
         <span

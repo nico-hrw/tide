@@ -4,6 +4,20 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DT } from '@/lib/designTokens';
 
+let scrollLocks = 0;
+let savedOverflow = '';
+
+function lockScroll() {
+  if (scrollLocks++ === 0) {
+    savedOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+function unlockScroll() {
+  if (--scrollLocks === 0) document.body.style.overflow = savedOverflow;
+}
+
 /** Open overlays, oldest first. Only the last entry reacts to Escape. */
 const stack: symbol[] = [];
 
@@ -48,11 +62,8 @@ export function Overlay({ open, onClose, children, closeOnBackdrop = true }: Ove
 
   useEffect(() => {
     if (!active) return;
-    const original = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = original;
-    };
+    lockScroll();
+    return unlockScroll;
   }, [active]);
 
   if (!active) return null;
