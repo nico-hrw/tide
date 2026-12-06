@@ -44,3 +44,17 @@ Ohne konfigurierten Schlüssel antwortet der Endpunkt mit 503.
 
 - Gerät registriert: Tabelle `push_devices` (Spalten `token`, `user_id`, `platform`). Tokens werden nie in Logs ausgegeben.
 - Die Test-Push-Zustellung braucht die installierte APK und ein Gerät; der Browser kann FCM nicht testen.
+
+## Bekannte Risiken (offen, bewusst nicht behoben)
+
+> **Achtung für spätere Sessions:** Die folgenden zwei Punkte stammen aus dem automatischen Sicherheitsreview
+> von Commit 873b21a/0ceecfe und sind bewusst noch nicht behoben. Entscheidung des Nutzers: belassen, aber sichtbar vermerken.
+
+1. **Token-Übernahme durch Umschreiben** (`cloud/internal/store/sqlite_push.go`, `UpsertPushDevice`):
+   Ein Token, das schon einem anderen Nutzer gehört, wird beim Registrieren auf den neuen Nutzer umgeschrieben
+   (gewollt für geteilte Geräte). Ein Angreifer bräuchte das Token des Geräts; das ist nicht öffentlich. Risiko klein.
+   Mögliche Behebung: Konflikt mit 409 ablehnen und sich auf die Abmeldung verlassen.
+2. **Veraltete Zuordnung nach Abmeldung** (`android/.../PushRegistrar.kt`, `unregisterCurrent`):
+   Das Token wird nur entfernt, wenn beim Abmelden noch eine Sitzung existiert und die Anfrage ankommt.
+   Sonst bekommt das Gerät weiter Benachrichtigungen des alten Nutzers, bis sich jemand anderes anmeldet.
+   Mögliche Behebung (empfohlen): Abmelden per Token ohne Sitzung erlauben (Token wirkt als Gerätenachweis, kann nur entfernen).
