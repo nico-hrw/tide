@@ -132,9 +132,9 @@ describe('useAutoClose', () => {
         const onClose = vi.fn();
         render(true, onClose);
         pointerMove(AUTO_CLOSE.nearPx + 1);
-        act(() => { vi.advanceTimersByTime(5000); });
-        expect(onClose).not.toHaveBeenCalled();
         act(() => { vi.advanceTimersByTime(2000); });
+        expect(onClose).not.toHaveBeenCalled();
+        act(() => { vi.advanceTimersByTime(1000); });
         expect(onClose).toHaveBeenCalledTimes(1);
         act(() => { vi.advanceTimersByTime(3000); });
         expect(onClose).toHaveBeenCalledTimes(1);

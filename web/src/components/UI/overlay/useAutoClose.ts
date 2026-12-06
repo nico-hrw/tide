@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 
 /** Starting values from the popup spec ("Schließmechanismus"); tune against real mouse movement. */
 export const AUTO_CLOSE = {
-  baseMs: 6000,
+  baseMs: 3000,
   nearPx: 24,
   graceS: 0.75,
   distDivisor: 200,
