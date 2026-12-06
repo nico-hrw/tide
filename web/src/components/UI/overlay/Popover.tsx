@@ -3,7 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DT } from '@/lib/designTokens';
-import { useEscapeStack } from './Overlay';
+import { useEscapeStack, useIsMounted } from './Overlay';
 import { useAutoClose } from './useAutoClose';
 import { CloseRing } from './CloseRing';
 
@@ -49,12 +49,13 @@ export interface PopoverProps {
 }
 
 export function Popover({ open, onClose, anchor, placement = 'below', autoClose = true, children }: PopoverProps) {
-  const [mounted, setMounted] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  // The position remembers the anchor and placement it was computed for; a stale one is ignored.
+  const [placed, setPlaced] = useState<{ anchor: HTMLElement; placement: Placement; top: number; left: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => setMounted(true), []);
+  const mounted = useIsMounted();
 
   const active = open && mounted && anchor !== null;
+  const pos = placed && anchor && placed.anchor === anchor && placed.placement === placement ? placed : null;
   useEscapeStack(active, onClose);
   const timer = useAutoClose({
     enabled: active && autoClose && pos !== null,
@@ -63,13 +64,16 @@ export function Popover({ open, onClose, anchor, placement = 'below', autoClose 
   });
 
   useLayoutEffect(() => {
-    setPos(null);
     if (!active || !anchor || !ref.current) return;
     const place = () => {
       if (!ref.current) return;
       const { width, height } = ref.current.getBoundingClientRect();
       const next = placePopover(anchor.getBoundingClientRect(), width, height, placement);
-      setPos((prev) => (prev && prev.top === next.top && prev.left === next.left ? prev : next));
+      setPlaced((prev) => (
+        prev && prev.anchor === anchor && prev.placement === placement && prev.top === next.top && prev.left === next.left
+          ? prev
+          : { anchor, placement, ...next }
+      ));
     };
     place();
     window.addEventListener('resize', place);

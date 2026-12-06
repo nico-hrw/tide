@@ -93,7 +93,6 @@ export function useAutoClose({
     let last = performance.now();
     let frame = 0;
     let shown: AutoCloseView = { remaining: 1, ceiling: 1 };
-    setView(shown);
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === 'mouse') mouseSeen = true;
@@ -144,6 +143,8 @@ export function useAutoClose({
     return () => {
       window.removeEventListener('pointermove', onMove);
       cancelAnimationFrame(frame);
+      // Start the next run from full, so a stale ring is not shown while the timer is off.
+      setView({ remaining: 1, ceiling: 1 });
     };
   }, [enabled, baseMs, targetRef]);
 

@@ -1,8 +1,15 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { DT } from '@/lib/designTokens';
+
+const noopSubscribe = () => () => {};
+
+/** False during server rendering and the hydration pass, true on the client afterwards. */
+export function useIsMounted(): boolean {
+  return useSyncExternalStore(noopSubscribe, () => true, () => false);
+}
 
 let scrollLocks = 0;
 let savedOverflow = '';
@@ -29,7 +36,7 @@ const stack: symbol[] = [];
  */
 export function useEscapeStack(active: boolean, onEscape: () => void) {
   const handlerRef = useRef(onEscape);
-  handlerRef.current = onEscape;
+  useLayoutEffect(() => { handlerRef.current = onEscape; });
 
   useEffect(() => {
     if (!active) return;
@@ -58,8 +65,7 @@ export interface OverlayProps {
 }
 
 export function Overlay({ open, onClose, children, closeOnBackdrop = true, backdrop = 'dim' }: OverlayProps) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useIsMounted();
 
   const active = open && mounted;
   useEscapeStack(active, onClose);

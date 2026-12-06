@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import React, { act, useRef } from 'react';
+import React, { act, useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { useAutoClose, stepAutoClose, createAutoCloseState, AUTO_CLOSE } from '../useAutoClose';
 
@@ -108,9 +108,10 @@ describe('useAutoClose', () => {
     });
 
     function Probe({ enabled, onClose }: { enabled: boolean; onClose: () => void | boolean }) {
-        const ref = useRef<HTMLDivElement>(null);
-        const view = useAutoClose({ enabled, targetRef: ref, onClose });
-        return React.createElement('div', { ref, 'data-remaining': view.remaining, 'data-ceiling': view.ceiling },
+        const [el, setEl] = useState<HTMLDivElement | null>(null);
+        const targetRef = useMemo(() => ({ current: el }), [el]);
+        const view = useAutoClose({ enabled, targetRef, onClose });
+        return React.createElement('div', { ref: setEl, 'data-remaining': view.remaining, 'data-ceiling': view.ceiling },
             React.createElement('input', { 'aria-label': 'feld' }));
     }
 

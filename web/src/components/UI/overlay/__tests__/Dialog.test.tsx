@@ -46,11 +46,15 @@ describe('Dialog', () => {
     it('verschachtelt: nur das oberste Overlay reagiert auf Escape', () => {
         const outer = vi.fn();
         const inner = vi.fn();
-        render(
-            <Dialog open onClose={outer} title="Außen">
-                <Dialog open onClose={inner} title="Innen">Inhalt</Dialog>
-            </Dialog>,
-        );
+        // The inner dialog opens later, from inside the outer one (the real use case).
+        render(<Dialog open onClose={outer} title="Außen">Inhalt</Dialog>);
+        act(() => {
+            root!.render(
+                <Dialog open onClose={outer} title="Außen">
+                    <Dialog open onClose={inner} title="Innen">Inhalt</Dialog>
+                </Dialog>,
+            );
+        });
         pressEscape();
         expect(inner).toHaveBeenCalledTimes(1);
         expect(outer).not.toHaveBeenCalled();
