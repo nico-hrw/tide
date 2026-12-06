@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Notifications.ensureChannel(this)
+        PushRegistrar.registerCurrent(this)
 
         web = WebView(this)
         web.setBackgroundColor(getColor(R.color.tide_bg))
@@ -360,6 +361,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         web.onResume()
+        PushRegistrar.registerCurrent(this)
         if (currentUrl == OFFLINE_URL && isOnline()) reloadStart()
         updater.resumeIfPending()
     }

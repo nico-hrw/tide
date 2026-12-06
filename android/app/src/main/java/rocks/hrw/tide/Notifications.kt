@@ -295,6 +295,7 @@ object Notifications {
 
     /** Abmelden: Plan löschen und auch bereits angezeigte Benachrichtigungen entfernen. */
     fun wipe(ctx: Context) = synchronized(lock) {
+        PushRegistrar.unregisterCurrent(ctx)
         cancelAll(ctx)
         ctx.getSystemService(NotificationManager::class.java).cancelAll()
     }

@@ -40,6 +40,14 @@
 
         <receiver android:name=".ReminderReceiver" android:exported="false" />
 
+        <service
+            android:name=".TidePushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
