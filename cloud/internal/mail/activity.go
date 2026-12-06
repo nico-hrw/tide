@@ -197,7 +197,7 @@ func reportMailActivities(ctx context.Context, s *store.SQLiteStore, acc *store.
 
 	for id, o := range outcomes {
 		if notify && o != nil && o.notify && !o.spam {
-			if m := isNew[id]; m != nil && !m.IsRead {
+			if m := isNew[id]; m != nil && o.unread {
 				reportNotification(userID, acc, m)
 			}
 		}

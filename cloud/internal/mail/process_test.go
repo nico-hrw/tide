@@ -197,3 +197,45 @@ func TestStopProcessingAndMissingJunkFolder(t *testing.T) {
 		t.Error("mail must stay when no junk folder exists")
 	}
 }
+
+// A rule with "Benachrichtigung" and "als gelesen markieren" must still notify: the rule's own mark_read
+// must not count as "already read" when the notification decision is made.
+func TestNotifyRuleWithMarkReadStillNotifies(t *testing.T) {
+	ctx := context.Background()
+	s, err := store.NewSQLiteStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	const userID = "user-notify"
+	if _, err := s.DB.Exec(`INSERT INTO users (id, encrypted_vault, encrypted_pepper, public_key, username, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		userID, []byte("v"), []byte("p"), "k", "notifier", time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	pub := &fakePublisher{}
+	SetActivityPublisher(pub)
+	t.Cleanup(func() { SetActivityPublisher(nil) })
+
+	acc := &store.MailAccount{ID: "acc-n", UserID: userID, Label: "Uni", Email: "me@uni.edu", Color: "#3B82F6",
+		IMAPHost: "imap.uni.edu", IMAPPort: 993, IMAPTls: true, IMAPUsername: "me", EncryptedPassword: "x", SyncEnabled: true}
+	if err := s.CreateMailAccount(ctx, acc); err != nil {
+		t.Fatal(err)
+	}
+	rule := &store.MailRule{ID: "r-n", UserID: userID, Name: "Chef", Enabled: true, Color: "#3B82F6", SortOrder: 0,
+		Expression: mustJSON(t, Expr{Op: "match", Field: "from", Match: "contains", Value: "chef"}),
+		Actions:    mustJSON(t, Actions{MarkRead: true, Notify: true})}
+	if err := s.CreateMailRule(ctx, rule); err != nil {
+		t.Fatal(err)
+	}
+
+	m := &store.MailMessage{ID: "m-n", UserID: userID, AccountID: acc.ID, AccountLabel: "Uni", Folder: "INBOX", UID: 1,
+		Subject: "Bitte prüfen", FromAddress: "chef@uni.edu", FromName: "Chef", ReceivedAt: time.Now().UTC()}
+	if err := s.UpsertMailMessages(ctx, []*store.MailMessage{m}); err != nil {
+		t.Fatal(err)
+	}
+	ProcessNewMail(ctx, s, &fakeImap{}, acc, []*store.MailMessage{m})
+
+	if len(pub.notifications) != 1 {
+		t.Fatalf("a new unread mail matching a notify rule must notify even if the rule marks it read: %+v", pub.notifications)
+	}
+}
