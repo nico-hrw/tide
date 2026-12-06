@@ -15,7 +15,6 @@ type outcome struct {
 	rules   []string // names of the matching rules (become tags of the activity)
 	feed    bool
 	notify  bool
-	unread  bool // unread when it arrived (before the rules' own mark_read): only unread mail is notified
 	moved   bool
 	spam    bool // moved to the junk folder: never shown in the feed or notified
 	filed   bool // filed into a notes folder: the note stands for the mail, so no separate feed card
@@ -84,9 +83,8 @@ func ProcessNewMail(ctx context.Context, s *store.SQLiteStore, acts ImapActions,
 
 func applyRules(ctx context.Context, s *store.SQLiteStore, acts ImapActions, acc *store.MailAccount, m *store.MailMessage, rules []compiledRule) *outcome {
 	view := ViewOf(m)
-	// Read before the rules run: a mark_read action below would otherwise hide the mail from the notification.
-	o := outcome{unread: !m.IsRead}
 	var (
+		o        outcome
 		matched  bool
 		merged   Actions
 		hasMerge bool
