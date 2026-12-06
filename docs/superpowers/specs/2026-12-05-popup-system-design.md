@@ -126,7 +126,7 @@ Die Mockups liegen im Chat (Verlauf). Eine Datei mit den Mockups ist nicht gespe
 
 Die meisten Popups schließen sich von selbst, wenn die Maus weg ist. Sichtbar ist das an einem Ring (Ladekreis) oder dem Warn-Dreieck, das sich leert. Nicht jedes Overlay braucht das: Dialoge mit Eingabefeldern, Einstellungen und mobile Sheets bleiben offen (meine Entscheidung, bei Bedarf änderbar).
 
-**Zwei Timer** arbeiten zusammen. Die Laufzeit (Basis) beträgt 6 s.
+**Zwei Timer** arbeiten zusammen. Die Laufzeit (Basis) beträgt 3 s (zuvor 6 s, gesenkt, weil das Aufladen den Zeitbedarf abfängt).
 
 1. **Reaktiver Timer R (Abstandsmesser mit Geschwindigkeit):**
    - Maus entfernt sich vom Popup: R sinkt. Je weiter weg (`d` in px) und je schneller (`v` in px/s), desto schneller sinkt R. Formel: `dR/dt = −(1 + d/200 + v/500)` Sekunden pro Sekunde.
@@ -139,7 +139,7 @@ Die meisten Popups schließen sich von selbst, wenn die Maus weg ist. Sichtbar i
 3. **Pause:** Liegt die Maus nah am Popup (`d ≤ 24 px`), laufen R und C nicht weiter.
 4. **Hover-Gnade:** Liegt die Maus auf dem Popup und ist C kleiner als 0,75 s, wird C auf 0,75 s gesetzt. R kann sich dann bis 0,75 s wieder aufladen.
 
-**Anzeige:** Der Ring zeigt R, geteilt durch die Basis von 6 s, als gefüllten Bogen. C wird indirekt sichtbar: Der Bogen kann nie über C hinaus gefüllt werden. Der Bereich über C bleibt leer und wird als gestrichelte Spur gezeichnet. Fällt C, schrumpft die Spur sichtbar, bevor R selbst leer ist.
+**Anzeige:** Der Ring zeigt R, geteilt durch die Basis von 3 s, als gefüllten Bogen. C wird indirekt sichtbar: Der Bogen kann nie über C hinaus gefüllt werden. Der Bereich über C bleibt leer und wird als gestrichelte Spur gezeichnet. Fällt C, schrumpft die Spur sichtbar, bevor R selbst leer ist.
 
 **Schließen:** Wenn R auf 0 fällt, schließt das Popup. Das Warn-Dreieck läuft genauso ab.
 
@@ -148,7 +148,7 @@ Die meisten Popups schließen sich von selbst, wenn die Maus weg ist. Sichtbar i
 - Standard aus: Dialoge mit Eingabefeldern, Einstellungen, mobile Sheets.
 - Zusätzlich gilt: Bei `isBusy` läuft nichts ab.
 
-Die Konstanten (6 s, 24 px, 0,75 s, die Divisoren 200, 500 und 300) sind Startwerte. Sie sind bei der Umsetzung anhand der echten Mausbewegung abzustimmen.
+Die Konstanten (3 s, 24 px, 0,75 s, die Divisoren 200, 500 und 300) sind Startwerte. Sie sind bei der Umsetzung anhand der echten Mausbewegung abzustimmen.
 
 ## Freigabe
 
