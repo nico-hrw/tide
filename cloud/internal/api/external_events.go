@@ -35,6 +35,9 @@ type CreateExternalEventRequest struct {
 	IsCancelled    bool     `json:"is_cancelled"`
 	IsImportant    bool     `json:"is_important"`
 	Effect         string   `json:"effect"`
+	// Safe (or its alias Workspace) names the workspace to create the event in. Empty keeps the default.
+	Safe      string `json:"safe"`
+	Workspace string `json:"workspace"`
 }
 
 type UpdateExternalEventRequest struct {
@@ -91,8 +94,13 @@ func (h *ExternalHandler) ListEvents(w http.ResponseWriter, r *http.Request) {
 	search := firstNonEmpty(q.Get("search"), q.Get("q"))
 	groupFilter := strings.TrimSpace(firstNonEmpty(q.Get("group_id"), q.Get("tag_id")))
 	parentFilter := strings.TrimSpace(q.Get("parent_id"))
+	// Optional workspace filter; without it all events of the token owner are listed, as before.
+	safeFilter := strings.TrimSpace(firstNonEmpty(q.Get("safe"), q.Get("workspace")))
+	if safeFilter != "" {
+		safeFilter = normSafeName(safeFilter)
+	}
 	fetchLimit := limit
-	if groupFilter != "" || parentFilter != "" {
+	if groupFilter != "" || parentFilter != "" || safeFilter != "" {
 		fetchLimit = 0
 	}
 	events, err := h.Store.ListEventsForExternalAPI(r.Context(), userID, startTime, endTime, search, fetchLimit)
@@ -100,9 +108,12 @@ func (h *ExternalHandler) ListEvents(w http.ResponseWriter, r *http.Request) {
 		writeExternalError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to retrieve events")
 		return
 	}
-	if groupFilter != "" || parentFilter != "" {
+	if groupFilter != "" || parentFilter != "" || safeFilter != "" {
 		filtered := make([]*db.ExternalEvent, 0, len(events))
 		for _, ev := range events {
+			if safeFilter != "" && ev.Safe != safeFilter {
+				continue
+			}
 			if parentFilter != "" && (ev.ParentID == nil || *ev.ParentID != parentFilter) {
 				continue
 			}
@@ -207,6 +218,16 @@ func (h *ExternalHandler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 		"exdates": cleanStringSlice(req.Exdates), "completed_dates": cleanStringSlice(req.CompletedDates),
 		"is_task": req.IsTask, "is_completed": req.IsCompleted,
 		"is_cancelled": req.IsCancelled, "is_important": req.IsImportant, "effect": req.Effect,
+	}
+	// Explicit workspace: stored as the event's home workspace and checked against the token's scope.
+	// Without one, no workspace key is written, so the event stays where it was before.
+	if explicitSafe := strings.TrimSpace(firstNonEmpty(req.Safe, req.Workspace)); explicitSafe != "" {
+		safe := normSafeName(explicitSafe)
+		if scopedSafes, _ := extractScopes(r); len(scopedSafes) > 0 && !safeInList(safe, scopedSafes) {
+			writeExternalError(w, http.StatusForbidden, "Forbidden", "Requested workspace does not match scoped token workspace")
+			return
+		}
+		metaMap["safe"] = safe
 	}
 	metaBytes, _ := json.Marshal(metaMap)
 	pubBytes, _ := json.Marshal(map[string]interface{}{"title": title})
@@ -536,7 +557,7 @@ func buildExternalEventResponse(file *db.File, meta map[string]interface{}) *db.
 		Exdates: metaStringSlice(meta["exdates"]), CompletedDates: metaStringSlice(meta["completed_dates"]),
 		IsTask: boolVal("is_task"), IsCompleted: boolVal("is_completed"),
 		IsCancelled: boolVal("is_cancelled"), IsImportant: boolVal("is_important"),
-		Effect: strVal("effect"), Version: file.Version, Source: source, CreatedAt: file.CreatedAt, UpdatedAt: file.UpdatedAt,
+		Effect: strVal("effect"), Safe: normSafeName(strVal("safe")), Version: file.Version, Source: source, CreatedAt: file.CreatedAt, UpdatedAt: file.UpdatedAt,
 	}
 }
 

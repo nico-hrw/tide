@@ -156,6 +156,10 @@ func (h *TodosHandler) List(w http.ResponseWriter, r *http.Request) {
 		Limit:           limit,
 		Offset:          offset,
 	}
+	// Optional home-workspace filter; without it todos of all workspaces are listed, as before.
+	if raw := strings.TrimSpace(firstNonEmpty(q.Get("safe"), q.Get("workspace"))); raw != "" {
+		filter.Safe = normalizeTodoSafe(raw)
+	}
 
 	todos, err := h.Store.GetTodos(r.Context(), userID, filter)
 	if err != nil {
@@ -193,7 +197,9 @@ type CreateTodoInput struct {
 	ParentID       string   `json:"parent_id,omitempty"`
 	SortOrder      int      `json:"order,omitempty"`
 	Safe           string   `json:"safe,omitempty"`
-	LinkedSafes    []string `json:"linked_safes,omitempty"`
+	// Workspace is an alias for Safe (as on events and notes); Safe wins when both are set.
+	Workspace   string   `json:"workspace,omitempty"`
+	LinkedSafes []string `json:"linked_safes,omitempty"`
 }
 
 // Create handles POST /api/v1/todos.
@@ -248,7 +254,7 @@ func (h *TodosHandler) Create(w http.ResponseWriter, r *http.Request) {
 		IsArchived:     input.IsArchived,
 		ParentID:       strings.TrimSpace(input.ParentID),
 		SortOrder:      input.SortOrder,
-		Safe:           normalizeTodoSafe(input.Safe),
+		Safe:           normalizeTodoSafe(firstNonEmpty(input.Safe, input.Workspace)),
 		LinkedSafes:    normalizeTodoLinkedSafes(input.LinkedSafes),
 		CreatedAt:      now,
 		UpdatedAt:      now,

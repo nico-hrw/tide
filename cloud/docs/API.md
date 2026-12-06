@@ -126,15 +126,16 @@ Dedicated endpoints for external tools, automation scripts, and calendar/todo cl
 
 | Method | Route | Required Scope | Description |
 |--------|-------|----------------|-------------|
-| `GET` | `/external/events` | `events:read` | List calendar events with optional date range (`start`, `end`), search (`q`), and pagination (`limit`) |
+| `GET` | `/external/events` | `events:read` | List calendar events with optional date range (`start`, `end`), search (`q`), workspace (`safe` or `workspace`), and pagination (`limit`) |
+| `POST` | `/external/events` | `events:write` | Create a calendar event. Optional `safe` (alias `workspace`) sets its workspace; without it the event is stored as before |
 | `GET` | `/external/events/{id}` | `events:read` | Retrieve details for a single calendar event by ID |
-| `GET` | `/external/notes` | `notes:read` or `notes:write` | List notes with optional search (`q`, `search`) and pagination (`limit`) |
-| `POST` | `/external/notes` | `notes:write` | Create a new note with title, markdown/plain text content, and optional parent folder |
+| `GET` | `/external/notes` | `notes:read` or `notes:write` | List notes with optional search (`q`, `search`), workspace (`safe` or `workspace`), and pagination (`limit`) |
+| `POST` | `/external/notes` | `notes:write` | Create a new note with title, markdown/plain text content, optional parent folder, and optional workspace (`safe` or `workspace`) |
 | `GET` | `/external/notes/{id}` | `notes:read` or `notes:write` | Retrieve single note metadata and content |
 | `PUT` / `PATCH` | `/external/notes/{id}` | `notes:write` | Update note title, content, or parent folder |
 | `DELETE` | `/external/notes/{id}` | `notes:write` | Soft-delete / delete note |
-| `GET` | `/todos` / `/external/todos` | `todos:read` or `todos:write` | Query & filter todos by `date`, `prio`, `tag`, `description`, `overdue`, `status`, `completed` |
-| `POST` | `/todos` / `/external/todos` | `todos:create` or `todos:write` | Create a new todo |
+| `GET` | `/todos` / `/external/todos` | `todos:read` or `todos:write` | Query & filter todos by `date`, `prio`, `tag`, `description`, `overdue`, `status`, `completed`, workspace (`safe` or `workspace`, home workspace) |
+| `POST` | `/todos` / `/external/todos` | `todos:create` or `todos:write` | Create a new todo; optional workspace in `safe` (alias `workspace`), default `main` |
 | `GET` | `/todos/{id}` / `/external/todos/{id}` | `todos:read` or `todos:write` | Retrieve single todo by ID |
 | `PUT` / `PATCH` | `/todos/{id}` / `/external/todos/{id}` | `todos:edit` or `todos:write` | Update todo fields or toggle completion |
 | `DELETE` | `/todos/{id}` / `/external/todos/{id}` | `todos:delete` or `todos:write` | Delete todo by ID |

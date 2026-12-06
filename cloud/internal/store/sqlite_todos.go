@@ -23,6 +23,7 @@ type TodoFilter struct {
 	Status          string // todo, in_progress, completed
 	IsCompleted     *bool
 	Folder          string
+	Safe            string // home workspace, already normalised; empty matches all
 	IncludeArchived *bool
 	Limit           int
 	Offset          int
@@ -194,6 +195,11 @@ func (s *SQLiteStore) GetTodos(ctx context.Context, userID string, filter TodoFi
 	if filter.Folder != "" {
 		queryBuilder.WriteString(" AND folder = ?")
 		args = append(args, filter.Folder)
+	}
+
+	if filter.Safe != "" {
+		queryBuilder.WriteString(" AND COALESCE(NULLIF(safe, ''), 'main') = ?")
+		args = append(args, filter.Safe)
 	}
 
 	if filter.IncludeArchived != nil && !*filter.IncludeArchived {

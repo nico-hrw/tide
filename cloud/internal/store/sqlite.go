@@ -2054,6 +2054,7 @@ type rawEventMeta struct {
 	IsCancelled    bool     `json:"is_cancelled"`
 	IsImportant    bool     `json:"is_important"`
 	Effect         string   `json:"effect"`
+	Safe           string   `json:"safe"`
 }
 
 func parseExternalEvent(id string, parentID *string, version int, createdAt, updatedAt time.Time, metadataStr, publicMetaStr string) *db.ExternalEvent {
@@ -2111,11 +2112,21 @@ func parseExternalEvent(id string, parentID *string, version int, createdAt, upd
 		IsCancelled:    meta.IsCancelled || pub.IsCancelled,
 		IsImportant:    meta.IsImportant || pub.IsImportant,
 		Effect:         firstStr(meta.Effect, pub.Effect),
+		Safe:           externalEventSafe(firstStr(meta.Safe, pub.Safe)),
 		Version:        version,
 		Source:         source,
 		CreatedAt:      createdAt,
 		UpdatedAt:      updatedAt,
 	}
+}
+
+// externalEventSafe maps an empty or legacy workspace name to "main".
+func externalEventSafe(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" || s == "Standard" {
+		return "main"
+	}
+	return s
 }
 
 func parseDateFlexible(s string) (time.Time, bool) {

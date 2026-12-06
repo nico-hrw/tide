@@ -209,6 +209,8 @@ type ExternalEvent struct {
 	IsCancelled    bool      `json:"is_cancelled,omitempty"`
 	IsImportant    bool      `json:"is_important,omitempty"`
 	Effect         string    `json:"effect,omitempty"`
+	// Safe is the workspace the event belongs to ("main" when none is stored).
+	Safe           string    `json:"safe"`
 	Version        int       `json:"version,omitempty"`
 	Source         string    `json:"source"`
 	CreatedAt      time.Time `json:"created_at"`
