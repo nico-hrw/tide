@@ -10,7 +10,7 @@ import { format } from "date-fns";
 import CalendarView from "@/components/Calendar/CalendarView";
 import { ScheduleEventData } from "@/components/Calendar/ScheduleModal";
 import { useDataStore } from "@/store/useDataStore";
-import { normalizeSafe } from "@/lib/todoSafes";
+import { createTargetSafe } from "@/lib/todoSafes";
 import CloudStatusBanner from "@/components/CloudStatusBanner";
 import "./calendar.css";
 
@@ -219,6 +219,8 @@ export default function CalendarPage() {
                 { name: "RSA-OAEP", hash: "SHA-256" }, true, ["encrypt"]
             );
 
+            const eventState = useDataStore.getState();
+            const safe = extraMeta.safe ?? createTargetSafe(eventState.defaultSafe, eventState.activeSafes);
             const meta = {
                 title: extraMeta.title || title,
                 start: start.toISOString(),
@@ -226,7 +228,8 @@ export default function CalendarPage() {
                 allDay: isAllDay,
                 isLocked: false,
                 color: extraMeta.color || "#3b82f6",
-                ...extraMeta
+                ...extraMeta,
+                safe,
             };
 
             const securedMeta = await cryptoLib.encryptMetadata(meta, publicKey);
@@ -242,6 +245,7 @@ export default function CalendarPage() {
                     version: 2,
                     metadata: {
                         has_custom_password: false,
+                        safe: meta.safe,
                         title: meta.title || "New Event",
                         start: meta.start,
                         end: meta.end,
@@ -475,7 +479,7 @@ export default function CalendarPage() {
             );
 
             const storeState = useDataStore.getState();
-            const safe = normalizeSafe(storeState.defaultSafe || storeState.activeSafes?.[0] || 'main');
+            const safe = createTargetSafe(storeState.defaultSafe, storeState.activeSafes);
             const meta = { title, color: color || "#6366f1", effect: effect || "none", safe };
             const securedMeta = await cryptoLib.encryptMetadata(meta, publicKey);
 

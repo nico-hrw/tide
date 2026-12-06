@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api';
 import { generateSecureId } from '@/lib/offlineCacheCrypto';
+import { createTargetSafe } from '@/lib/todoSafes';
 import type { DataStoreSlice, TaskItem, TodosSlice } from './types';
 import { deletedTaskIds, recordDeletedTaskId, loadCachedTasks, saveTasksToOfflineCache } from './fsHelpers';
 
@@ -67,7 +68,7 @@ export const createTodosSlice: DataStoreSlice<TodosSlice> = (set, get) => ({
         // Workspace: explicit, else the parent's (sub-todos stay with their parent), else the first active one.
         const parent = taskDraft.parentId ? state.tasks.find((t) => t.id === taskDraft.parentId) : undefined;
         const st = state as { activeSafes?: string[]; defaultSafe?: string | null };
-        const defaultSafe = parent?.safe ?? st.defaultSafe ?? st.activeSafes?.[0] ?? 'main';
+        const defaultSafe = parent?.safe ?? createTargetSafe(st.defaultSafe, st.activeSafes);
         const newTask: TaskItem = {
             id: fallbackId,
             ...taskDraft,

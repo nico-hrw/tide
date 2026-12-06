@@ -1,4 +1,5 @@
 import { apiFetch } from '@/lib/api';
+import { createTargetSafe } from '@/lib/todoSafes';
 import { pushSettingsPatch } from '../../lib/settingsSync';
 import { loadCachedNotes, saveNotesToOfflineCache } from './fsHelpers';
 import type { DataItem, DataStoreSlice, NoteLayout, NoteMargin, NotesSlice } from './types';
@@ -95,10 +96,8 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
             parentIdOverride !== undefined
                 ? parentIdOverride
                 : state.activeParentId || null;
-        const defaultSafe =
-            state.activeSafes && state.activeSafes.length === 1
-                ? state.activeSafes[0]
-                : 'Standard';
+        // The workspace the user is in (default one if active); unchanged when none is active.
+        const defaultSafe = createTargetSafe(state.defaultSafe, state.activeSafes);
         if (!state.privateKey || !state.publicKey) {
             const fallbackId = crypto.randomUUID();
             set((s) => {

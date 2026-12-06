@@ -45,3 +45,16 @@ export function itemVisibleInSafesOrFilter(
     if (todoVisibleInSafes(item, activeSafes)) return true;
     return selectedTagIds.length > 0 && itemTagIds.some((id) => selectedTagIds.includes(id));
 }
+
+/**
+ * Workspace for a newly created item: the default workspace when it is one of the active ones,
+ * otherwise the first active workspace, otherwise the default (or "main"). Creating inside the
+ * workspace the user is looking at keeps the item there.
+ */
+export function createTargetSafe(defaultSafe: string | null | undefined, activeSafes: readonly string[] | null | undefined): string {
+    const active = (activeSafes ?? []).map(normalizeSafe);
+    const fallback = defaultSafe ? normalizeSafe(defaultSafe) : null;
+    if (fallback && active.includes(fallback)) return fallback;
+    if (active.length > 0) return active[0];
+    return fallback ?? 'main';
+}

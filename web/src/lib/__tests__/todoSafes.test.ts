@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isFromOtherWorkspace, itemVisibleInSafesOrFilter, todoIsExternal, todoSafe, todoVisibleInSafes } from '@/lib/todoSafes';
+import { createTargetSafe, isFromOtherWorkspace, itemVisibleInSafesOrFilter, todoIsExternal, todoSafe, todoVisibleInSafes } from '@/lib/todoSafes';
 
 describe('todo workspaces', () => {
     it('defaults to main and maps the legacy name', () => {
@@ -42,3 +42,28 @@ describe('todo workspaces', () => {
         expect(itemVisibleInSafesOrFilter({ safe: 'Studium' }, [], ['Studium'], ['tag-a'])).toBe(true);
     });
 });
+
+describe('createTargetSafe', () => {
+    it('creates in the active workspace the user is in, not in the default one', () => {
+        expect(createTargetSafe('main', ['Work'])).toBe('Work');
+    });
+
+    it('keeps the default workspace when it is among the active ones', () => {
+        expect(createTargetSafe('main', ['Work', 'main'])).toBe('main');
+    });
+
+    it('falls back to the first active workspace when the default is not active', () => {
+        expect(createTargetSafe('Privat', ['Work', 'Uni'])).toBe('Work');
+    });
+
+    it('uses the default, then main, when nothing is active', () => {
+        expect(createTargetSafe('Privat', [])).toBe('Privat');
+        expect(createTargetSafe(null, [])).toBe('main');
+    });
+
+    it('maps the legacy name Standard to main', () => {
+        expect(createTargetSafe('Standard', [])).toBe('main');
+        expect(createTargetSafe(null, ['Standard'])).toBe('main');
+    });
+});
+

@@ -13,6 +13,7 @@ import {
 import { askRecurrenceScope } from "@/lib/recurrenceScopePrompt";
 import { buildSecuredEventMeta } from "@/lib/securedEventMeta";
 import { getEventGroupIds } from "@/lib/calendarUtils";
+import { createTargetSafe } from "@/lib/todoSafes";
 import { autoShareEventIntoGroups } from "@/lib/calendarShareActions";
 import { eventContentSignature, isUnchangedSinceLastWrite, normalizeRecurrenceRule, putEventGuarded } from "@/lib/eventWriteGuard";
 
@@ -158,10 +159,9 @@ export function useCalendarActions({
 
             const title = extraMeta.title || "New Event";
             try {
-                // New events land in the first active workspace unless the caller names one.
+                // New events land in the workspace the user is in (default one if active), unless the caller names one.
                 const dataState = useDataStore.getState();
-                const defaultSafe = dataState.defaultSafe ?? dataState.activeSafes?.[0] ?? "main";
-                const safe = extraMeta.safe ?? defaultSafe;
+                const safe = extraMeta.safe ?? createTargetSafe(dataState.defaultSafe, dataState.activeSafes);
                 const linkedSafes = extraMeta.linkedSafes ?? [];
                 const meta: Record<string, unknown> = { ...extraMeta, safe, linkedSafes, title, start: start.toISOString(), end: end.toISOString(), allDay: isAllDay };
                 // RSA-OAEP only fits ~190 bytes: keep secured_meta small, the rest goes to `metadata` / the AES blob.

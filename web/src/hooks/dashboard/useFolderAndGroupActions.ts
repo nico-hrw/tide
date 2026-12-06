@@ -6,7 +6,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import * as cryptoLib from '@/lib/crypto';
 import { apiFetch } from '@/lib/api';
 import { useDataStore, type DataItem } from '@/store/useDataStore';
-import { normalizeSafe } from '@/lib/todoSafes';
+import { createTargetSafe } from '@/lib/todoSafes';
 
 export interface FolderFileItem {
     id: string;
@@ -168,7 +168,7 @@ export function useFolderAndGroupActions({
         const title = forcedTitle || 'New Group';
         const effect = forcedEffect || 'none';
         const color = forcedColor || undefined;
-        const safe = normalizeSafe(storeState.defaultSafe || storeState.activeSafes?.[0] || 'main');
+        const safe = createTargetSafe(storeState.defaultSafe, storeState.activeSafes);
 
         try {
             const meta = { title, isGroup: true, effect, color, safe };
