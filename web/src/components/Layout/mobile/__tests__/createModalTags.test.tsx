@@ -20,12 +20,23 @@ afterEach(() => {
   host.remove();
 });
 
-function typeTitle(value: string) {
-  const input = document.querySelector('input[type="text"]') as HTMLInputElement;
+function setInputValue(input: HTMLInputElement, value: string) {
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   act(() => {
     setter.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+function typeTitle(value: string) {
+  setInputValue(document.querySelector('input[type="text"]') as HTMLInputElement, value);
+}
+function typeEventTitle(value: string) {
+  setInputValue(document.querySelector('input[aria-label="Titel"]') as HTMLInputElement, value);
+}
+/** Submits the event popover the same way its „Fertig“ button does (form id edit-event-form). */
+function submitEvent() {
+  act(() => {
+    document.getElementById('edit-event-form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   });
 }
 const button = (text: string) =>
@@ -42,28 +53,42 @@ function renderEventModal(onSaveEvent: OnSaveEvent) {
   });
 }
 
-describe('MobileCreateModal tag prompt (event)', () => {
-  it('asks before saving without tag, then saves without groupIds on confirm', async () => {
+describe('MobileCreateModal event (edit popover)', () => {
+  it('saves a new event from the popover without a tag prompt', () => {
     const onSave = vi.fn<OnSaveEvent>();
     renderEventModal(onSave);
-    typeTitle('Meeting');
-    await act(async () => { button('Hinzufügen').click(); });
-    expect(document.body.textContent).toContain('Ohne Tag speichern?');
-    expect(onSave).not.toHaveBeenCalled();
-    await act(async () => { button('Ohne Tag speichern').click(); });
+    typeEventTitle('Meeting');
+    submitEvent();
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave.mock.calls[0][2]).toMatchObject({ title: 'Meeting', groupIds: [], parent_id: null });
+    expect(onSave.mock.calls[0][2]).toMatchObject({ title: 'Meeting', groupIds: [], parent_id: null, color: '#8b5cf6' });
+    expect(onSave.mock.calls[0][2].recurrence).toBeUndefined();
+    expect(onSave.mock.calls[0][2].recurrence_rule).toBeUndefined();
   });
 
-  it('saves with selected tag ids and parent_id without prompting', async () => {
+  it('names an untitled draft and ends one hour after the start', () => {
     const onSave = vi.fn<OnSaveEvent>();
     renderEventModal(onSave);
-    typeTitle('Meeting');
-    act(() => { (document.querySelector('button[aria-label="Tag hinzufügen"]') as HTMLButtonElement).click(); });
-    act(() => { (Array.from(document.querySelectorAll('[role="option"]')).find((o) => o.textContent === 'Privat') as HTMLElement).click(); });
-    await act(async () => { button('Hinzufügen').click(); });
-    expect(document.body.textContent).not.toContain('Ohne Tag speichern?');
+    submitEvent();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][2].title).toBe('Neuer Termin');
+    const [start, end] = onSave.mock.calls[0];
+    expect(end.getTime() - start.getTime()).toBe(3_600_000);
+  });
+
+  it('shows the Serie row and does not focus a text field on open', () => {
+    renderEventModal(vi.fn<OnSaveEvent>());
+    expect(document.querySelector('select[aria-label="Serie"]')).not.toBeNull();
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
+  });
+
+  it('preselects pruned calendar filter tags as group', () => {
+    useDataStore.getState().setCalendarTagFilter({ tagIds: ['b', 'gone'], untagged: false });
+    const onSave = vi.fn<OnSaveEvent>();
+    renderEventModal(onSave);
+    typeEventTitle('Meeting');
+    submitEvent();
     expect(onSave.mock.calls[0][2]).toMatchObject({ groupIds: ['b'], parent_id: 'b' });
+    useDataStore.getState().setCalendarTagFilter({ tagIds: [], untagged: false });
   });
 });
 
@@ -81,18 +106,5 @@ describe('MobileCreateModal todo preselect', () => {
     expect(onSaveTodo).toHaveBeenCalledTimes(1);
     expect(onSaveTodo.mock.calls[0][0].tags).toEqual(['a']);
     useDataStore.getState().setTodoTagFilter({ tagIds: [], untagged: false });
-  });
-});
-
-describe('MobileCreateModal event preselect', () => {
-  it('preselects pruned calendar filter tags in event mode', async () => {
-    useDataStore.getState().setCalendarTagFilter({ tagIds: ['b', 'gone'], untagged: false });
-    const onSave = vi.fn<OnSaveEvent>();
-    renderEventModal(onSave);
-    typeTitle('Meeting');
-    await act(async () => { button('Hinzufügen').click(); });
-    expect(document.body.textContent).not.toContain('Ohne Tag speichern?');
-    expect(onSave.mock.calls[0][2]).toMatchObject({ groupIds: ['b'], parent_id: 'b' });
-    useDataStore.getState().setCalendarTagFilter({ tagIds: [], untagged: false });
   });
 });

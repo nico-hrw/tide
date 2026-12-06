@@ -8,6 +8,7 @@ import {
 import { useDataStore } from '@/store/useDataStore';
 import { isFromOtherWorkspace } from '@/lib/todoSafes';
 import { useHiddenExternal } from '@/lib/hiddenExternal';
+import { CALENDAR_CATEGORIES } from '@/lib/calendarColors';
 import { paletteFor, type PaletteEntry } from './eventPalette';
 import { AllDayTodoPills, DELETE_PATH, EDIT_PATH, FilledIcon, TimedTodoRow } from './AgendaParts';
 import { DAY_MIN_BLOCK_PX, DAY_PX_PER_MIN, blockHeightPx } from './timelineMath';
@@ -299,6 +300,8 @@ export const DbTimelineDay = React.memo(function DbTimelineDay({
   day, dayEvs, allDayEvs, isToday, now, theme, onNewEvent, onDeleteEvent, onEditEvent, onTaskComplete, proportional = false, onQuickEdit, onMoveEvent, onDraftAt,
 }: DbTimelineDayProps) {
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
+  // Empty-day button takes a random calendar colour per mount (not stored).
+  const [emptyAccentKey] = useState(() => CALENDAR_CATEGORIES[Math.floor(Math.random() * CALENDAR_CATEGORIES.length)].key);
   const tasks = useDataStore(state => state.tasks);
   const activeSafes = useDataStore(state => state.activeSafes);
   const { hide: hideExternalEvent } = useHiddenExternal('event');
@@ -336,7 +339,7 @@ export const DbTimelineDay = React.memo(function DbTimelineDay({
       <div className="py-8 flex flex-col items-center justify-center text-center" {...gestureProps}>
         <p className="text-xs font-medium mb-3" style={{ color: T.mut }}>Keine Termine an diesem Tag</p>
         {onNewEvent && (
-          <button onClick={() => onNewEvent(day)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-95 transition-transform" style={{ background: `${T.accent}14`, color: T.accent }}>
+          <button onClick={() => onNewEvent(day)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-95 transition-transform" style={{ background: paletteFor(emptyAccentKey).bg, color: paletteFor(emptyAccentKey).ink }}>
             <Plus size={13} /> Termin anlegen
           </button>
         )}

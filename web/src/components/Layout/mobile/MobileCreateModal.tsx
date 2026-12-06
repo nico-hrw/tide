@@ -13,6 +13,8 @@ import { useDataStore } from '@/store/useDataStore';
 import { pruneTagFilter } from '@/lib/tagFilter';
 import { needsNoTagConfirm, defaultTagIds } from '@/lib/tagPrompt';
 import { MobileTagField } from './MobileTagField';
+import { MobileEditEventSheet, type MobileEditEventSheetProps } from './MobileEventEditSheet';
+import { DRAFT_DEFAULT_TITLE, DRAFT_EVENT_COLOR } from './quickEditState';
 import { Overlay, LoadingIndicator } from '@/components/UI/overlay';
 
 export interface MobileCreateModalProps {
@@ -48,6 +50,8 @@ export interface MobileCreateModalProps {
   }) => Promise<void> | void;
 }
 
+type EventSaveMeta = Parameters<NonNullable<MobileCreateModalProps['onSaveEvent']>>[2];
+
 const PRESET_COLORS = [
   '#8b5cf6', // Violet
   '#3b82f6', // Blue
@@ -61,6 +65,33 @@ const PRESET_COLORS = [
 
 type RecurrenceType = 'nie' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 type PriorityType = 'none' | 'low' | 'medium' | 'high';
+
+/** New event draft for the edit sheet: starts at the next quarter hour, lasts one hour. */
+function eventDraft(base: Date, groupIds: string[]): MobileEditEventSheetProps['event'] {
+  const start = new Date(base);
+  start.setSeconds(0, 0);
+  start.setMinutes(Math.ceil(base.getMinutes() / 15) * 15);
+  return {
+    id: '',
+    title: '',
+    start,
+    end: new Date(start.getTime() + 3_600_000),
+    color: DRAFT_EVENT_COLOR,
+    groupIds,
+    parent_id: groupIds[0] ?? null,
+  };
+}
+
+/** The sheet stores "none" for no recurrence; the save path expects it unset. */
+function toEventMeta(meta: EventSaveMeta): EventSaveMeta {
+  return {
+    ...meta,
+    title: meta.title || DRAFT_DEFAULT_TITLE,
+    recurrence: meta.recurrence === 'none' ? undefined : meta.recurrence,
+    recurrence_rule: meta.recurrence_rule === 'none' ? undefined : meta.recurrence_rule,
+    recurrence_end: meta.recurrence_end || undefined,
+  };
+}
 
 export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
   isOpen,
@@ -78,9 +109,6 @@ export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
   // Form State
   const [title, setTitle] = useState('');
   const [color, setColor] = useState(() => (mode === 'todo' ? '#10b981' : '#8b5cf6'));
-  const [dateStr, setDateStr] = useState('');
-  const [startTime, setStartTime] = useState('09:00');
-  const [endTime, setEndTime] = useState('10:00');
 
   // Todo-specific dates
   const [dueDateStr, setDueDateStr] = useState('');
@@ -115,21 +143,8 @@ export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
       setColor(mode === 'todo' ? '#10b981' : '#8b5cf6');
 
       const base = initialDate ? new Date(initialDate) : new Date();
-      const formattedDate = format(base, 'yyyy-MM-dd');
-      setDateStr(formattedDate);
-      setDueDateStr(formattedDate);
+      setDueDateStr(format(base, 'yyyy-MM-dd'));
 
-      // Start time rounded to next 15-minute slot
-      const startH = base.getHours();
-      const startM = Math.ceil(base.getMinutes() / 15) * 15;
-      const sDate = new Date(base);
-      sDate.setHours(startH, startM, 0, 0);
-      const eDate = new Date(sDate.getTime() + 3600000);
-
-      const sStr = format(sDate, 'HH:mm');
-      const eStr = format(eDate, 'HH:mm');
-      setStartTime(sStr);
-      setEndTime(eStr);
       setDueTimeStr('');
 
       setRepeatOption('nie');
@@ -142,7 +157,7 @@ export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
       setShowInCalendar(true);
       setIsSubmitting(false);
 
-      // Auto-focus input after transition
+      // Auto-focus input after transition (todo only: an event opens in the edit sheet, which does not focus a field)
       const timer = setTimeout(() => {
         titleInputRef.current?.focus();
       }, 250);
@@ -205,68 +220,41 @@ export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
           : undefined;
       const recurrenceVal = repeatOption !== 'nie' ? repeatOption : undefined;
 
-      if (mode === 'event') {
-        const [sH, sM] = startTime.split(':').map(Number);
-        const [eH, eM] = endTime.split(':').map(Number);
+      // Todo Mode
+      const finalDueDate = dueDateStr
+        ? dueTimeStr
+          ? `${dueDateStr}T${dueTimeStr}:00`
+          : dueDateStr
+        : undefined;
 
-        const targetDate = dateStr || format(new Date(), 'yyyy-MM-dd');
-        const start = new Date(targetDate);
-        start.setHours(isNaN(sH) ? 9 : sH, isNaN(sM) ? 0 : sM, 0, 0);
+      const priorityVal = priority === 'none' ? undefined : priority;
 
-        const end = new Date(targetDate);
-        end.setHours(isNaN(eH) ? 10 : eH, isNaN(eM) ? 0 : eM, 0, 0);
-        if (end <= start) {
-          end.setTime(start.getTime() + 3_600_000);
-        }
-
-        if (onSaveEvent) {
-          onSaveEvent(start, end, {
-            title: cleanTitle,
-            color,
-            groupIds: tagIds,
-            parent_id: tagIds[0] ?? null,
-            recurrence: recurrenceVal,
-            recurrence_rule: recurrenceRule,
-            recurrence_end: recurrenceEnd,
-          });
-        }
+      if (onSaveTodo) {
+        await onSaveTodo({
+          title: cleanTitle,
+          priority: priorityVal,
+          dueDate: finalDueDate,
+          color,
+          tags: tagIds.length > 0 ? tagIds : undefined,
+          recurrence: recurrenceVal,
+          recurrence_rule: recurrenceRule,
+          recurrence_end: recurrenceEnd,
+          showInCalendar,
+        });
       } else {
-        // Todo Mode
-        const finalDueDate = dueDateStr
-          ? dueTimeStr
-            ? `${dueDateStr}T${dueTimeStr}:00`
-            : dueDateStr
-          : undefined;
-
-        const priorityVal = priority === 'none' ? undefined : priority;
-
-        if (onSaveTodo) {
-          await onSaveTodo({
-            title: cleanTitle,
-            priority: priorityVal,
-            dueDate: finalDueDate,
-            color,
-            tags: tagIds.length > 0 ? tagIds : undefined,
-            recurrence: recurrenceVal,
-            recurrence_rule: recurrenceRule,
-            recurrence_end: recurrenceEnd,
-            showInCalendar,
-          });
-        } else {
-          await useDataStore.getState().addTask({
-            title: cleanTitle,
-            priority: priorityVal,
-            dueDate: finalDueDate,
-            scheduledDate: finalDueDate,
-            color,
-            tags: tagIds.length > 0 ? tagIds : undefined,
-            recurrence: recurrenceVal,
-            recurrence_rule: recurrenceRule,
-            recurrence_end: recurrenceEnd,
-            showInCalendar,
-            isCompleted: false,
-          });
-        }
+        await useDataStore.getState().addTask({
+          title: cleanTitle,
+          priority: priorityVal,
+          dueDate: finalDueDate,
+          scheduledDate: finalDueDate,
+          color,
+          tags: tagIds.length > 0 ? tagIds : undefined,
+          recurrence: recurrenceVal,
+          recurrence_rule: recurrenceRule,
+          recurrence_end: recurrenceEnd,
+          showInCalendar,
+          isCompleted: false,
+        });
       }
 
       handleCancel();
@@ -276,6 +264,19 @@ export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
       setIsSubmitting(false);
     }
   };
+
+  // Events use the same popover as editing an event (MobileEditEventSheet).
+  if (mode === 'event') {
+    const groupIds = defaultTagIds(pruneTagFilter(calendarTagFilterRef.current, knownTagIdsRef.current));
+    return (
+      <MobileEditEventSheet
+        event={eventDraft(initialDate ?? new Date(), groupIds)}
+        themes={tagList}
+        onDismiss={handleCancel}
+        onSave={(_id, start, end, meta) => onSaveEvent?.(start, end, toEventMeta(meta))}
+      />
+    );
+  }
 
   return (
     <Overlay open={isOpen} onClose={handleCancel} closeOnBackdrop={false}>
@@ -310,7 +311,7 @@ export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
           className="font-bold text-[17px] tracking-tight"
           style={{ color: 'var(--t2-ink)' }}
         >
-          {mode === 'todo' ? 'Neues To-Do' : 'Neuer Termin'}
+          Neues To-Do
         </h2>
 
         <button
@@ -394,7 +395,7 @@ export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
           </div>
         </div>
 
-        {/* Card 2: Date & Time Pickers */}
+        {/* Card 2: Due Date & Reminder */}
         <div
           className="rounded-2xl shadow-sm border overflow-hidden flex flex-col"
           style={{
@@ -402,221 +403,127 @@ export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
             borderColor: 'var(--t2-line-soft)',
           }}
         >
-          {mode === 'event' ? (
-            <>
-              {/* Event Date */}
-              <div
-                className="flex justify-between items-center px-4 py-3.5 border-b"
-                style={{ borderColor: 'var(--t2-line-soft)' }}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Calendar size={18} className="text-t2-accent" />
-                  <span
-                    className="text-[16px]"
-                    style={{ color: 'var(--t2-ink)' }}
-                  >
-                    Datum
-                  </span>
-                </div>
-                <input
-                  type="date"
-                  value={dateStr}
-                  onChange={(e) => setDateStr(e.target.value)}
-                  className="text-right text-[16px] text-t2-ink-2  bg-transparent outline-none w-auto flex-1 ml-4 cursor-pointer"
-                  style={{ colorScheme: isDark ? 'dark' : 'light' }}
-                />
-              </div>
-
-              {/* Event Start Time */}
-              <div
-                className="flex justify-between items-center px-4 py-3.5 border-b"
-                style={{ borderColor: 'var(--t2-line-soft)' }}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Clock size={18} className="text-t2-accent" />
-                  <span
-                    className="text-[16px]"
-                    style={{ color: 'var(--t2-ink)' }}
-                  >
-                    Von
-                  </span>
-                </div>
-                <input
-                  type="time"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  className="text-right text-[16px] text-t2-ink-2  bg-transparent outline-none w-auto flex-1 ml-4 cursor-pointer"
-                  style={{ colorScheme: isDark ? 'dark' : 'light' }}
-                />
-              </div>
-
-              {/* Event End Time */}
-              <div className="flex justify-between items-center px-4 py-3.5">
-                <div className="flex items-center gap-2.5">
-                  <Clock size={18} className="text-t2-accent opacity-60" />
-                  <span
-                    className="text-[16px]"
-                    style={{ color: 'var(--t2-ink)' }}
-                  >
-                    Bis
-                  </span>
-                </div>
-                <input
-                  type="time"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  className="text-right text-[16px] text-t2-ink-2  bg-transparent outline-none w-auto flex-1 ml-4 cursor-pointer"
-                  style={{ colorScheme: isDark ? 'dark' : 'light' }}
-                />
-              </div>
-            </>
-          ) : (
-            <>
-              {/* Todo Due Date */}
-              <div
-                className="flex justify-between items-center px-4 py-3.5 border-b"
-                style={{ borderColor: 'var(--t2-line-soft)' }}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Calendar size={18} className="text-green-500" />
-                  <span
-                    className="text-[16px]"
-                    style={{ color: 'var(--t2-ink)' }}
-                  >
-                    Fälligkeitsdatum
-                  </span>
-                </div>
-                <input
-                  type="date"
-                  value={dueDateStr}
-                  onChange={(e) => setDueDateStr(e.target.value)}
-                  className="text-right text-[16px] text-t2-ink-2  bg-transparent outline-none w-auto flex-1 ml-4 cursor-pointer"
-                  style={{ colorScheme: isDark ? 'dark' : 'light' }}
-                />
-              </div>
-
-              {/* Todo Reminder / Time */}
-              <div className="flex justify-between items-center px-4 py-3.5">
-                <div className="flex items-center gap-2.5">
-                  <Clock size={18} className="text-green-500" />
-                  <span
-                    className="text-[16px]"
-                    style={{ color: 'var(--t2-ink)' }}
-                  >
-                    Erinnerung
-                  </span>
-                </div>
-                <input
-                  type="time"
-                  value={dueTimeStr}
-                  onChange={(e) => setDueTimeStr(e.target.value)}
-                  className="text-right text-[16px] text-t2-ink-2  bg-transparent outline-none w-auto flex-1 ml-4 cursor-pointer"
-                  style={{ colorScheme: isDark ? 'dark' : 'light' }}
-                />
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Card 3: Mode-Specific Settings */}
-        {mode === 'todo' && (
+          {/* Todo Due Date */}
           <div
-            className="rounded-2xl shadow-sm border overflow-hidden flex flex-col"
-            style={{
-              background: 'var(--t2-surface)',
-              borderColor: 'var(--t2-line-soft)',
-            }}
+            className="flex justify-between items-center px-4 py-3.5 border-b"
+            style={{ borderColor: 'var(--t2-line-soft)' }}
           >
-            {/* Priority */}
-            <div
-              className="flex justify-between items-center px-4 py-3 border-b"
-              style={{ borderColor: 'var(--t2-line-soft)' }}
-            >
-              <div className="flex items-center gap-2.5">
-                <Flag size={18} className="text-green-500" />
-                <span
-                  className="text-[16px]"
-                  style={{ color: 'var(--t2-ink)' }}
-                >
-                  Priorität
-                </span>
-              </div>
-              <div
-                className="flex items-center gap-1 p-1 rounded-xl"
-                style={{ background: 'var(--t2-hover)' }}
-              >
-                {[
-                  { id: 'none' as const, label: 'Keine' },
-                  { id: 'low' as const, label: 'Niedrig' },
-                  { id: 'medium' as const, label: 'Mittel' },
-                  { id: 'high' as const, label: 'Hoch' },
-                ].map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setPriority(item.id)}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                      priority === item.id
-                        ? 'bg-t2-surface  text-t2-accent  shadow-xs'
-                        : 'text-t2-ink-2 hover:text-t2-ink '
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <MobileTagField
-              tags={tagList}
-              value={tagIds}
-              onChange={handleTagsChange}
-              isDark={isDark}
-              showNoTagPrompt={noTagPrompt}
-              onNoTagConfirm={handleNoTagConfirm}
-              onNoTagChoose={() => setNoTagPrompt(false)}
-              bordered
-            />
-
-            {/* Show in Calendar Checkbox */}
-            <div className="flex justify-between items-center px-4 py-3.5">
+            <div className="flex items-center gap-2.5">
+              <Calendar size={18} className="text-green-500" />
               <span
                 className="text-[16px]"
                 style={{ color: 'var(--t2-ink)' }}
               >
-                Im Kalender anzeigen
+                Fälligkeitsdatum
               </span>
-              <input
-                type="checkbox"
-                checked={showInCalendar}
-                onChange={(e) => setShowInCalendar(e.target.checked)}
-                className="h-5 w-5 accent-t2-accent rounded cursor-pointer"
-              />
             </div>
-          </div>
-        )}
-
-        {mode === 'event' && (
-          <div
-            className="rounded-2xl shadow-sm border overflow-hidden flex flex-col"
-            style={{
-              background: 'var(--t2-surface)',
-              borderColor: 'var(--t2-line-soft)',
-            }}
-          >
-            <MobileTagField
-              tags={tagList}
-              value={tagIds}
-              onChange={handleTagsChange}
-              isDark={isDark}
-              showNoTagPrompt={noTagPrompt}
-              onNoTagConfirm={handleNoTagConfirm}
-              onNoTagChoose={() => setNoTagPrompt(false)}
+            <input
+              type="date"
+              value={dueDateStr}
+              onChange={(e) => setDueDateStr(e.target.value)}
+              className="text-right text-[16px] text-t2-ink-2  bg-transparent outline-none w-auto flex-1 ml-4 cursor-pointer"
+              style={{ colorScheme: isDark ? 'dark' : 'light' }}
             />
           </div>
-        )}
 
-        {/* Card 4: Recurrence (Wiederholung) */}
+          {/* Todo Reminder / Time */}
+          <div className="flex justify-between items-center px-4 py-3.5">
+            <div className="flex items-center gap-2.5">
+              <Clock size={18} className="text-green-500" />
+              <span
+                className="text-[16px]"
+                style={{ color: 'var(--t2-ink)' }}
+              >
+                Erinnerung
+              </span>
+            </div>
+            <input
+              type="time"
+              value={dueTimeStr}
+              onChange={(e) => setDueTimeStr(e.target.value)}
+              className="text-right text-[16px] text-t2-ink-2  bg-transparent outline-none w-auto flex-1 ml-4 cursor-pointer"
+              style={{ colorScheme: isDark ? 'dark' : 'light' }}
+            />
+          </div>
+        </div>
+
+        {/* Card 3: Todo Settings */}
+        <div
+          className="rounded-2xl shadow-sm border overflow-hidden flex flex-col"
+          style={{
+            background: 'var(--t2-surface)',
+            borderColor: 'var(--t2-line-soft)',
+          }}
+        >
+          {/* Priority */}
+          <div
+            className="flex justify-between items-center px-4 py-3 border-b"
+            style={{ borderColor: 'var(--t2-line-soft)' }}
+          >
+            <div className="flex items-center gap-2.5">
+              <Flag size={18} className="text-green-500" />
+              <span
+                className="text-[16px]"
+                style={{ color: 'var(--t2-ink)' }}
+              >
+                Priorität
+              </span>
+            </div>
+            <div
+              className="flex items-center gap-1 p-1 rounded-xl"
+              style={{ background: 'var(--t2-hover)' }}
+            >
+              {[
+                { id: 'none' as const, label: 'Keine' },
+                { id: 'low' as const, label: 'Niedrig' },
+                { id: 'medium' as const, label: 'Mittel' },
+                { id: 'high' as const, label: 'Hoch' },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setPriority(item.id)}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                    priority === item.id
+                      ? 'bg-t2-surface  text-t2-accent  shadow-xs'
+                      : 'text-t2-ink-2 hover:text-t2-ink '
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <MobileTagField
+            tags={tagList}
+            value={tagIds}
+            onChange={handleTagsChange}
+            isDark={isDark}
+            showNoTagPrompt={noTagPrompt}
+            onNoTagConfirm={handleNoTagConfirm}
+            onNoTagChoose={() => setNoTagPrompt(false)}
+            bordered
+          />
+
+          {/* Show in Calendar Checkbox */}
+          <div className="flex justify-between items-center px-4 py-3.5">
+            <span
+              className="text-[16px]"
+              style={{ color: 'var(--t2-ink)' }}
+            >
+              Im Kalender anzeigen
+            </span>
+            <input
+              type="checkbox"
+              checked={showInCalendar}
+              onChange={(e) => setShowInCalendar(e.target.checked)}
+              className="h-5 w-5 accent-t2-accent rounded cursor-pointer"
+            />
+          </div>
+        </div>
+
+        {/* Card 4: Serie */}
         <div
           className="rounded-2xl shadow-sm border overflow-hidden flex flex-col transition-all duration-300"
           style={{
@@ -647,7 +554,7 @@ export const MobileCreateModal: React.FC<MobileCreateModalProps> = ({
             </select>
           </div>
 
-          {/* Dynamic Accordion when Recurrence is active */}
+          {/* Dynamic Accordion when Serie is active */}
           {repeatOption !== 'nie' && (
             <div
               className="flex flex-col border-t"

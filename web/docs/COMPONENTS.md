@@ -189,7 +189,7 @@ Every modal, dialog, sheet and popover sits on the primitives in `web/src/compon
 | `Editor/SaveStatusMenu.tsx` | `Popover` (marker at old menu position) | Document status menu |
 | `Workspaces/NoteSettingsMenu.tsx` | `Popover` (marker at old menu position, no auto-close) | Note options and export |
 | `Layout/BottomSheet.tsx`, `Layout/mobile/MobileEventEditSheet.tsx`, `MobileBottomSheets.tsx` sheets | `Sheet` | Mobile bottom sheets |
-| `Layout/mobile/MobileCreateModal.tsx`, `MobileSearchOverlay.tsx`, `MobileFilterPopover.tsx`, `MobileOverlaysAndModals.tsx` (`OverlayShell`) | `Overlay` | Full-screen mobile layers |
+| `Layout/mobile/MobileCreateModal.tsx` (todo form; event mode renders `MobileEditEventSheet`, no own layer), `MobileSearchOverlay.tsx`, `MobileFilterPopover.tsx`, `MobileOverlaysAndModals.tsx` (`OverlayShell`) | `Overlay` | Full-screen mobile layers |
 | `Layout/mobile/MobileBottomDock.tsx` (plus menu) | `Overlay` | Create bubble above the + button |
 
 ### Deliberate exceptions (not on the primitives)
