@@ -139,3 +139,11 @@ Dedicated endpoints for external tools, automation scripts, and calendar/todo cl
 | `GET` | `/todos/{id}` / `/external/todos/{id}` | `todos:read` or `todos:write` | Retrieve single todo by ID |
 | `PUT` / `PATCH` | `/todos/{id}` / `/external/todos/{id}` | `todos:edit` or `todos:write` | Update todo fields or toggle completion |
 | `DELETE` | `/todos/{id}` / `/external/todos/{id}` | `todos:delete` or `todos:write` | Delete todo by ID |
+
+### 13. Push Devices (`/api/v1/push`)
+Session auth (cookie or JWT), user scope. Device tokens are FCM registration tokens of the Android app. See [operations/push-notifications.md](operations/push-notifications.md).
+| Method | Route | Description |
+|--------|-------|-------------|
+| `POST` | `/push/devices` | Register a device token `{"token","platform":"android"}` for the current user (a token already known for another user moves to the current user) |
+| `POST` | `/push/devices/unregister` | Remove a device token `{"token"}` of the current user |
+| `POST` | `/push/test` | Send a test push to all devices of the current user; returns `{"devices","status"}` |

@@ -24,6 +24,8 @@ const maxActivityBatch = 100
 type ActivitiesHandler struct {
 	Store  *store.SQLiteStore
 	Broker *Broker
+	// Push sends notifications to the devices of the user (FCM); nil disables it.
+	Push PushNotifier
 }
 
 // NewActivitiesHandler creates a handler.
@@ -46,6 +48,12 @@ func (h *ActivitiesHandler) broadcast(userID string, payload map[string]interfac
 	}
 }
 
+// WithPush attaches the FCM sender used for notifications while the app is closed.
+func (h *ActivitiesHandler) WithPush(p PushNotifier) *ActivitiesHandler {
+	h.Push = p
+	return h
+}
+
 // PublishActivity pushes a stored or changed activity to the user's open clients. Used by plugins that write
 // through the store (the mail plugin) instead of calling the HTTP interface.
 func (h *ActivitiesHandler) PublishActivity(userID string, a *db.Activity, created bool) {
@@ -56,9 +64,25 @@ func (h *ActivitiesHandler) PublishActivity(userID string, a *db.Activity, creat
 	h.broadcast(userID, map[string]interface{}{"type": eventType, "activity_id": a.ID, "activity": a})
 }
 
-// PublishNotification sends a push notification to the user's devices (the Android app, open browser tabs).
+// PublishNotification sends a notification to the user's open clients (SSE) and, if the user has registered
+// Android devices, also as an FCM data message so it arrives while the app is closed.
 func (h *ActivitiesHandler) PublishNotification(userID string, n mail.Notification) {
 	h.broadcast(userID, map[string]interface{}{"type": "notification", "notification": n})
+	if h.Push != nil && userID != "" {
+		h.Push.Notify(userID, pushNotificationData(n))
+	}
+}
+
+// pushNotificationData maps a notification to FCM data fields (all values must be strings).
+func pushNotificationData(n mail.Notification) map[string]string {
+	return map[string]string{
+		"type":   "notification",
+		"title":  n.Title,
+		"body":   n.Body,
+		"source": n.Source,
+		"link":   n.Link,
+		"tag":    n.Tag,
+	}
 }
 
 // PublishActivityDeleted tells open clients that an activity is gone.

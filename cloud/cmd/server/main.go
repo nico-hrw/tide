@@ -18,6 +18,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/nicoh/tide/internal/api"
 	"github.com/nicoh/tide/internal/mail"
+	"github.com/nicoh/tide/internal/push"
 	"github.com/nicoh/tide/internal/store"
 )
 
@@ -240,6 +241,15 @@ func main() {
 	externalHandler := api.NewExternalHandler(sqliteStore, blobStore).WithBroker(broker)
 	todosHandler := api.NewTodosHandler(sqliteStore).WithBroker(broker)
 	activitiesHandler := api.NewActivitiesHandler(sqliteStore).WithBroker(broker)
+	// FCM push for the Android app (optional): FCM_SERVICE_ACCOUNT_FILE points to the service-account key on this server.
+	pushSender, pushErr := push.LoadSenderFromFile(os.Getenv("FCM_SERVICE_ACCOUNT_FILE"), sqliteStore)
+	if pushErr != nil {
+		log.Printf("Push (FCM) disabled: %v", pushErr)
+	}
+	if pushSender != nil {
+		activitiesHandler.WithPush(pushSender)
+	}
+	pushHandler := api.NewPushHandler(sqliteStore, pushSender)
 	mailHandler := api.NewMailHandler(sqliteStore, masterKey)
 	externalHandler.WithMail(mailHandler)
 	mail.SetActivityPublisher(activitiesHandler)
@@ -426,6 +436,11 @@ func main() {
 		r.Route("/activities", func(r chi.Router) {
 			r.Use(api.RateLimitMiddleware(apiLimiter))
 			activitiesHandler.RegisterRoutes(r)
+		})
+		r.Route("/push", func(r chi.Router) {
+			r.Use(api.AuthMiddleware)
+			r.Use(api.RateLimitMiddleware(apiLimiter))
+			pushHandler.RegisterRoutes(r)
 		})
 		r.Route("/api-tokens", apiTokenHandler.RegisterRoutes)
 		r.Route("/external", func(r chi.Router) {

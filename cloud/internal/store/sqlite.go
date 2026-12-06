@@ -900,6 +900,21 @@ func (s *SQLiteStore) runDeterministicMigrations() error {
 				"CREATE INDEX IF NOT EXISTS idx_mail_filters_user ON mail_filters(user_id, sort_order);",
 			},
 		},
+		{
+			// Push devices (FCM registration tokens of the Android app). Additive; a token belongs to one user at a time.
+			version: 19,
+			name:    "push_devices",
+			stmts: []string{
+				`CREATE TABLE IF NOT EXISTS push_devices (
+					token TEXT PRIMARY KEY,
+					user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+					platform TEXT NOT NULL DEFAULT 'android',
+					created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+					updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+				);`,
+				"CREATE INDEX IF NOT EXISTS idx_push_devices_user ON push_devices(user_id);",
+			},
+		},
 	}
 
 	for _, m := range migrations {
