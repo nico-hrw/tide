@@ -38,6 +38,8 @@ describe('MobileEditEventSheet: Privat halten', () => {
         />,
     ));
     const sw = () => document.querySelector('button[role="switch"]') as HTMLButtonElement | null;
+    /** The lock sits in the options popup above the sheet. */
+    const openOptions = () => act(() => { (document.querySelector('button[aria-label="Optionen"]') as HTMLButtonElement | null)?.click(); });
 
     beforeEach(() => {
         vi.mocked(revokeEventShares).mockClear();
@@ -59,6 +61,7 @@ describe('MobileEditEventSheet: Privat halten', () => {
 
     it('shows the lock for an own event', () => {
         render('e1', vi.fn(async () => undefined));
+        openOptions();
         expect(sw()).not.toBeNull();
         expect(document.body.textContent).toContain('Privat halten');
     });
@@ -77,6 +80,7 @@ describe('MobileEditEventSheet: Privat halten', () => {
         vi.mocked(revokeEventShares).mockImplementationOnce(async () => { order.push('revoke'); return { done: 1, failed: 0 }; });
         const onSetPrivate = vi.fn(async () => { order.push('save'); });
         render('e1', onSetPrivate);
+        openOptions();
         await act(async () => { sw()!.click(); });
         expect(onSetPrivate).toHaveBeenCalledWith('e1', true);
         expect(order).toEqual(['save', 'revoke']);
@@ -85,6 +89,7 @@ describe('MobileEditEventSheet: Privat halten', () => {
 
     it('a failed save revokes nothing and the switch stays off', async () => {
         render('e1', vi.fn(async () => { throw new Error('offline'); }));
+        openOptions();
         await act(async () => { sw()!.click(); });
         expect(revokeEventShares).not.toHaveBeenCalled();
         expect(sw()!.getAttribute('aria-checked')).toBe('false');

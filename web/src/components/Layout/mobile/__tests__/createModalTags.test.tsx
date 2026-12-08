@@ -77,7 +77,7 @@ describe('MobileCreateModal event (edit popover)', () => {
 
   it('shows the Serie row and does not focus a text field on open', () => {
     renderEventModal(vi.fn<OnSaveEvent>());
-    expect(document.querySelector('select[aria-label="Serie"]')).not.toBeNull();
+    expect(document.querySelector('button[aria-label="Wiederholung"]')).not.toBeNull();
     expect(document.activeElement?.tagName).not.toBe('INPUT');
   });
 

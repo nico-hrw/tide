@@ -96,6 +96,14 @@ export const DT = {
     sidebarBg: '#f9fafb',
     hoverBg: '#f5f5f5',
     danger: '#b42318',
+
+    // Event popup: icon colour of an option while hovered or switched on
+    eventAction: {
+        favorite: '#CA8A04',
+        todo: '#2563EB',
+        cancel: '#EA580C',
+        share: '#0D9488',
+    },
 };
 
 /**

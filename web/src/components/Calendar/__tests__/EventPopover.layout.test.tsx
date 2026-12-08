@@ -71,22 +71,14 @@ describe('EventPopover layout (Fassung 5)', () => {
     expect(popover().textContent).not.toContain('Woche(n)');
   });
 
-  it('has footer with Mehr and Speichern and no divider lines', () => {
+  it('saves by itself: no footer, header has date, options and close', () => {
     renderPopover(fixtureEvent);
-    expect(popover().querySelector('hr')).toBeNull();
-    const dividers = Array.from(popover().querySelectorAll('*')).filter((el) =>
-      (el.getAttribute('class') ?? '').split(/\s+/).some((c) => ['border-t', 'border-b', 'h-px', 'divide-y'].includes(c)));
-    expect(dividers).toHaveLength(0);
     const labels = Array.from(popover().querySelectorAll('button')).map((b) => b.textContent?.trim());
-    expect(labels).toContain('Mehr');
-    expect(labels).toContain('Speichern');
-  });
-
-  it('keeps only menu and close in the header', () => {
-    renderPopover(fixtureEvent);
-    expect(popover().querySelector('button[aria-label="Menü"]')).not.toBeNull();
-    expect(popover().querySelector('button[aria-label="Schließen"]')).not.toBeNull();
-    expect(popover().querySelector('button[title="Löschen"]')).toBeNull();
+    expect(labels).not.toContain('Mehr');
+    expect(labels).not.toContain('Speichern');
+    for (const name of ['Datum ändern', 'Optionen', 'Schließen']) {
+      expect(popover().querySelector(`button[aria-label="${name}"]`)).not.toBeNull();
+    }
   });
 
   it('places the duration bar from the 24 h band (09:00-17:00 starts at 37.5%)', () => {
@@ -102,26 +94,44 @@ describe('EventPopover layout (Fassung 5)', () => {
     expect(g.width).toBeCloseTo(33.33, 1);
   });
 
-  it('renders the duration outside the bar on short events and inside on long ones', () => {
+  it('writes the duration under the bar', () => {
     renderPopover({ ...fixtureEvent, end: '2026-01-05T09:30:00' });
-    const bar = popover().querySelector('[data-testid="time-bar"]') as HTMLElement;
-    expect(bar.textContent).toBe('');
-    expect(popover().querySelector('[data-testid="duration-outside"]')?.textContent).toBe('30 min');
-    renderPopover(fixtureEvent);
-    expect((popover().querySelector('[data-testid="time-bar"]') as HTMLElement).textContent).toBe('8 h');
-    expect(popover().querySelector('[data-testid="duration-outside"]')).toBeNull();
+    expect((popover().querySelector('[data-testid="time-bar"]') as HTMLElement).textContent).toBe('');
+    expect(popover().querySelector('[data-testid="duration-label"]')?.textContent).toBe('30 min');
   });
 
-  it('opens the menu with Favorit, disabled Als belegt markieren, Teilen and Löschen in danger color', () => {
+  it('draws events of other workspaces apart from those of the active one', () => {
+    useDataStore.setState({ events: [
+      { id: 'a', start: '2026-01-05T07:00:00', end: '2026-01-05T08:00:00', safe: 'Studium' },
+      { id: 'b', start: '2026-01-05T18:00:00', end: '2026-01-05T19:00:00', safe: 'main' },
+    ] } as never);
     renderPopover(fixtureEvent);
-    act(() => (popover().querySelector('button[aria-label="Menü"]') as HTMLButtonElement).click());
-    const items = Array.from(popover().querySelectorAll('[role="menuitem"]')) as HTMLButtonElement[];
+    const external = Array.from(popover().querySelectorAll('[data-testid="time-bar-other"]')).map((e) => e.getAttribute('data-external'));
+    expect(external).toEqual(['false', 'true']);
+    useDataStore.setState({ events: [] } as never);
+  });
+
+  const side = () => popover().querySelector('[data-testid="event-side-card"]') as HTMLElement | null;
+  const click = (selector: string) => act(() => (popover().querySelector(selector) as HTMLButtonElement).click());
+
+  it('shows the options beside the popup, publishing disabled and delete in danger colour', () => {
+    renderPopover(fixtureEvent);
+    const items = Array.from(side()!.querySelectorAll('button'));
     const find = (t: string) => items.find((i) => i.textContent?.includes(t));
-    expect(find('Favorit')).toBeTruthy();
-    expect(find('Als belegt markieren')?.disabled).toBe(true);
-    expect(find('Teilen')).toBeTruthy();
-    // Red text on the white menu (not the white overlay-danger-text, which is invisible in light mode)
+    expect(items.map((i) => i.textContent).slice(0, 5)).toEqual(['Favorit', 'Todo', 'Absagen', 'Veröffentlichen', 'Teilen']);
+    expect(find('Veröffentlichen')?.disabled).toBe(true);
     expect(find('Löschen')?.getAttribute('style')).toContain('#b42318');
+    click('button[aria-label="Optionen"]');
+    expect(side()).toBeNull();
+  });
+
+  it('turns the side card into the date and the time choice', () => {
+    renderPopover(fixtureEvent);
+    click('button[aria-label="Datum ändern"]');
+    expect(side()!.querySelector<HTMLInputElement>('input[aria-label="Datum"]')?.value).toBe('05.01.2026');
+    const time = Array.from(popover().querySelectorAll<HTMLButtonElement>('[role="radio"]')).find((b) => b.textContent === '09:00 – 17:00')!;
+    act(() => time.click());
+    expect(side()!.querySelector<HTMLInputElement>('input[aria-label="Beginn"]')?.value).toBe('09:00');
   });
 
   it('shows tags as #-boxes and a dashed + Tag button', () => {
@@ -132,12 +142,8 @@ describe('EventPopover layout (Fassung 5)', () => {
     expect(add.textContent).toContain('Tag');
   });
 
-  it('has the note placeholder and a 14 px gap before the footer', () => {
+  it('has the note placeholder', () => {
     renderPopover(fixtureEvent);
     expect(popover().querySelector('textarea[placeholder="Notiz schreiben …"]')).not.toBeNull();
-    const column = popover().querySelector('#active-event-popover') as HTMLElement;
-    expect(column.className.split(/\s+/)).toContain('gap-3.5');
-    const mehr = Array.from(popover().querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Mehr') as HTMLElement;
-    expect(mehr.parentElement?.parentElement).toBe(column);
   });
 });

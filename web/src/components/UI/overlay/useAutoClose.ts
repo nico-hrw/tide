@@ -111,7 +111,12 @@ export function useAutoClose({
         return;
       }
       let d = AUTO_CLOSE.nearPx + 1;
-      if (el && pointer) d = distanceToRect(pointer.x, pointer.y, el.getBoundingClientRect());
+      if (el && pointer) {
+        const { x, y } = pointer;
+        // Parts placed outside the box itself (a side card) count as the popup too.
+        const parts = [el, ...Array.from(el.querySelectorAll<HTMLElement>('[data-popover-extra]'))];
+        d = Math.min(...parts.map((p) => distanceToRect(x, y, p.getBoundingClientRect())));
+      }
       const rate = dt > 0 && prevD !== null ? (d - prevD) / dt : 0;
       prevD = d;
 

@@ -38,6 +38,8 @@ export type RecurrenceFreq = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 export interface MobileEventMeta {
   title: string;
   color: string;
+  allDay?: boolean;
+  safe?: string;
   description?: string;
   parent_id?: string | null;
   groupIds?: string[];
@@ -106,6 +108,7 @@ export interface MobileOverlaysAndModalsProps {
   onEventDelete?: (id: string) => void;
   onEventSave?: (id: string, updates: Record<string, unknown>) => void;
   onSetEventPrivate?: (id: string, value: boolean) => Promise<void>;
+  onEventShare?: (e: React.MouseEvent, id: string) => void;
   onEventUpdate?: (id: string, newStart: Date, newEnd: Date, meta?: MobileEventMeta) => void;
   onTaskComplete?: (id: string, completed: boolean) => void;
   contextMenu: MobileContextMenuTarget | null;
@@ -138,7 +141,7 @@ export const MobileOverlaysAndModals: React.FC<MobileOverlaysAndModalsProps> = (
     isFilterOpen, onCloseFilter, selectedPriority, onPriorityChange,
     selectedStatus, onStatusChange, dateFilter, onDateFilterChange, allTags, selectedTag, onTagChange,
     selectedEvent, onSelectEvent, editingEvent, onEditEvent, now, resolvedThemes,
-    onEventDelete, onEventSave, onSetEventPrivate, onEventUpdate, onTaskComplete,
+    onEventDelete, onEventSave, onEventShare, onSetEventPrivate, onEventUpdate, onTaskComplete,
     contextMenu, onCloseContextMenu, onNewNote, onStartEditingNote, onNewFolderIn, onStartRename, onDeleteNote,
     renamingId, renameValue, onRenameValueChange, onCloseRename,
     isCreateModalOpen, createModalMode, newEventDefaultDate, activeDate, onCloseCreateModal,
@@ -162,6 +165,9 @@ export const MobileOverlaysAndModals: React.FC<MobileOverlaysAndModalsProps> = (
       start: start.toISOString(),
       end: end.toISOString(),
       color: meta.color,
+      // Only sent when changed on the sheet.
+      ...(meta.allDay === undefined ? {} : { allDay: meta.allDay }),
+      ...(meta.safe === undefined ? {} : { safe: meta.safe }),
       description: meta.description,
       parent_id: meta.parent_id,
       groupIds: meta.groupIds,
@@ -279,6 +285,8 @@ export const MobileOverlaysAndModals: React.FC<MobileOverlaysAndModalsProps> = (
             onDelete={isDraftEvent(editingEvent) ? undefined : (id) => onEventDelete?.(id)}
             onSave={handleSaveEditedEvent}
             onSetPrivate={onSetEventPrivate}
+            onPatch={onEventSave && !isDraftEvent(editingEvent) ? (id, patch) => onEventSave(id, { ...patch }) : undefined}
+            onShare={isDraftEvent(editingEvent) ? undefined : onEventShare}
             onToggleCancel={onEventSave && !isDraftEvent(editingEvent) ? (id, next) => onEventSave(id, { is_cancelled: next }) : undefined}
             onDismiss={() => onEditEvent(null)}
           />

@@ -30,12 +30,6 @@ const draft = {
   id: '', title: '', color: '#8b5cf6', start: at(14, 10).toISOString(), end: at(15, 10).toISOString(), recurrence: 'none' as const,
 };
 
-function setValue(el: HTMLInputElement | HTMLSelectElement, value: string) {
-  const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
-  Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, value);
-  el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
-}
-
 describe('saving a draft from the edit form', () => {
   let root: Root;
   let host: HTMLDivElement;
@@ -61,10 +55,12 @@ describe('saving a draft from the edit form', () => {
       root.render(<MobileOverlaysAndModals {...baseProps({ editingEvent: draft, onNewEvent, onEventSave, onEventUpdate, onNoteRename, onEditEvent, onEventDelete: vi.fn() })} />);
     });
 
-    expect(document.querySelector('[aria-label="Termin löschen"]')).toBeNull();
+    // A draft has nothing to delete or share yet: no options button.
+    expect(document.querySelector('[aria-label="Optionen"]')).toBeNull();
 
-    const freq = document.querySelector<HTMLSelectElement>('select[aria-label="Serie"]')!;
-    act(() => setValue(freq, 'weekly'));
+    act(() => { document.querySelector<HTMLButtonElement>('[aria-label="Wiederholung"]')!.click(); });
+    const weekly = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="option"]')).find((o) => o.textContent === 'Wöchentlich')!;
+    act(() => { weekly.click(); });
     const form = document.getElementById('edit-event-form') as HTMLFormElement;
     act(() => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
 
@@ -111,7 +107,7 @@ describe('saving a draft from the edit form', () => {
     act(() => { korall.click(); });
     expect(korall.getAttribute('aria-checked')).toBe('true');
     const title = document.querySelector<HTMLInputElement>('input[aria-label="Titel"]')!;
-    expect((title.parentElement as HTMLElement).style.background).toBe('var(--cal-uni)');
+    expect(title.closest<HTMLElement>('[style*="background"]')!.style.background).toBe('var(--cal-uni)');
     submit();
     expect(onNewEvent.mock.calls[0][2]).toMatchObject({ color: '#D39D87' });
   });
@@ -138,12 +134,12 @@ describe('saving a draft from the edit form', () => {
     expect(onNewEvent.mock.calls[0].slice(0, 2)).toEqual([at(9), at(10)]);
   });
 
-  it('keeps the one-hour fallback for an existing event ending at 00:00', () => {
+  it('keeps the midnight end of an existing event', () => {
     const onEventUpdate = vi.fn();
     const existing = { ...draft, id: 'x', title: 'X', start: at(22).toISOString(), end: new Date(2026, 10, 21).toISOString() };
     act(() => { root.render(<MobileOverlaysAndModals {...baseProps({ editingEvent: existing, onEventUpdate })} />); });
     submit();
-    expect(onEventUpdate.mock.calls[0].slice(1, 3)).toEqual([at(22), at(23)]);
+    expect(onEventUpdate.mock.calls[0].slice(1, 3)).toEqual([at(22), new Date(2026, 10, 21)]);
   });
 
   it('cancel closes the draft without creating anything', () => {

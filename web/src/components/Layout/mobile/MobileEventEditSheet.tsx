@@ -2,25 +2,35 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import { Sheet } from '@/components/UI/overlay';
-import { X, Trash2, Ban } from 'lucide-react';
+import { Check, MoreHorizontal, X } from 'lucide-react';
 import { format } from 'date-fns';
+import { de } from 'date-fns/locale';
+import { DT } from '@/lib/designTokens';
 import { CALENDAR_CATEGORIES, resolveCategory } from '@/lib/calendarColors';
 import { paletteFor } from './eventPalette';
 import { RichDescriptionField } from '@/components/Editor/RichDescriptionField';
 import { isRichDocEmpty, parseRichDoc, type RichDoc } from '@/lib/richDescription';
 import { EventPrivateToggle } from '@/components/Calendar/EventPrivateToggle';
+import { AllDaySwitch, SeriesRows, WorkspaceRow, seriesEndIso } from '@/components/Calendar/EventPopoverParts';
+import { ColorDrop } from '@/components/Calendar/eventForm/ColorDrop';
+import { DayBar, dayBarEvents } from '@/components/Calendar/eventForm/DayBar';
+import { DatePanel } from '@/components/Calendar/eventForm/DatePanel';
+import { TimePanel } from '@/components/Calendar/eventForm/TimePanel';
+import { EventActions } from '@/components/Calendar/eventForm/EventActions';
+import { formatTimeInput, moveToDay, withEndTime, withStartTime } from '@/components/Calendar/eventForm/dateInput';
+import { TagPicker } from '@/components/Tags/TagPicker';
+import { useTagCreate } from '@/components/Tags/useTagCreate';
 import { createMentionSession, discardMentionSession } from '@/lib/eventMentionShare';
+import { useDataStore } from '@/store/useDataStore';
 
 type Freq = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+type Panel = 'actions' | 'date' | 'time' | 'until';
 
-/** Einheit im Dropdown → Wiederholungs-Frequenz. */
-const UNITS: Array<{ value: Freq; label: string }> = [
-  { value: 'none', label: 'Nie' },
-  { value: 'daily', label: 'Tage' },
-  { value: 'weekly', label: 'Wochen' },
-  { value: 'monthly', label: 'Monate' },
-  { value: 'yearly', label: 'Jahre' },
-];
+export interface MobileEventPatch {
+  is_important?: boolean;
+  is_task?: boolean;
+  is_completed?: boolean;
+}
 
 export interface MobileEditEventSheetProps {
   event: {
@@ -28,6 +38,8 @@ export interface MobileEditEventSheetProps {
     title?: string;
     start: Date | string;
     end?: Date | string;
+    allDay?: boolean;
+    safe?: string;
     color?: string;
     description?: string;
     description_doc?: unknown;
@@ -37,6 +49,7 @@ export interface MobileEditEventSheetProps {
     recurrence_rule?: string;
     recurrence_end?: string;
     is_task?: boolean;
+    is_important?: boolean;
     linkedTaskId?: string;
     is_completed?: boolean;
     private?: boolean;
@@ -51,6 +64,8 @@ export interface MobileEditEventSheetProps {
     meta: {
       title: string;
       color: string;
+      allDay?: boolean;
+      safe?: string;
       description?: string;
       description_doc?: unknown;
       parent_id?: string | null;
@@ -62,13 +77,14 @@ export interface MobileEditEventSheetProps {
   ) => void;
   onDismiss: () => void;
   onDelete?: (id: string) => void;
+  /** Favorite and todo save at once, independent of Fertig. */
+  onPatch?: (id: string, patch: MobileEventPatch) => void;
+  /** Opens the share dialog; the sheet saves and closes first. */
+  onShare?: (e: React.MouseEvent, id: string) => void;
   /** Strict save of `private` (rejects on failure); the lock saves at once, independent of Fertig/Cancel. */
   onSetPrivate?: (id: string, value: boolean) => Promise<void>;
   themes?: Array<{ id: string; title: string; color?: string; effect?: string }>;
 }
-
-const pad = (n: number) => String(n).padStart(2, '0');
-const hm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 /** Liest Frequenz und Intervall aus Feld oder RRULE, z. B. „FREQ=WEEKLY;INTERVAL=3“. */
 function parseRecurrence(event: MobileEditEventSheetProps['event']): { freq: Freq; interval: number } {
@@ -81,33 +97,40 @@ function parseRecurrence(event: MobileEditEventSheetProps['event']): { freq: Fre
   return { freq: 'none', interval: 1 };
 }
 
+function initialTimes(event: MobileEditEventSheetProps['event']): { start: Date; end: Date } {
+  const parsed = new Date(event.start);
+  const start = isNaN(parsed.getTime()) ? new Date() : parsed;
+  const end = event.end ? new Date(event.end) : new Date(NaN);
+  return { start, end: isNaN(end.getTime()) ? new Date(start.getTime() + 3_600_000) : end };
+}
+
 /**
- * Termin bearbeiten am Handy: Vorschau oben in der Termin-Farbe, darunter die
- * Einstellungen. Wiederholung baut sich in der Zeile auf: erst Einheit, dann Zahl davor.
+ * Termin bearbeiten am Handy: dieselben Bausteine wie das Desktop-Popup. Was dort daneben steht
+ * (Optionen, Datum, Uhrzeit), liegt hier als Popup über dem Blatt.
  */
 export const MobileEditEventSheet = ({
   event,
   onSave,
   onDismiss,
   onDelete,
+  onPatch,
+  onShare,
   onSetPrivate,
   onToggleCancel,
-  themes,
+  themes = [],
 }: MobileEditEventSheetProps) => {
-  const initialStart = useMemo(() => {
-    const d = new Date(event.start);
-    return isNaN(d.getTime()) ? new Date() : d;
-  }, [event.start]);
-  const initialEnd = useMemo(() => {
-    const d = event.end ? new Date(event.end) : new Date(initialStart.getTime() + 3_600_000);
-    return isNaN(d.getTime()) ? new Date(initialStart.getTime() + 3_600_000) : d;
-  }, [event.end, initialStart]);
-
   const isDraft = event.id === '';
+  const createTag = useTagCreate();
+  const allEvents = useDataStore((s) => s.events);
+  const activeSafes = useDataStore((s) => s.activeSafes);
+
   // The colour can be changed for every entry (stored as the category hex, like the create modal stores a hex).
   const [color, setColor] = useState(event.color);
   const pal = paletteFor(color);
   const [cancelled, setCancelled] = useState(!!event.is_cancelled);
+  const [important, setImportant] = useState(!!event.is_important);
+  const [isTask, setIsTask] = useState(!!event.is_task);
+  const [completed, setCompleted] = useState(!!event.is_completed);
   const rec = parseRecurrence(event);
   // A draft is created on save; the sheet stays mounted during its exit animation, so it submits only once.
   const submittedRef = useRef(false);
@@ -120,73 +143,102 @@ export const MobileEditEventSheet = ({
 
   const [isPrivate, setIsPrivate] = useState(!!event.private);
   const [title, setTitle] = useState(event.title || '');
-  const [dateStr, setDateStr] = useState(() => format(initialStart, 'yyyy-MM-dd'));
-  const [startTime, setStartTime] = useState(() => hm(initialStart));
-  const [endTime, setEndTime] = useState(() => hm(initialEnd));
-  const [allDay, setAllDay] = useState(false);
+  const [times, setTimes] = useState(() => initialTimes(event));
+  const [allDay, setAllDay] = useState(!!event.allDay);
+  const [safe, setSafe] = useState(event.safe || 'main');
   const [description, setDescription] = useState(event.description || '');
   const [richDoc, setRichDoc] = useState<RichDoc | null>(() => parseRichDoc(event.description_doc));
-  const [groupId, setGroupId] = useState<string>(event.groupIds?.[0] || event.parent_id || '');
+  const [groupIds, setGroupIds] = useState<string[]>(
+    () => (event.groupIds?.length ? event.groupIds : event.parent_id ? [event.parent_id] : []),
+  );
   const [freq, setFreq] = useState<Freq>(rec.freq);
   const [every, setEvery] = useState<number>(rec.interval);
+  const [until, setUntil] = useState(event.recurrence_end || '');
+  const [panel, setPanel] = useState<Panel | null>(null);
 
-  const durationMin = useMemo(() => {
-    const [sh, sm] = startTime.split(':').map(Number);
-    const [eh, em] = endTime.split(':').map(Number);
-    const m = ((isDraft && eh === 0 && em === 0 && sh * 60 + sm > 0) ? 24 * 60 : eh * 60 + em) - (sh * 60 + sm);
-    return m > 0 ? m : 0;
-  }, [startTime, endTime, isDraft]);
+  const others = useMemo(
+    () => dayBarEvents(allEvents ?? [], event.id, times.start, activeSafes ?? []),
+    [allEvents, event.id, times.start, activeSafes],
+  );
 
-  const fmtDuration = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}` : `${m} Min.`);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  /** Saves and closes; false when there is nothing to save (unnamed entry). */
+  const save = (): boolean => {
     const cleanTitle = title.trim();
     // A draft (empty id) may stay unnamed; the save path names it.
-    if (!cleanTitle && !isDraft) return;
-    if (isDraft && submittedRef.current) return;
+    if (!cleanTitle && !isDraft) return false;
+    if (isDraft && submittedRef.current) return false;
 
-    const [sH, sM] = startTime.split(':').map(Number);
-    const [eH, eM] = endTime.split(':').map(Number);
-    const start = new Date(dateStr);
-    const end = new Date(dateStr);
+    const start = new Date(times.start);
+    const end = new Date(times.end);
     if (allDay) {
       start.setHours(0, 0, 0, 0);
+      end.setTime(start.getTime());
       end.setHours(23, 59, 0, 0);
-    } else {
-      start.setHours(sH || 0, sM || 0, 0, 0);
-      end.setHours(eH || 1, eM || 0, 0, 0);
-      // A draft ending at 24:00 (grid end of day) ends at midnight of the next day.
-      if (isDraft && endTime === '00:00' && start.getHours() * 60 + start.getMinutes() > 0) {
-        end.setTime(start.getTime());
-        end.setDate(end.getDate() + 1);
-        end.setHours(0, 0, 0, 0);
-      }
-      if (end <= start) end.setTime(start.getTime() + 3_600_000);
+    } else if (end <= start) {
+      end.setTime(start.getTime() + 3_600_000);
     }
     if (isDraft) submittedRef.current = true;
 
-    const recurrenceRule = freq !== 'none'
-      ? `FREQ=${freq.toUpperCase()}${every > 1 ? `;INTERVAL=${every}` : ''}`
-      : 'none';
     onSave(event.id, start, end, {
       title: cleanTitle,
       color: color || pal.bg,
+      ...(allDay !== !!event.allDay ? { allDay } : {}),
+      ...(safe !== (event.safe || 'main') ? { safe } : {}),
       // Empty strings clear the stored value (undefined would keep the old one).
       description: description.trim(),
       description_doc: richDoc && !isRichDocEmpty(richDoc) ? richDoc : null,
-      parent_id: groupId || null,
-      groupIds: groupId ? [groupId] : [],
+      parent_id: groupIds[0] ?? null,
+      groupIds,
       recurrence: freq,
-      recurrence_rule: recurrenceRule,
-      recurrence_end: '',
+      recurrence_rule: freq !== 'none' ? `FREQ=${freq.toUpperCase()}${every > 1 ? `;INTERVAL=${every}` : ''}` : 'none',
+      recurrence_end: freq !== 'none' ? until : '',
     });
     onDismiss();
+    return true;
   };
 
-  const rowClass = 'flex items-center gap-3 min-h-[52px] border-b border-t2-line-soft text-[14.5px]';
-  const keyClass = 'w-[104px] shrink-0 text-[13px] text-t2-ink-3';
-  const inputClass = 'bg-transparent text-right text-t2-ink font-medium outline-none';
+  const colors = CALENDAR_CATEGORIES.map((c) => ({ key: c.key, name: c.name, bg: paletteFor(c.key).bg }));
+  const done = () => setPanel(null);
+  const patch = (next: MobileEventPatch) => onPatch?.(event.id, next);
+
+  const panelContent = panel === 'date' ? (
+    <DatePanel key="date" label="Datum" value={times.start} fallback={times.start} accent={pal}
+      onPick={(day) => setTimes(moveToDay(times.start, times.end, day))} onDone={done} />
+  ) : panel === 'until' ? (
+    <DatePanel key="until" label="Serie endet am" value={until ? new Date(until) : null} fallback={times.start} accent={pal}
+      onPick={(day) => setUntil(seriesEndIso(day))} onClear={() => { setUntil(''); done(); }} onDone={done} />
+  ) : panel === 'time' ? (
+    <TimePanel start={times.start} end={times.end} accent={pal} onDone={done}
+      onStart={(m) => setTimes(withStartTime(times.start, times.end, m))}
+      onEnd={(m) => setTimes(withEndTime(times.start, times.end, m))} />
+  ) : panel === 'actions' ? (
+    <EventActions
+      favorite={onPatch ? { on: important, toggle: () => { setImportant(!important); patch({ is_important: !important }); } } : undefined}
+      todo={onPatch && !event.linkedTaskId ? {
+        on: isTask,
+        toggle: () => {
+          setIsTask(!isTask);
+          if (isTask) setCompleted(false);
+          patch(isTask ? { is_task: false, is_completed: false } : { is_task: true });
+        },
+      } : undefined}
+      cancel={onToggleCancel ? {
+        on: cancelled,
+        occurrence: event.id.includes('_'),
+        toggle: () => { setCancelled(!cancelled); onToggleCancel(event.id, !cancelled); },
+      } : undefined}
+      onShare={onShare ? (e) => { if (save()) onShare(e, event.id); } : undefined}
+      onDelete={onDelete ? () => { onDelete(event.id); onDismiss(); } : undefined}
+    >
+      {onSetPrivate && (
+        <EventPrivateToggle
+          eventId={event.id}
+          isPrivate={isPrivate}
+          onChange={async (next) => { await onSetPrivate(event.id, next); setIsPrivate(next); }}
+        />
+      )}
+    </EventActions>
+  ) : null;
 
   return (
     <Sheet
@@ -205,132 +257,77 @@ export const MobileEditEventSheet = ({
           <button type="submit" form="edit-event-form" className="px-1 py-1.5 text-[15px] font-bold text-t2-ink">Fertig</button>
         </div>
 
-        <form id="edit-event-form" onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto px-5 pb-4">
-          {/* Vorschau: Termin in seiner Farbe */}
-          <div className="rounded-[20px] px-4 py-4" style={{ background: pal.bg, color: pal.ink }}>
-            <div className="text-[11px] font-bold uppercase tracking-[0.08em] opacity-75">
-              {format(new Date(dateStr || initialStart), 'EEEE · d. MMMM')}
-            </div>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              aria-label="Titel"
-              placeholder="Titel"
-              enterKeyHint="done"
-              className="mt-1.5 block w-full bg-transparent text-[24px] font-bold leading-tight tracking-[-0.02em] outline-none placeholder:opacity-60"
-              style={{ color: pal.ink }}
-            />
-            <div className="mt-2.5 text-[13px] opacity-85">
-              {allDay ? 'Ganztägig' : `${startTime} – ${endTime} · ${fmtDuration(durationMin)}`}
-            </div>
-          </div>
-
-          <div className="mt-3.5">
-            <label className={rowClass}>
-              <span className={keyClass}>Datum</span>
-              <input type="date" value={dateStr} onChange={(e) => setDateStr(e.target.value)} className={`${inputClass} flex-1`} />
-            </label>
-
-            {/* Entweder ganztägig oder Uhrzeit */}
-            <div className={rowClass}>
-              <span className={keyClass}>Zeit</span>
-              <div className="flex-1 flex justify-end">
-                <div role="radiogroup" aria-label="Zeit" className="flex rounded-full bg-t2-sub p-[3px]">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={allDay}
-                    onClick={() => setAllDay(true)}
-                    className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ${allDay ? 'bg-t2-ink text-t2-bg' : 'text-t2-ink-3'}`}
-                  >
-                    Ganztägig
+        <form id="edit-event-form" onSubmit={(e) => { e.preventDefault(); save(); }} className="flex-1 min-h-0 overflow-y-auto px-5 pb-4 flex flex-col gap-4">
+          <div className="shrink-0">
+            <div className="rounded-[22px] pb-[22px] pl-[22px] pr-3.5 pt-3.5 transition-colors duration-[350ms]" style={{ background: pal.bg, color: pal.ink }}>
+              <div className="flex items-center">
+                <button type="button" aria-label="Datum ändern" onClick={() => setPanel('date')} className="mr-auto h-9 text-xs font-extrabold uppercase tracking-[0.08em]">
+                  {format(times.start, 'EEEEEE · d. MMMM', { locale: de })}
+                </button>
+                {!isDraft && (
+                  <button type="button" aria-label="Optionen" onClick={() => setPanel('actions')} className="grid h-9 w-9 place-items-center rounded-full">
+                    <MoreHorizontal size={18} />
                   </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={!allDay}
-                    onClick={() => setAllDay(false)}
-                    className={`rounded-full px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap ${!allDay ? 'bg-t2-ink text-t2-bg' : 'text-t2-ink-3'}`}
-                  >
-                    {startTime} – {endTime}
-                  </button>
-                </div>
-              </div>
-            </div>
-            {!allDay && (
-              <div className="flex items-center justify-end gap-2 py-2 border-b border-t2-line-soft text-[14px]">
-                <span className="text-t2-ink-3">Beginn</span>
-                <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} aria-label="Beginn" className={inputClass} />
-                <span className="text-t2-ink-3">Ende</span>
-                <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} aria-label="Ende" className={inputClass} />
-              </div>
-            )}
-
-            {(
-              <div className={rowClass}>
-                <span className={keyClass}>Farbe</span>
-                <div role="radiogroup" aria-label="Farbe" className="flex-1 flex justify-end gap-2.5">
-                  {CALENDAR_CATEGORIES.map((c) => {
-                    const selected = resolveCategory(color).key === c.key;
-                    return (
-                      <button
-                        key={c.key}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        aria-label={c.name}
-                        onClick={() => setColor(c.hex)}
-                        className={`h-6 w-6 rounded-full shrink-0 transition-transform active:scale-90 ${selected ? 'ring-2 ring-t2-ink ring-offset-2 ring-offset-t2-bg' : ''}`}
-                        style={{ background: paletteFor(c.key).bg }}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <label className={rowClass}>
-              <span className={keyClass}>Gruppe</span>
-              <select value={groupId} onChange={(e) => setGroupId(e.target.value)} aria-label="Gruppe" className={`${inputClass} flex-1 appearance-none`}>
-                <option value="">Keine</option>
-                {(themes || []).map((t) => (
-                  <option key={t.id} value={t.id}>{t.title}</option>
-                ))}
-              </select>
-            </label>
-
-            {/* Wiederholung: Auswahl in der Zeile, bei Einheit davor die Zahl */}
-            <div className={rowClass}>
-              <span className={keyClass}>Serie</span>
-              <div className="flex-1 flex items-center justify-end gap-2">
-                {freq !== 'none' && <span className="text-t2-ink-2">alle</span>}
-                {freq !== 'none' && (
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    value={every}
-                    onChange={(e) => setEvery(Math.max(1, parseInt(e.target.value || '1', 10)))}
-                    aria-label="Anzahl"
-                    className="h-8 w-12 appearance-none rounded-[9px] bg-t2-sub text-center text-[15px] font-bold text-t2-ink outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                  />
                 )}
-                <select
-                  value={freq}
-                  onChange={(e) => setFreq(e.target.value as Freq)}
-                  aria-label="Serie"
-                  className={`${inputClass} appearance-none`}
-                >
-                  {UNITS.map((u) => (
-                    <option key={u.value} value={u.value}>{u.label}</option>
-                  ))}
-                </select>
+              </div>
+              <div className="mt-2 flex items-center gap-2.5">
+                {isTask && !event.linkedTaskId && onPatch && (
+                  <button type="button" role="checkbox" aria-checked={completed} aria-label="Erledigt"
+                    onClick={() => { setCompleted(!completed); patch({ is_completed: !completed }); }}
+                    className="grid h-6 w-6 shrink-0 place-items-center rounded-[7px] border-2 border-current">
+                    {completed && <Check size={15} strokeWidth={3} />}
+                  </button>
+                )}
+                <input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  aria-label="Titel"
+                  placeholder="Titel"
+                  enterKeyHint="done"
+                  className={`block w-full min-w-0 bg-transparent text-[23px] font-extrabold leading-tight outline-none placeholder:opacity-60 ${cancelled || completed ? 'line-through' : ''}`}
+                  style={{ color: pal.ink }}
+                />
               </div>
             </div>
+            <ColorDrop
+              colors={colors}
+              selectedKey={resolveCategory(color).key}
+              onSelect={(key) => setColor(CALENDAR_CATEGORIES.find((c) => c.key === key)?.hex)}
+              surface="var(--t2-bg)"
+            />
           </div>
 
-          <div className="mt-4">
-            <div className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-t2-ink-3">Notiz</div>
+          <div className="flex flex-col gap-2.5">
+            <AllDaySwitch
+              allDay={allDay}
+              timeLabel={allDay ? 'Uhrzeit' : `${formatTimeInput(times.start)} – ${formatTimeInput(times.end)}`}
+              onAllDay={() => setAllDay(true)}
+              onTime={() => { setAllDay(false); setPanel('time'); }}
+            />
+            <DayBar start={times.start} end={times.end} allDay={allDay} color={pal.bg} others={others} />
+          </div>
+
+          <div className="shrink-0 rounded-[20px] border border-t2-line px-3.5">
+            {!isDraft && (
+              <div className="border-b border-t2-line">
+                <WorkspaceRow safe={safe} onChange={setSafe} />
+              </div>
+            )}
+            <div className="border-b border-t2-line py-2.5">
+              <TagPicker tags={themes} value={groupIds.filter((id) => themes.some((t) => t.id === id))} onChange={setGroupIds} onCreate={createTag} variant="box" />
+            </div>
+            <SeriesRows
+              freq={freq}
+              interval={every}
+              endIso={until}
+              onFreq={(next) => setFreq(next as Freq)}
+              onInterval={setEvery}
+              onEnd={setUntil}
+              onOpenCalendar={() => setPanel('until')}
+            />
+          </div>
+
+          <div className="shrink-0">
             <RichDescriptionField
               key={event.id}
               initial={parseRichDoc(event.description_doc)}
@@ -343,41 +340,21 @@ export const MobileEditEventSheet = ({
               mentions={{ eventId: isDraft ? '' : event.id, isPrivate, session: mentionSession, toastZIndex: 200 }}
             />
           </div>
-
-          {onSetPrivate && !isDraft && (
-            <div className="mt-4">
-              <EventPrivateToggle
-                eventId={event.id}
-                isPrivate={isPrivate}
-                onChange={async (next) => { await onSetPrivate(event.id, next); setIsPrivate(next); }}
-              />
-            </div>
-          )}
         </form>
 
-        {(onDelete || onToggleCancel) && (
-          <div className="flex justify-center gap-4 pt-3 shrink-0">
-            {onToggleCancel && !isDraft && (
-              <button
-                type="button"
-                aria-label={cancelled ? 'Absage aufheben' : 'Termin absagen'}
-                aria-pressed={cancelled}
-                onClick={() => { const next = !cancelled; setCancelled(next); onToggleCancel(event.id, next); }}
-                className={`grid h-[52px] w-[52px] place-items-center rounded-full active:scale-95 transition-transform ${cancelled ? 'bg-t2-ink text-t2-bg' : 'bg-t2-sub text-t2-ink-2'}`}
-              >
-                <Ban size={22} strokeWidth={1.7} />
-              </button>
-            )}
-            {onDelete && (
-            <button
-              type="button"
-              aria-label="Termin löschen"
-              onClick={() => { onDelete(event.id); onDismiss(); }}
-              className="grid h-[52px] w-[52px] place-items-center rounded-full bg-t2-sub text-t2-late active:scale-95 transition-transform"
+        {panelContent && (
+          <div
+            data-testid="event-panel-backdrop"
+            className="absolute inset-0 z-20 flex items-center justify-center p-4 animate-in fade-in duration-200"
+            style={{ background: DT.overlay.backdrop }}
+            onClick={(e) => { if (e.target === e.currentTarget) done(); }}
+          >
+            <div
+              className={`max-h-full overflow-y-auto rounded-3xl bg-t2-surface animate-in zoom-in-95 duration-200 ${panel === 'actions' ? 'w-[260px] p-2.5' : 'w-[300px] p-4'}`}
+              style={{ boxShadow: DT.overlay.shadow }}
             >
-              <Trash2 size={22} strokeWidth={1.7} />
-            </button>
-            )}
+              {panelContent}
+            </div>
           </div>
         )}
     </Sheet>

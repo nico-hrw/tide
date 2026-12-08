@@ -4,7 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DT } from '@/lib/designTokens';
 import { useEscapeStack, useIsMounted } from './Overlay';
-import { useAutoClose } from './useAutoClose';
+import { useAutoClose, type AutoCloseView } from './useAutoClose';
 import { CloseRing } from './CloseRing';
 
 const GAP = 8;
@@ -45,10 +45,12 @@ export interface PopoverProps {
   placement?: Placement;
   /** Closes by itself when the pointer stays away (ring shown). Default on. */
   autoClose?: boolean;
-  children: React.ReactNode;
+  /** No surface, ring or scrolling of its own: the children draw their cards and get the timer for their ring. */
+  bare?: boolean;
+  children: React.ReactNode | ((timer: AutoCloseView) => React.ReactNode);
 }
 
-export function Popover({ open, onClose, anchor, placement = 'below', autoClose = true, children }: PopoverProps) {
+export function Popover({ open, onClose, anchor, placement = 'below', autoClose = true, bare = false, children }: PopoverProps) {
   // The position remembers the anchor and placement it was computed for; a stale one is ignored.
   const [placed, setPlaced] = useState<{ anchor: HTMLElement; placement: Placement; top: number; left: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -105,8 +107,13 @@ export function Popover({ open, onClose, anchor, placement = 'below', autoClose 
     <div
       ref={ref}
       role="dialog"
-      className="fixed z-[1000] border text-t2-ink"
-      style={{
+      className={`fixed z-[1000] text-t2-ink ${bare ? '' : 'border'}`}
+      style={bare ? {
+        top: pos?.top ?? 0,
+        left: pos?.left ?? 0,
+        visibility: pos ? 'visible' : 'hidden',
+        fontSize: DT.overlay.bodySize,
+      } : {
         top: pos?.top ?? 0,
         left: pos?.left ?? 0,
         visibility: pos ? 'visible' : 'hidden',
@@ -119,12 +126,12 @@ export function Popover({ open, onClose, anchor, placement = 'below', autoClose 
         overflowY: 'auto',
       }}
     >
-      {autoClose && (
+      {autoClose && !bare && (
         <div className="absolute" style={{ top: 6, right: 6 }}>
           <CloseRing remaining={timer.remaining} ceiling={timer.ceiling} />
         </div>
       )}
-      {children}
+      {typeof children === 'function' ? children(timer) : children}
     </div>,
     document.body,
   );
