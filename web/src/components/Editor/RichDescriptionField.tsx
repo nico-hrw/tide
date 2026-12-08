@@ -150,7 +150,12 @@ export function RichDescriptionField({ initial, fallbackText, placeholder, ariaL
         if (!session) settle(next);
     };
 
+    // The handlers below are created once, so they read the editor through this ref instead of the first render's null.
+    const editorRef = useRef<Editor | null>(null);
     const editor: Editor | null = useEditor({
+        onCreate({ editor: created }) {
+            editorRef.current = created;
+        },
         extensions: [
             StarterKit.configure({ heading: false, codeBlock: false, blockquote: false, horizontalRule: false }),
             Placeholder.configure({ placeholder }),
@@ -216,9 +221,10 @@ export function RichDescriptionField({ initial, fallbackText, placeholder, ariaL
             },
             handleDOMEvents: {
                 contextmenu: (_view, event): boolean => {
-                    if (!editor || !editable) return false;
+                    const ed = editorRef.current;
+                    if (!ed || ed.isDestroyed || !ed.isEditable) return false;
                     const e = event as MouseEvent;
-                    return openDropdownMenu(editor, e.clientX, e.clientY) ? (e.preventDefault(), true) : false;
+                    return openDropdownMenu(ed, e.clientX, e.clientY) ? (e.preventDefault(), true) : false;
                 },
             },
         },

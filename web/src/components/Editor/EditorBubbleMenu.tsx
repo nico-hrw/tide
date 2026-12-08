@@ -17,7 +17,9 @@ import {
     Link2,
     Link as LinkIcon,
   Search,
+  ChevronDown,
 } from 'lucide-react';
+import { openDropdownMenu } from '../extensions/InlineDropdown';
 import { useDataStore } from '@/store/useDataStore';
 import { useReferenceStore } from '@/store/useReferenceStore';
 import { extractTimeFromText } from '@/lib/timeParser';
@@ -218,6 +220,21 @@ export function EditorBubbleMenu({
             <span className="text-xs text-t2-ink-3  pr-1">px</span>
 
             <div className="w-px h-5 bg-t2-line  mx-1" />
+
+            {/* Dropdown: turns the selected text into a dropdown (keeps the selection while the button is clicked) */}
+            <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    openDropdownMenu(editor, r.left, r.bottom + 4, 'convert');
+                }}
+                className={`${btnBase} ${btnInactive} flex items-center justify-center`}
+                title="Dropdown"
+                aria-label="Dropdown"
+            >
+                <ChevronDown size={16} />
+            </button>
 
             {/* Text Color */}
             <div className="relative">

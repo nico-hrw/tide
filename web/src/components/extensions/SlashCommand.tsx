@@ -14,8 +14,10 @@ import {
     Strikethrough,
     Bookmark,
     CalendarSearch,
-    Variable
+    Variable,
+    ChevronDown
 } from 'lucide-react';
+import { openDropdownMenu } from './InlineDropdown';
 
 import { useDataStore } from '@/store/useDataStore';
 
@@ -118,6 +120,16 @@ const getSuggestionItems = ({ query }: { query: string }) => {
             icon: <TableIcon size={16} />,
             command: ({ editor, range }: any) => {
                 editor.chain().focus().deleteRange(range).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+            },
+        },
+        {
+            title: 'Dropdown',
+            icon: <ChevronDown size={16} />,
+            command: ({ editor, range }: { editor: Editor; range: Range }) => {
+                // Opens the dropdown list at the cursor; the "/" text is removed first so the chip replaces it.
+                const coords = editor.view.coordsAtPos(range.from);
+                editor.chain().focus().deleteRange(range).run();
+                openDropdownMenu(editor, coords.left, coords.bottom + 4, 'insert');
             },
         },
         {

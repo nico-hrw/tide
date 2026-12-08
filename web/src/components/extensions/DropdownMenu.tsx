@@ -14,6 +14,8 @@ interface Props {
     x: number;
     y: number;
     hasSelection: boolean;
+    /** Opens directly at the dropdown list ("/" command, bubble menu) instead of the root menu. */
+    startMode?: 'insert' | 'convert';
     /** Inserts or converts with the chosen dropdown. Called once per action. */
     onApply: (def: DropdownDef) => void;
     onClose: () => void;
@@ -35,9 +37,9 @@ const itemStyle: React.CSSProperties = {
  * Right-click menu of the editor: "Einfügen > Dropdown" and, with a selection, "Umwandeln > Dropdown". Choosing a
  * dropdown inserts or converts; "Neues Dropdown" opens the editor (name, options, colors) in the same popup.
  */
-export function DropdownMenu({ x, y, hasSelection, onApply, onClose }: Props) {
+export function DropdownMenu({ x, y, hasSelection, startMode, onApply, onClose }: Props) {
     const registry = getDropdownRegistry();
-    const [view, setView] = useState<View>({ kind: 'root' });
+    const [view, setView] = useState<View>(startMode ? { kind: 'pick', mode: startMode } : { kind: 'root' });
     const [defs, setDefs] = useState<DropdownDef[]>(registry.definitions());
     const [loadError, setLoadError] = useState(false);
 

@@ -19,8 +19,20 @@ export interface DropdownStorage {
     save(defs: DropdownDef[]): Promise<void>;
 }
 
-/** Colors handed out to new options in turn. */
-export const DROPDOWN_PALETTE = ['#E6F1FB', '#EAF3DE', '#FAEEDA', '#FBEAF0', '#EEEDFE', '#FCEBEB', '#E1F5EE', '#F1EFE8'];
+/**
+ * Preset colors for options, two shades per hue (light and strong). New options take them in turn.
+ * The first entry is the fallback for damaged data.
+ */
+export const DROPDOWN_PALETTE = [
+    '#E6F1FB', '#B5D4F4', // blue
+    '#EAF3DE', '#97C459', // green
+    '#FAEEDA', '#FAC775', // amber
+    '#FBEAF0', '#ED93B1', // pink
+    '#EEEDFE', '#AFA9EC', // purple
+    '#FCEBEB', '#F09595', // red
+    '#E1F5EE', '#5DCAA5', // teal
+    '#F1EFE8', '#B4B2A9', // gray
+];
 export const FALLBACK_COLOR = DROPDOWN_PALETTE[0];
 
 const HEX = /^#[0-9a-fA-F]{6}$/;

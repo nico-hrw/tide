@@ -358,6 +358,7 @@ export function useTipTapConfig({
     const livePermission = useActiveNoteStore((s) => s.permission);
     const canEdit = editable && livePermission !== 'view';
     canEditRef.current = canEdit;
+    const editorRef = useRef<Editor | null>(null);
 
     const editor: Editor | null = useEditor({
         extensions,
@@ -534,10 +535,11 @@ export function useTipTapConfig({
             },
             handleDOMEvents: {
                 contextmenu: (_view, event): boolean => {
+                    // Read through a ref: this handler is created once, so a plain `editor` would stay null.
+                    const ed = editorRef.current;
+                    if (!canEditRef.current || !ed || ed.isDestroyed) return false;
                     const e = event as MouseEvent;
-                    if (!canEditRef.current || !editor || editor.isDestroyed) return false;
-                    // Only takes over the right click when the user has dropdowns; otherwise the browser menu stays.
-                    return openDropdownMenu(editor, e.clientX, e.clientY) ? (e.preventDefault(), true) : false;
+                    return openDropdownMenu(ed, e.clientX, e.clientY) ? (e.preventDefault(), true) : false;
                 },
                 dragover: (view, event) => {
                     const e = event as DragEvent;
@@ -709,6 +711,10 @@ export function useTipTapConfig({
             }
         } catch (_) {}
     }, [editor, cleanInitial, ydoc]);
+
+    useEffect(() => {
+        editorRef.current = editor;
+    }, [editor]);
 
     useEffect(() => {
         void getVariableRegistry().ensureLoaded();

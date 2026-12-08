@@ -163,7 +163,7 @@ let closeMenu: (() => void) | null = null;
  * Opens the right-click menu at the pointer. Used only in editable editors, where it replaces the browser menu: the
  * menu offers "Einfügen" and "Umwandeln" for dropdowns and must stay reachable even without any dropdown yet.
  */
-export function openDropdownMenu(editor: Editor, x: number, y: number): boolean {
+export function openDropdownMenu(editor: Editor, x: number, y: number, startMode?: 'insert' | 'convert'): boolean {
     closeMenu?.();
     const host = document.createElement('div');
     host.id = HOST_ID;
@@ -182,6 +182,7 @@ export function openDropdownMenu(editor: Editor, x: number, y: number): boolean 
         x,
         y,
         hasSelection: !editor.state.selection.empty,
+        startMode,
         onApply: (def: DropdownDef) => { insertInlineDropdown(editor, def); },
         onClose: close,
     }));

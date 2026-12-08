@@ -107,3 +107,12 @@ describe('DropdownRegistry', () => {
     expect(state.remote).toEqual([other]);
   });
 });
+
+import { DROPDOWN_PALETTE, isHexColor } from '../dropdownRegistry';
+
+describe('color presets', () => {
+  it('offers 16 valid hex colors', () => {
+    expect(DROPDOWN_PALETTE).toHaveLength(16);
+    expect(DROPDOWN_PALETTE.every(isHexColor)).toBe(true);
+  });
+});
