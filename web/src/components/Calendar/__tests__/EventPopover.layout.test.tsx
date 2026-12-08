@@ -120,7 +120,8 @@ describe('EventPopover layout (Fassung 5)', () => {
     expect(find('Favorit')).toBeTruthy();
     expect(find('Als belegt markieren')?.disabled).toBe(true);
     expect(find('Teilen')).toBeTruthy();
-    expect(find('Löschen')?.getAttribute('style')).toContain('--overlay-danger-text');
+    // Red text on the white menu (not the white overlay-danger-text, which is invisible in light mode)
+    expect(find('Löschen')?.getAttribute('style')).toContain('#b42318');
   });
 
   it('shows tags as #-boxes and a dashed + Tag button', () => {

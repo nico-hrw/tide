@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Layers, Search, Tag as TagIcon, X } from 'lucide-react';
+import { Check, ChevronDown, Eye, EyeOff, Layers, Search, Tag as TagIcon, X } from 'lucide-react';
 import { resolveCategory } from '@/lib/calendarColors';
 import { useDataStore } from '@/store/useDataStore';
 import { useCalendarTagFilter } from '@/lib/useCalendarTagFilter';
-import { EMPTY_TAG_FILTER, isTagFilterActive, toggleTagInFilter, toggleUntaggedInFilter } from '@/lib/tagFilter';
+import { EMPTY_TAG_FILTER, isTagFilterActive, toggleExcludedTag, toggleTagInFilter, toggleUntaggedInFilter } from '@/lib/tagFilter';
 import { filterTagsByQuery, splitTagsByWorkspace, tagSafe } from '@/lib/tags';
 import { normalizeSafe } from '@/lib/todoSafes';
 import { HiddenTagModeControl } from '@/components/Tags/HiddenTagModeControl';
@@ -46,7 +46,8 @@ export function CalendarTagFilter({ tags, className = '' }: CalendarTagFilterPro
     );
 
     const active = isTagFilterActive(filter);
-    const activeCount = filter.tagIds.length + (filter.untagged ? 1 : 0);
+    const excludedIds = filter.excluded ?? [];
+    const activeCount = filter.tagIds.length + (filter.untagged ? 1 : 0) + excludedIds.length;
     const activeTags = tags.filter((t) => filter.tagIds.includes(t.id));
     const visibleLocal = filterTagsByQuery(localTags, query);
     const visibleExternal = filterTagsByQuery(externalTags, wsQuery || query);
@@ -56,6 +57,38 @@ export function CalendarTagFilter({ tags, className = '' }: CalendarTagFilterPro
     const dot = (color?: string) => (
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color ? resolveCategory(color).bg : 'var(--t2-ink-3)' }} />
     );
+
+    /** One tag in the list: select it (include) or hide it in this calendar with the eye toggle. */
+    const renderTagRow = (tag: { id: string; title: string; color?: string; safe?: string }, withPrefix: boolean) => {
+        const on = filter.tagIds.includes(tag.id);
+        const hiddenHere = excludedIds.includes(tag.id);
+        return (
+            <div key={tag.id} className="flex items-center gap-0.5 rounded-lg transition-colors hover:bg-t2-hover">
+                <button
+                    type="button"
+                    role="option"
+                    aria-selected={on}
+                    onClick={() => setFilter(toggleTagInFilter(filter, tag.id))}
+                    className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] cursor-pointer ${hiddenHere ? 'text-t2-ink-3' : 'text-t2-ink'}`}
+                >
+                    {withPrefix && <WorkspacePrefixBox safe={tagSafe(tag)} />}
+                    {dot(tag.color)}
+                    <span className={`min-w-0 flex-1 truncate ${hiddenHere ? 'line-through' : ''}`}>{tag.title}</span>
+                    {on && <Check size={14} className="shrink-0 text-t2-ink" />}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setFilter(toggleExcludedTag(filter, tag.id))}
+                    aria-pressed={hiddenHere}
+                    aria-label={hiddenHere ? `${tag.title} im Kalender einblenden` : `${tag.title} im Kalender ausblenden`}
+                    title={hiddenHere ? 'Im Kalender einblenden' : 'Im Kalender ausblenden'}
+                    className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded-md text-t2-ink-3 hover:text-t2-ink cursor-pointer"
+                >
+                    {hiddenHere ? <EyeOff size={13} /> : <Eye size={13} />}
+                </button>
+            </div>
+        );
+    };
 
     return (
         <div className={`flex items-center gap-1.5 ${className}`} data-testid="calendar-tag-filter">
@@ -94,23 +127,7 @@ export function CalendarTagFilter({ tags, className = '' }: CalendarTagFilterPro
                             <HiddenTagModeControl filter={filter} onChange={setFilter} />
                         </div>
                         <div role="listbox" aria-multiselectable="true" className="max-h-72 overflow-y-auto p-1.5">
-                            {visibleLocal.map((tag) => {
-                                const on = filter.tagIds.includes(tag.id);
-                                return (
-                                    <button
-                                        key={tag.id}
-                                        type="button"
-                                        role="option"
-                                        aria-selected={on}
-                                        onClick={() => setFilter(toggleTagInFilter(filter, tag.id))}
-                                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-t2-ink transition-colors hover:bg-t2-hover cursor-pointer"
-                                    >
-                                        {dot(tag.color)}
-                                        <span className="min-w-0 flex-1 truncate">{tag.title}</span>
-                                        {on && <Check size={14} className="shrink-0 text-t2-ink" />}
-                                    </button>
-                                );
-                            })}
+                            {visibleLocal.map((tag) => renderTagRow(tag, false))}
                             {visibleLocal.length === 0 && (
                                 <div className="px-2.5 py-2 text-[12px] text-t2-ink-3">Kein Tag gefunden</div>
                             )}
@@ -155,24 +172,7 @@ export function CalendarTagFilter({ tags, className = '' }: CalendarTagFilterPro
                                                     className="w-full bg-transparent text-[12px] text-t2-ink outline-none placeholder:text-t2-ink-3"
                                                 />
                                             </div>
-                                            {visibleExternal.map((tag) => {
-                                                const on = filter.tagIds.includes(tag.id);
-                                                return (
-                                                    <button
-                                                        key={tag.id}
-                                                        type="button"
-                                                        role="option"
-                                                        aria-selected={on}
-                                                        onClick={() => setFilter(toggleTagInFilter(filter, tag.id))}
-                                                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-t2-ink transition-colors hover:bg-t2-hover cursor-pointer"
-                                                    >
-                                                        <WorkspacePrefixBox safe={tagSafe(tag)} />
-                                                        {dot(tag.color)}
-                                                        <span className="min-w-0 flex-1 truncate">{tag.title}</span>
-                                                        {on && <Check size={14} className="shrink-0 text-t2-ink" />}
-                                                    </button>
-                                                );
-                                            })}
+                                            {visibleExternal.map((tag) => renderTagRow(tag, true))}
                                             {visibleExternal.length === 0 && (
                                                 <div className="px-2 py-1 text-[11.5px] text-t2-ink-3">Kein passender Tag</div>
                                             )}

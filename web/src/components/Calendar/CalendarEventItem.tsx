@@ -11,7 +11,7 @@ import { getEventGroupIds } from '../../lib/calendarUtils';
 import { resolveCategory, resolveCategoryForPalette } from '@/lib/calendarColors';
 import { VisibilityBadge } from '@/components/Visibility/VisibilityBadge';
 import { ExternalSafeBadge } from '@/components/Workspaces/ExternalSafeBadge';
-import { isFromOtherWorkspace, todoSafe } from '@/lib/todoSafes';
+import { isFromOtherWorkspace, normalizeSafe, todoSafe } from '@/lib/todoSafes';
 import { getVisibilityState } from '@/components/Visibility/visibilityState';
 
 // Assuming types and getEventTheme are available here, either imported or defined
@@ -397,6 +397,12 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
 
     const resizeTopCss = useTransform(resizeTopMV || fallbackMV, (m) => `calc(var(--hour-height, 48px) / 60 * ${m} + 2px)`);
 
+    // Important event from a workspace that is not active: shown as a pale blob, click switches to its workspace.
+    const activeSafesNow = useDataStore((s) => s.activeSafes);
+    const eventSafe = (event as { safe?: string | null }).safe;
+    const isPaleOtherWorkspace = !!(event as { is_important?: boolean }).is_important && !!eventSafe
+        && !(activeSafesNow ?? []).map(normalizeSafe).includes(normalizeSafe(eventSafe));
+
     let style: any;
     if (isDragging) {
         style = {
@@ -425,7 +431,7 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
         };
     } else {
         // Always the current theme colour: an old stored hex must not show its old colour.
-        const baseColor = isActiveParent ? 'transparent' : theme.bg;
+        const baseColor = isActiveParent ? 'transparent' : isPaleOtherWorkspace ? `color-mix(in srgb, ${theme.bg} 28%, var(--t2-surface))` : theme.bg;
         style = {
             // Hover border: the event's own colour, a bit darker. A clicked event gets a black one instead (see className).
             '--ev-edge': `color-mix(in srgb, ${theme.bg} 70%, black)`,
@@ -454,7 +460,8 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
             style.backgroundImage = 'repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--t2-ink) 7%, transparent) 7px 8px)';
             style.boxShadow = 'inset 0 0 0 1px var(--t2-line)';
             style.color = 'var(--t2-ink)';
-            style.borderRadius = '6px';
+            // Radius is set via the corner longhands below (R), never via the `borderRadius` shorthand:
+            // dropping a shorthand on task->event switch made React clear all four corners.
         }
         if (isCancelled) {
             style.backgroundColor = '#94a3b8'; // gray-400
@@ -490,8 +497,8 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
     }, [timedEvents, event.id, endMs, layout, pos.left, pos.width]);
 
     // Base Radius
-    const R = '8px'; // Normal radius
-    const adjR = '4px'; // Attached radius (1/2 of normal)
+    const R = event.is_task && !isTimePoint ? '6px' : '8px'; // Normal radius (Todo blobs a bit squarer)
+    const adjR = event.is_task && !isTimePoint ? '3px' : '4px'; // Attached radius (1/2 of normal)
 
     const borderRadiusStyle = {
         borderTopLeftRadius: isAdjacentTop ? adjR : R,
@@ -589,6 +596,9 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
                 if (highlight.isSelectingLink && highlight.onLinkSelect) {
                     highlight.onLinkSelect({ id: event.id, title: event.title, type: 'event', start: event.start, rect: e.currentTarget.getBoundingClientRect() });
                 } else {
+                    if (isPaleOtherWorkspace && eventSafe) {
+                        useDataStore.getState().setActiveSafes([normalizeSafe(eventSafe)]);
+                    }
                     if (activeParentId === event.id) {
                         setActiveParentId(null);
                     } else if (hasChildren) {
@@ -644,15 +654,6 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
                     <Layers size={isShortEvent ? 12 : 14} />
                 </button>
             )}
-            <button
-                onClick={(e) => {
-                    e.stopPropagation();
-                    onEventDelete?.(event.id);
-                }}
-                className={`absolute ${isShortEvent ? 'top-0.5 right-1' : 'top-1 right-1'} opacity-0 group-hover:opacity-100 z-50 p-0.5 text-t2-ink-3 hover:text-red-500 transition-colors`}
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" width={isShortEvent ? 12 : 14} height={isShortEvent ? 12 : 14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-            </button>
             {/* Time-point (0-min) display: thick bar with title floating centered on it */}
             {isTimePoint ? (
                 <div className="absolute inset-0 flex items-center overflow-visible pointer-events-none" style={{ zIndex: 10 }}>
@@ -665,7 +666,7 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
                 </div>
             ) : isShortEvent ? (
                 /* Short event (< 50 min): Single-row compact layout with clear title & inline time */
-                <div className="relative z-10 flex items-center h-full w-full overflow-hidden gap-1.5 min-w-0 pr-5">
+                <div className="relative z-10 flex items-center h-full w-full overflow-hidden gap-1.5 min-w-0">
                     {event.is_task && (
                         <button
                             onClick={(e) => {
@@ -694,7 +695,7 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
                         {event.title || 'Untitled'}
                     </span>
                     {durationMinutes >= 25 && (
-                        <span className="text-[11px] leading-[16px] font-semibold opacity-60 tabular-nums shrink-0 pointer-events-none">
+                        <span className="text-[11px] leading-[16px] font-semibold opacity-60 tabular-nums shrink-0 ml-auto pointer-events-none">
                             {format(start, "HH:mm")}
                         </span>
                     )}
@@ -739,9 +740,6 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
                     >
                         {event.title || 'Untitled'}
                     </div>
-                    {!isDragging && !isResizing && (
-                        <span className="text-[11px] leading-[16px] opacity-30 font-bold ml-auto shrink-0 select-none pointer-events-none group-hover:opacity-75 transition-opacity">···</span>
-                    )}
                 </div>
 
                 {/* Shared Attribution Pill */}
@@ -799,6 +797,13 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
                                 {index < array.length - 1 && <br />}
                             </React.Fragment>
                         ))}
+                    </div>
+                )}
+
+                {/* Time of a larger event: bottom right */}
+                {durationMinutes >= 35 && (
+                    <div className="mt-auto pt-0.5 text-right text-[11px] leading-[16px] font-semibold opacity-60 tabular-nums shrink-0 pointer-events-none">
+                        {format(start, "HH:mm")} – {format(end, "HH:mm")}
                     </div>
                 )}
 

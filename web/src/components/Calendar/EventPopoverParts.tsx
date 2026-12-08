@@ -99,8 +99,12 @@ export function durationFitsInBar(widthPercent: number, label: string): boolean 
     return (widthPercent / 100) * BAR_TRACK_PX >= label.length * 7 + 12;
 }
 
-/** Date row and a time line on a 24-hour band: times outside the bar, duration centered in it. */
-export function TimeBand({ start, end, allDay, cancelled }: { start: string; end: string; allDay?: boolean; cancelled: boolean }) {
+/** Date row and a time line on a 24-hour band: times outside the bar, duration centered in it.
+ *  `others` are the other events of the day: drawn as black blobs behind the event's own blob (`color`/`ink`). */
+export function TimeBand({ start, end, allDay, cancelled, color, ink, others = [] }: {
+    start: string; end: string; allDay?: boolean; cancelled: boolean;
+    color?: string; ink?: string; others?: Array<{ start: string; end: string }>;
+}) {
     const s = new Date(start);
     const e = new Date(end);
     const startMin = s.getHours() * 60 + s.getMinutes();
@@ -108,6 +112,13 @@ export function TimeBand({ start, end, allDay, cancelled }: { start: string; end
     const { left, width } = timeBarGeometry(startMin, duration);
     const label = formatDuration(duration);
     const inside = durationFitsInBar(width, label);
+    const otherBlobs = others.map((o) => {
+        const os = new Date(o.start);
+        const oe = new Date(o.end);
+        const oStart = os.getHours() * 60 + os.getMinutes();
+        const oDur = Math.max(0, Math.round((oe.getTime() - os.getTime()) / 60000));
+        return { key: `${o.start}|${o.end}`, ...timeBarGeometry(oStart, oDur) };
+    });
     return (
         <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2 text-[13px] font-semibold text-t2-ink">
@@ -120,10 +131,18 @@ export function TimeBand({ start, end, allDay, cancelled }: { start: string; end
                 <div className="flex items-center gap-2 text-xs font-medium text-t2-ink-2">
                     <span className="tabular-nums">{format(s, "HH:mm")}</span>
                     <div className="relative h-6 flex-1 rounded-full bg-t2-stage overflow-hidden">
+                        {otherBlobs.map((b) => (
+                            <div
+                                key={b.key}
+                                data-testid="time-bar-other"
+                                className="absolute top-0.5 bottom-0.5 rounded-[7px] bg-t2-ink"
+                                style={{ left: `${b.left}%`, width: `${b.width}%` }}
+                            />
+                        ))}
                         <div
                             data-testid="time-bar"
-                            className="absolute top-0 bottom-0 rounded-full flex items-center justify-center text-[11px] font-bold text-t2-accent-ink bg-t2-accent whitespace-nowrap"
-                            style={{ left: `${left}%`, width: `${width}%` }}
+                            className="absolute top-0 bottom-0 rounded-[7px] flex items-center justify-center text-[11px] font-bold whitespace-nowrap shadow-sm"
+                            style={{ left: `${left}%`, width: `${width}%`, backgroundColor: color ?? 'var(--t2-accent)', color: ink ?? 'var(--t2-accent-ink)' }}
                         >
                             {inside ? label : null}
                         </div>
@@ -300,7 +319,7 @@ export function EventMenu({ isImportant, isCancelled, isOccurrence, onToggleImpo
                         </button>
                     )}
                     {onDelete && (
-                        <button type="button" role="menuitem" className={`${ITEM} mt-2`} style={{ color: DT.overlay.danger.text }} onClick={pick(onDelete)}>
+                        <button type="button" role="menuitem" className={`${ITEM} mt-2`} style={{ color: DT.danger }} onClick={pick(onDelete)}>
                             <Trash2 size={14} />Löschen
                         </button>
                     )}

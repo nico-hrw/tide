@@ -614,3 +614,12 @@ Known gaps vs. the old inline editor in the desktop variant: description, tags, 
 | MailFilterModal | `web/src/components/Mail/MailFilterModal.tsx` | Modal for creating/editing saved mail filters (multi-account scope, sender/subject/query/unread/starred rules, and `show_in_feed` toggle for the Activity Feed). |
 | useMailFeed | `web/src/hooks/useMailFeed.ts` | Reusable polling hook returning `{ items, filters, loading, error, refresh, markRead }` backed by `GET /api/v1/mail/feed` for embedding filtered emails into the Activity Feed. |
 | mailApi | `web/src/lib/mailApi.ts` | Typed `apiFetch` client for `/api/v1/mail/*` endpoints (accounts, sync, messages, folders, filters, feed). |
+
+## Calendar fixes (2026-12 batch)
+
+| Component / module | File | Notes |
+|--------------------|------|-------|
+| useBackLayer / pushBackLayer | `web/src/lib/useBackLayer.ts` | Shared back-layer stack for the Android back gesture. Each open mobile overlay (event view/edit, create modal, context menu) and each mobile tab change pushes one history entry; one popstate listener pops the newest layer. Used by `MobileLayout.tsx` and `app/page.tsx` (profile overlay). |
+| CalendarEventItem | `web/src/components/Calendar/CalendarEventItem.tsx` | No hover "×"/"···" any more (delete lives in the popup menu). Time: right-aligned inline for short events, bottom-right for events ≥ 35 min. Task blobs use the corner longhands (R/adjR), not the `borderRadius` shorthand. Important events of inactive workspaces render pale; click switches the active workspace. |
+| TimeBand | `web/src/components/Calendar/EventPopoverParts.tsx` | 24 h band in the popup: own blob in the event colour, other events of the day as black blobs (`others`). |
+| CalendarTagFilter | `web/src/components/Calendar/CalendarTagFilter.tsx` | Per-tag eye toggle hides a tag in the calendar only (`TagFilter.excluded`, see `isExcludedByTagFilter` in `lib/tagFilter.ts`). |

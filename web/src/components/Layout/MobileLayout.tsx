@@ -11,6 +11,7 @@ import { MobileTodoStyleProvider } from '../Todo/MobileTodoStyle';
 import { T } from './mobile/mobileTheme';
 import { filterEventsByTags, getEventGroupIds } from '@/lib/calendarUtils';
 import { useCalendarTagFilter } from '@/lib/useCalendarTagFilter';
+import { pushBackLayer, useBackLayer } from '@/lib/useBackLayer';
 import { isFromOtherWorkspace, itemVisibleInSafesOrFilter, normalizeSafe } from '@/lib/todoSafes';
 import { useHiddenExternal } from '@/lib/hiddenExternal';
 import { expandMobileEvents, type CalendarEvent } from './mobile/expandMobileEvents';
@@ -79,8 +80,22 @@ export default function MobileLayout({
   const [renameState, setRenameState] = useState<{ id: string | null; value: string }>({ id: null, value: '' });
   const [calViewMode, setCalViewMode] = useState<MobileCalViewMode>('day');
   const [activeTab, setActiveTab] = useState<MobileTab>('calendar');
+  const activeTabRef = useRef(activeTab);
+  useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
+  // Tab change = one back step (Android back returns to the previous tab instead of leaving the app)
+  const changeTab = useCallback((tab: MobileTab) => {
+    const prev = activeTabRef.current;
+    if (tab === prev) return;
+    pushBackLayer(() => setActiveTab(prev));
+    setActiveTab(tab);
+  }, []);
   const [dayViewDays, setDayViewDays] = useState<Date[]>([]);
   const [createModal, setCreateModal] = useState<{ open: boolean; mode: 'event' | 'todo'; date: Date }>({ open: false, mode: 'event', date: new Date() });
+  // Overlays: the back gesture closes the topmost one
+  useBackLayer(!!selectedEvent, () => setSelectedEvent(null));
+  useBackLayer(!!editingEvent, () => setEditingEvent(null));
+  useBackLayer(createModal.open, () => setCreateModal((p) => ({ ...p, open: false })));
+  useBackLayer(!!contextMenu, () => setContextMenu(null));
   const [pinPromptItem, setPinPromptItem] = useState<PinPromptTarget | null>(null);
   const [editingTodoId, setEditingTodoId] = useState<string | null>(null);
   const [filterState, setFilterState] = useState<{
@@ -194,7 +209,9 @@ export default function MobileLayout({
   const hiddenTagIds = useMemo(() => new Set(hiddenList), [hiddenList]);
   const eventBaseId = (id: string) => (id.includes('_') ? id.split('_')[0] : id);
   const workspaceEvents = useMemo(
-    () => events.filter((e) => itemVisibleInSafesOrFilter(e as { safe?: string | null; linkedSafes?: string[] | null }, getEventGroupIds(e), activeSafes ?? [], calendarTagFilter.tagIds)),
+    () => events.filter((e) => itemVisibleInSafesOrFilter(e as { safe?: string | null; linkedSafes?: string[] | null }, getEventGroupIds(e), activeSafes ?? [], calendarTagFilter.tagIds)
+      // Important events of other workspaces stay visible (pale) and switch the workspace on click
+      || (!!(e as { is_important?: boolean }).is_important && !(e as { is_cancelled?: boolean }).is_cancelled)),
     [events, activeSafes, calendarTagFilter.tagIds]
   );
   const hiddenExternalCount = useMemo(
@@ -233,7 +250,7 @@ export default function MobileLayout({
       const mode = (e as CustomEvent<{ mode?: CalendarViewMode }>).detail?.mode;
       if (!mode) return;
       setUi((p) => ({ ...p, editingNote: false }));
-      setActiveTab('calendar');
+      changeTab('calendar');
       setCalViewMode(fromSavedMode(mode));
     };
     window.addEventListener('mobile_apply_view_mode', onApplyViewMode);
@@ -244,7 +261,7 @@ export default function MobileLayout({
   useEffect(() => {
     const onOpenTodos = () => {
       setUi((p) => ({ ...p, editingNote: false }));
-      setActiveTab('todos');
+      changeTab('todos');
     };
     window.addEventListener('mobile_open_todos', onOpenTodos);
     return () => window.removeEventListener('mobile_open_todos', onOpenTodos);
@@ -363,7 +380,7 @@ export default function MobileLayout({
           onNewEvent={(date, endDate, meta) => onNewEvent?.(date, endDate, meta)}
           onCreateEvent={(date) => setCreateModal({ open: true, mode: 'event', date })} onEventClick={onEventClick}
           onEventUpdate={onEventUpdate} onEventDelete={onEventDelete} onTaskComplete={onTaskComplete} onTodayClick={handleGoToToday} themes={resolvedThemes}
-          onCalViewModeChange={setCalViewMode} onOpenTodos={() => setActiveTab('todos')}
+          onCalViewModeChange={setCalViewMode} onOpenTodos={() => changeTab('todos')}
           hiddenExternalCount={hiddenExternalCount} showHiddenExternal={showHiddenExternal}
           onToggleShowHiddenExternal={() => setShowHiddenExternal((v) => !v)}
           onUnhideAllExternal={() => { unhideAllEvents(); setShowHiddenExternal(false); }}
@@ -389,7 +406,7 @@ export default function MobileLayout({
         </div>
       ) : null}
       <MobileBottomDock
-        activeTab={activeTab} setActiveTab={setActiveTab} navBadges={navBadges} editingTodoId={editingTodoId}
+        activeTab={activeTab} setActiveTab={changeTab} navBadges={navBadges} editingTodoId={editingTodoId}
         onCancelEditTodo={() => dispatchTodoAction('tide:todo-cancel-edit', { source: 'mobile' })}
         onDeleteEditTodo={(id) => dispatchTodoAction('tide:todo-delete', { id })}
         onDoneEditTodo={(id) => dispatchTodoAction('tide:todo-save-edit', { id })}
@@ -407,7 +424,7 @@ export default function MobileLayout({
         isSearchOpen={ui.search}
         onCloseSearch={() => setUi((p) => ({ ...p, search: false }))} searchQuery={searchQuery} onSearchQueryChange={setSearchQuery}
         searchEvents={searchEvents} searchTodos={searchTodos} searchNotes={searchNotes} expandedEvents={expandedEvents}
-        onSwitchToTodos={() => setActiveTab('todos')} onOpenNote={openNote} isFilterOpen={filterState.open}
+        onSwitchToTodos={() => changeTab('todos')} onOpenNote={openNote} isFilterOpen={filterState.open}
         onCloseFilter={() => setFilterState((p) => ({ ...p, open: false }))} selectedPriority={filterState.priority}
         onPriorityChange={(priority) => setFilterState((p) => ({ ...p, priority }))} selectedStatus={filterState.status}
         onStatusChange={(status) => setFilterState((p) => ({ ...p, status }))} dateFilter={filterState.date}

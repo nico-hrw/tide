@@ -61,6 +61,7 @@ interface ExtendedDecryptedFile extends DecryptedFile {
 import { clearMentionShares } from "@/store/useMentionShareStore";
 const RAIL_WIDTH = 56;
 import { handleSignOut } from "@/components/Layout/sidebar/SidebarUserMenu";
+import { useBackLayer } from "@/lib/useBackLayer";
 
 function getInitialTabs(): Tab[] {
     const initial: Tab[] = [{ id: "calendar", title: "Calendar", type: "calendar" }];
@@ -80,19 +81,8 @@ export default function Dashboard() {
     const [isMobile, setIsMobile] = useState(false);
     // Mobile has no profile tab: a contact chip / social hub opens the profile as a full-screen overlay
     const [mobileProfileId, setMobileProfileId] = useState<string | null>(null);
-    // Back gesture / hardware back closes the overlay: one history entry while it is open
-    useEffect(() => {
-        if (!mobileProfileId) return;
-        let popped = false;
-        window.history.pushState({ tideMobileProfile: true }, "");
-        const onPop = () => { popped = true; setMobileProfileId(null); };
-        window.addEventListener("popstate", onPop);
-        return () => {
-            window.removeEventListener("popstate", onPop);
-            // Closed by a button: drop our entry (only if it is still the current one)
-            if (!popped && (window.history.state as { tideMobileProfile?: boolean } | null)?.tideMobileProfile) window.history.back();
-        };
-    }, [mobileProfileId]);
+    // Back gesture / hardware back closes the overlay (shared back-layer stack, see lib/useBackLayer)
+    useBackLayer(!!mobileProfileId, () => setMobileProfileId(null));
     useEffect(() => {
         const checkMobile = () => setIsMobile(window.innerWidth < 768);
         checkMobile();

@@ -1,12 +1,12 @@
 import type { CalendarColorPalette } from '@/store/slices/types';
 
 /**
- * The five calendar colours (Tide 2, default palette "Balsam"). Every event colour resolves to one of them:
+ * The eight calendar colours (Tide 2, default palette "Balsam"). Every event colour resolves to one of them:
  * new events store the category key; older events store a hex colour, which maps by hue.
  * Desktop, mobile and the colour pickers all use this file, so one event looks the same everywhere.
  */
 export interface CalendarCategory {
-    key: 'praktikum' | 'studium' | 'social' | 'uni' | 'geb';
+    key: 'praktikum' | 'studium' | 'social' | 'uni' | 'geb' | 'c6' | 'c7' | 'c8';
     /** Palette colour name (e.g. Balsam, Aquatone, Artemis, Korall, Kupfer). */
     name: string;
     /** Background and text colour: CSS variables (Balsam) or hex colours (fixed palettes). */
@@ -28,6 +28,9 @@ export const CALENDAR_CATEGORIES: readonly CalendarCategory[] = [
     { key: 'social', name: 'Artemis', bg: 'var(--cal-social)', ink: 'var(--cal-social-ink)', hex: '#D2A96A' },
     { key: 'uni', name: 'Korall', bg: 'var(--cal-uni)', ink: 'var(--cal-uni-ink)', hex: '#D39D87' },
     { key: 'geb', name: 'Kupfer', bg: 'var(--cal-geb)', ink: 'var(--cal-geb-ink)', hex: '#A9623F' },
+    { key: 'c6', name: 'Salbei', bg: 'var(--cal-c6)', ink: 'var(--cal-c6-ink)', hex: '#8E9E84' },
+    { key: 'c7', name: 'Flieder', bg: 'var(--cal-c7)', ink: 'var(--cal-c7-ink)', hex: '#A99BC2' },
+    { key: 'c8', name: 'Petrol', bg: 'var(--cal-c8)', ink: 'var(--cal-c8-ink)', hex: '#3E6B73' },
 ];
 
 export const CALENDAR_PALETTES: Record<CalendarColorPalette, CalendarPaletteDefinition> = {
@@ -45,6 +48,9 @@ export const CALENDAR_PALETTES: Record<CalendarColorPalette, CalendarPaletteDefi
             { key: 'social', name: 'Emerald', bg: '#10B981', ink: '#FFFFFF', hex: '#10B981' },
             { key: 'uni', name: 'Amber', bg: '#F59E0B', ink: '#1F2937', hex: '#F59E0B' },
             { key: 'geb', name: 'Coral', bg: '#EF4444', ink: '#FFFFFF', hex: '#EF4444' },
+            { key: 'c6', name: 'Violet', bg: '#8B5CF6', ink: '#FFFFFF', hex: '#8B5CF6' },
+            { key: 'c7', name: 'Teal', bg: '#14B8A6', ink: '#FFFFFF', hex: '#14B8A6' },
+            { key: 'c8', name: 'Slate', bg: '#64748B', ink: '#FFFFFF', hex: '#64748B' },
         ],
     },
     'soft-pastels': {
@@ -56,6 +62,9 @@ export const CALENDAR_PALETTES: Record<CalendarColorPalette, CalendarPaletteDefi
             { key: 'social', name: 'Butter', bg: '#FEF3C7', ink: '#1F2937', hex: '#FEF3C7' },
             { key: 'uni', name: 'Blush', bg: '#FCE7F3', ink: '#1F2937', hex: '#FCE7F3' },
             { key: 'geb', name: 'Lavender', bg: '#EDE9FE', ink: '#1F2937', hex: '#EDE9FE' },
+            { key: 'c6', name: 'Peach', bg: '#FFE4D6', ink: '#1F2937', hex: '#FFE4D6' },
+            { key: 'c7', name: 'Ice', bg: '#E0F2FE', ink: '#1F2937', hex: '#E0F2FE' },
+            { key: 'c8', name: 'Sage', bg: '#E2EBD9', ink: '#1F2937', hex: '#E2EBD9' },
         ],
     },
     'modern-dark': {
@@ -67,6 +76,9 @@ export const CALENDAR_PALETTES: Record<CalendarColorPalette, CalendarPaletteDefi
             { key: 'social', name: 'Violet', bg: '#7C3AED', ink: '#FFFFFF', hex: '#7C3AED' },
             { key: 'uni', name: 'Ochre', bg: '#D97706', ink: '#FFFFFF', hex: '#D97706' },
             { key: 'geb', name: 'Crimson', bg: '#BE123C', ink: '#FFFFFF', hex: '#BE123C' },
+            { key: 'c6', name: 'Indigo', bg: '#4338CA', ink: '#FFFFFF', hex: '#4338CA' },
+            { key: 'c7', name: 'Rose', bg: '#E11D48', ink: '#FFFFFF', hex: '#E11D48' },
+            { key: 'c8', name: 'Lime', bg: '#4D7C0F', ink: '#FFFFFF', hex: '#4D7C0F' },
         ],
     },
     sunset: {
@@ -78,6 +90,9 @@ export const CALENDAR_PALETTES: Record<CalendarColorPalette, CalendarPaletteDefi
             { key: 'social', name: 'Gold', bg: '#FBBF24', ink: '#1F2937', hex: '#FBBF24' },
             { key: 'uni', name: 'Magenta', bg: '#DB2777', ink: '#FFFFFF', hex: '#DB2777' },
             { key: 'geb', name: 'Plum', bg: '#7E22CE', ink: '#FFFFFF', hex: '#7E22CE' },
+            { key: 'c6', name: 'Apricot', bg: '#FDBA74', ink: '#1F2937', hex: '#FDBA74' },
+            { key: 'c7', name: 'Cocoa', bg: '#78350F', ink: '#FFFFFF', hex: '#78350F' },
+            { key: 'c8', name: 'Wine', bg: '#881337', ink: '#FFFFFF', hex: '#881337' },
         ],
     },
 };

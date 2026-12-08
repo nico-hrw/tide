@@ -26,6 +26,6 @@ describe('resolveCategory', () => {
   });
 
   it('offers exactly five categories', () => {
-    expect(CALENDAR_CATEGORIES).toHaveLength(5);
+    expect(CALENDAR_CATEGORIES).toHaveLength(8);
   });
 });

@@ -106,7 +106,7 @@ describe('saving a draft from the edit form', () => {
     const onNewEvent = vi.fn();
     act(() => { root.render(<MobileOverlaysAndModals {...baseProps({ editingEvent: draft, onNewEvent })} />); });
     const row = document.querySelector('[role="radiogroup"][aria-label="Farbe"]')!;
-    expect(row.querySelectorAll('[role="radio"]').length).toBe(5);
+    expect(row.querySelectorAll('[role="radio"]').length).toBe(8);
     const korall = row.querySelector<HTMLButtonElement>('[aria-label="Korall"]')!;
     act(() => { korall.click(); });
     expect(korall.getAttribute('aria-checked')).toBe('true');

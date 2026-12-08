@@ -9,12 +9,22 @@ export interface TagFilter {
     untagged: boolean;
     /** Missing means "default". */
     hidden?: HiddenTagMode;
+    /** Tags hidden in this view only (calendar eye toggle). An item whose known tags are all excluded is hidden. */
+    excluded?: string[];
 }
 
 export const EMPTY_TAG_FILTER: TagFilter = { tagIds: [], untagged: false };
 
 export function isTagFilterActive(filter: TagFilter): boolean {
-    return filter.tagIds.length > 0 || filter.untagged || (filter.hidden ?? 'default') !== 'default';
+    return filter.tagIds.length > 0 || filter.untagged || (filter.hidden ?? 'default') !== 'default' || (filter.excluded?.length ?? 0) > 0;
+}
+
+/** True when the item has known tags and every one of them is excluded in this view. */
+export function isExcludedByTagFilter(tagIdsOfItem: string[], filter: TagFilter, knownTagIds: ReadonlySet<string>): boolean {
+    const excluded = filter.excluded ?? [];
+    if (excluded.length === 0) return false;
+    const known = tagIdsOfItem.filter((id) => knownTagIds.has(id));
+    return known.length > 0 && known.every((id) => excluded.includes(id));
 }
 
 /**
@@ -34,6 +44,7 @@ export function matchesTagFilter(
     knownTagIds: Set<string>,
     hiddenTagIds: ReadonlySet<string> = NO_HIDDEN,
 ): boolean {
+    if (isExcludedByTagFilter(tagIdsOfItem, filter, knownTagIds)) return false;
     const mode = filter.hidden ?? 'default';
     const hidden = isHiddenByDefault(tagIdsOfItem, knownTagIds, hiddenTagIds);
     if (mode === 'default' && hidden) return false;
@@ -52,6 +63,12 @@ export function toggleTagInFilter(filter: TagFilter, tagId: string): TagFilter {
     return { ...filter, tagIds };
 }
 
+export function toggleExcludedTag(filter: TagFilter, tagId: string): TagFilter {
+    const current = filter.excluded ?? [];
+    const excluded = current.includes(tagId) ? current.filter((id) => id !== tagId) : [...current, tagId];
+    return { ...filter, excluded };
+}
+
 export function toggleUntaggedInFilter(filter: TagFilter): TagFilter {
     return { ...filter, untagged: !filter.untagged };
 }
@@ -59,7 +76,10 @@ export function toggleUntaggedInFilter(filter: TagFilter): TagFilter {
 /** Drops tag ids that are not in the registry (e.g. deleted tags). */
 export function pruneTagFilter(filter: TagFilter, knownTagIds: Set<string>): TagFilter {
     const tagIds = filter.tagIds.filter((id) => knownTagIds.has(id));
-    return tagIds.length === filter.tagIds.length ? filter : { ...filter, tagIds };
+    const excluded = filter.excluded?.filter((id) => knownTagIds.has(id));
+    const unchanged = tagIds.length === filter.tagIds.length && (excluded?.length ?? 0) === (filter.excluded?.length ?? 0);
+    if (unchanged) return filter;
+    return { ...filter, tagIds, ...(excluded ? { excluded } : {}) };
 }
 
 /** Texts for an active todo tag filter; a filter that only selects "untagged" must not read like a tag named "Ohne Tag". */

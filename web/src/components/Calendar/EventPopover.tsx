@@ -82,10 +82,16 @@ export default function EventPopover({
         return () => document.removeEventListener('mousedown', mark, true);
     }, []);
     const activeSafes = useDataStore((s) => s.activeSafes);
+    const allEvents = useDataStore((s) => s.events);
     const { hiddenIds: hiddenEventIds, hide: hideExternalEvent, unhide: unhideExternalEvent } = useHiddenExternal('event');
     const baseEventId = event.id.includes('_') ? event.id.split('_')[0] : event.id;
     const isExternalEvent = isFromOtherWorkspace(event, activeSafes ?? []);
     const isHiddenExternal = hiddenEventIds.has(baseEventId);
+    // Other timed events of the same day, shown as black blobs on the time band
+    const dayKey = format(new Date(event.start), 'yyyy-MM-dd');
+    const dayOthers = (allEvents ?? [])
+        .filter((o) => o.id !== event.id && o.id !== baseEventId && !o.allDay && format(new Date(o.start), 'yyyy-MM-dd') === dayKey)
+        .map((o) => ({ start: o.start, end: o.end }));
 
     const [title, setTitle] = useState(event.title || '');
     const [description, setDescription] = useState(event.description || '');
@@ -325,7 +331,8 @@ export default function EventPopover({
                         onChange={(safe) => { const next = { safe, linkedSafes: workspace.linkedSafes }; setWorkspace(next); handleSave(next); }}
                     />
 
-                    <TimeBand start={event.start} end={event.end} allDay={event.allDay} cancelled={isCancelled} />
+                    <TimeBand start={event.start} end={event.end} allDay={event.allDay} cancelled={isCancelled}
+                        color={resolveCategory(color).bg} ink={resolveCategory(color).ink} others={dayOthers} />
 
                     <div className="flex flex-col gap-1.5">
                         <TagPicker tags={themes} value={pickerValue} onChange={updateGroupIds} onCreate={createTag} variant="box" />

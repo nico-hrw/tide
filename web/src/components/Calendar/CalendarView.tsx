@@ -25,6 +25,7 @@ import { resolveTimeGridSlot } from './slotResolvers';
 import { isFromOtherWorkspace, itemVisibleInSafesOrFilter } from '@/lib/todoSafes';
 import { getEventGroupIds } from '@/lib/calendarUtils';
 import { useCalendarTagFilter } from '@/lib/useCalendarTagFilter';
+import { isExcludedByTagFilter } from '@/lib/tagFilter';
 import { useHiddenExternal } from '@/lib/hiddenExternal';
 import { useNoTagPrompt, useTaggedCreate } from './useNoTagPrompt';
 import type { CalendarViewProps, CalendarViewMode } from './types';
@@ -55,9 +56,12 @@ export default function CalendarView({
     const [showHiddenExternal, setShowHiddenExternal] = useState(false);
     const eventBaseId = (id: string) => (id.includes('_') ? id.split('_')[0] : id);
     // Events of the active workspaces (own or linked) plus cross-workspace tag matches.
+    const knownThemeIds = useMemo(() => new Set(themes.map((t) => t.id)), [themes]);
     const visibleEvents = useMemo(
-        () => allEvents.filter((e) => itemVisibleInSafesOrFilter(e, getEventGroupIds(e), activeSafes ?? [], calendarTagFilter.tagIds)),
-        [allEvents, activeSafes, calendarTagFilter.tagIds]
+        () => allEvents.filter((e) => (itemVisibleInSafesOrFilter(e, getEventGroupIds(e), activeSafes ?? [], calendarTagFilter.tagIds)
+            || (!!(e as { is_important?: boolean }).is_important && !(e as { is_cancelled?: boolean }).is_cancelled))
+            && !isExcludedByTagFilter(getEventGroupIds(e), calendarTagFilter, knownThemeIds)),
+        [allEvents, activeSafes, calendarTagFilter, knownThemeIds]
     );
     const hiddenExternalCount = useMemo(
         () => visibleEvents.filter((e) => isFromOtherWorkspace(e, activeSafes ?? []) && hiddenEventIds.has(eventBaseId(e.id))).length,
