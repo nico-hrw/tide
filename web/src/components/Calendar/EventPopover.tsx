@@ -16,7 +16,7 @@ import { ButtonPrimary } from "@/components/UI/overlay/ButtonDanger";
 import { CALENDAR_CATEGORIES, categoryVar, resolveCategory } from "@/lib/calendarColors";
 import { EventPrivateToggle } from "./EventPrivateToggle";
 import { EventMentionField } from "./EventMentionField";
-import { EventMenu, FIELD_CLASS, FIELD_STYLE, RecurrenceBlock, TimeBand, WorkspaceSelect } from "./EventPopoverParts";
+import { AllDaySwitch, EventMenu, FIELD_CLASS, FIELD_STYLE, PopupRow, RecurrenceBlock, TimeBand, WorkspaceSelect, formatDuration } from "./EventPopoverParts";
 export interface EventPopoverEvent {
     id: string;
     title: string;
@@ -99,7 +99,6 @@ export default function EventPopover({
     const [isTask, setIsTask] = useState(!!event.is_task);
     const [isCompleted, setIsCompleted] = useState(!!event.is_completed);
     const [color, setColor] = useState(event.color || CALENDAR_CATEGORIES[0].key);
-    const [showColorPicker, setShowColorPicker] = useState(false);
     const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>(getEventGroupIds(event));
     const [workspace, setWorkspace] = useState({ safe: event.safe || 'main', linkedSafes: event.linkedSafes ?? [] });
     const [isExpanded, setIsExpanded] = useState(false);
@@ -219,6 +218,21 @@ export default function EventPopover({
     // Closes (and saves) by itself when the mouse stays away (ring in the corner); holds while the no-tag question is open.
     // A close refused because of the tag panel returns false, so the ring starts again from full.
     const handlePopoverClose = () => { if (onTagPanelRef.current) return false; handleClose(); };
+    // Ganztägig: the day from 00:00 to 23:59; back to timed: 09:00 for an hour (occurrences keep their times).
+    const setAllDay = (next: boolean) => {
+        if (isOccurrence || !!event.allDay === next) return;
+        const s0 = new Date(event.start);
+        const start = new Date(s0);
+        const end = new Date(s0);
+        if (next) {
+            start.setHours(0, 0, 0, 0);
+            end.setHours(23, 59, 0, 0);
+        } else {
+            start.setHours(9, 0, 0, 0);
+            end.setTime(start.getTime() + 60 * 60000);
+        }
+        onEventSave(event.id, { allDay: next, start: start.toISOString(), end: end.toISOString() } as Partial<EventPopoverEvent>);
+    };
     const handleTaskToggle = (v: boolean) => { setIsTask(v); if (!v) setIsCompleted(false); };
     const handleToggleCancel = () => {
         const next = !isCancelled;
@@ -252,16 +266,40 @@ export default function EventPopover({
                     className="w-[344px] max-w-[calc(100vw-24px)] p-4 flex flex-col gap-3.5"
                     style={{ '--ev': accent } as React.CSSProperties}
                 >
-                    {/* Header: title left, menu and close right */}
-                    <div className="flex items-center gap-2.5 pr-5">
-                        <button
-                            type="button"
-                            className="w-5 h-5 rounded-full shrink-0 cursor-pointer hover:scale-110 transition-transform ring-2 ring-offset-2 ring-offset-t2-surface ring-t2-line-soft"
-                            style={{ backgroundColor: accent }}
-                            onClick={() => setShowColorPicker(!showColorPicker)}
-                            title="Farbe wählen"
-                            aria-label="Farbe wählen"
-                        />
+                    {/* Coloured header (like the mobile sheet): date, menu and close, title, time line */}
+                    <div className="rounded-[18px] px-4 pt-3 pb-3.5 flex flex-col gap-1" style={{ background: resolveCategory(color).bg, color: resolveCategory(color).ink }}>
+                        <div className="flex items-center gap-2">
+                            <span className="flex-1 min-w-0 truncate text-[11px] font-bold uppercase tracking-[0.08em] opacity-75">
+                                {format(new Date(event.start), "EEEE · d. MMMM")}
+                            </span>
+                            <div className="flex items-center shrink-0 -mr-1.5">
+                                <EventMenu
+                                    isImportant={isImportant}
+                                    isCancelled={isCancelled}
+                                    isOccurrence={isOccurrence}
+                                    onToggleImportant={() => setIsImportant(!isImportant)}
+                                    onToggleCancel={handleToggleCancel}
+                                    onShare={onEventShare ? (e) => onEventShare(e, event.id) : undefined}
+                                    onDelete={onEventDelete ? () => onEventDelete(event.id) : undefined}
+                                    external={isExternalEvent ? {
+                                        hidden: isHiddenExternal,
+                                        onToggle: () => {
+                                            if (isHiddenExternal) unhideExternalEvent(baseEventId);
+                                            else { hideExternalEvent(baseEventId); onClose(); }
+                                        },
+                                    } : undefined}
+                                />
+                                <button
+                                    type="button"
+                                    aria-label="Schließen"
+                                    title="Schließen"
+                                    onClick={handleClose}
+                                    className="w-8 h-8 grid place-items-center rounded-full opacity-75 hover:opacity-100 hover:bg-black/10 transition-all cursor-pointer"
+                                >
+                                    <X size={15} />
+                                </button>
+                            </div>
+                        </div>
                         {/* Wraps instead of scrolling, so the whole title is readable here (cards show one line only). */}
                         <textarea
                             autoFocus
@@ -270,69 +308,68 @@ export default function EventPopover({
                             onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))}
                             onBlur={() => handleSave()}
                             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
-                            className={`flex-1 min-w-0 max-h-24 resize-none [field-sizing:content] break-words text-[15px] leading-snug font-bold bg-transparent border-none focus:ring-0 p-0 outline-none placeholder:text-t2-ink-3 ${isCancelled ? 'line-through text-t2-ink-3' : 'text-t2-ink'}`}
+                            className={`w-full min-w-0 max-h-24 resize-none [field-sizing:content] break-words text-[20px] leading-snug font-bold tracking-[-0.01em] bg-transparent border-none focus:ring-0 p-0 outline-none placeholder:opacity-60 ${isCancelled ? 'line-through' : ''}`}
+                            style={{ color: resolveCategory(color).ink }}
                             placeholder="Was passiert?"
                         />
-                        <div className="flex items-center shrink-0 -mr-1.5">
-                            <EventMenu
-                                isImportant={isImportant}
-                                isCancelled={isCancelled}
-                                isOccurrence={isOccurrence}
-                                onToggleImportant={() => setIsImportant(!isImportant)}
-                                onToggleCancel={handleToggleCancel}
-                                onShare={onEventShare ? (e) => onEventShare(e, event.id) : undefined}
-                                onDelete={onEventDelete ? () => onEventDelete(event.id) : undefined}
-                                external={isExternalEvent ? {
-                                    hidden: isHiddenExternal,
-                                    onToggle: () => {
-                                        if (isHiddenExternal) unhideExternalEvent(baseEventId);
-                                        else { hideExternalEvent(baseEventId); onClose(); }
-                                    },
-                                } : undefined}
-                            />
-                            <button
-                                type="button"
-                                aria-label="Schließen"
-                                title="Schließen"
-                                onClick={handleClose}
-                                className="w-8 h-8 grid place-items-center rounded-full text-t2-ink-3 hover:text-t2-ink-2 hover:bg-t2-hover transition-all cursor-pointer"
-                            >
-                                <X size={15} />
-                            </button>
+                        <div className="text-[13px] opacity-85">
+                            {event.allDay ? 'Ganztägig' : `${format(new Date(event.start), 'HH:mm')} – ${format(new Date(event.end), 'HH:mm')} · ${formatDuration(Math.max(0, Math.round((new Date(event.end).getTime() - new Date(event.start).getTime()) / 60000)))}`}
                         </div>
                     </div>
 
-                    {showColorPicker && (
-                        <div className="flex flex-wrap gap-2 animate-in slide-in-from-top-2 duration-150">
-                            {CALENDAR_CATEGORIES.map(cat => cat.key).map(c => (
-                                <button
-                                    key={c}
-                                    onClick={() => setColor(c)}
-                                    className={`w-5 h-5 rounded-full transition-all ${color === c ? 'ring-2 ring-t2-accent ring-offset-1 ring-offset-t2-surface scale-110' : 'hover:scale-110'}`}
-                                    style={{ backgroundColor: categoryVar(c) }}
-                                    title={CALENDAR_CATEGORIES.find(cat => cat.key === c)?.name}
-                                />
-                            ))}
-                            {/* TEMP: Remove legacy shading effect. Next dev can remove this once old data is migrated. */}
-                            {event.shading !== undefined && event.shading > 0 && (
-                                <button
-                                    onClick={() => onEventSave(event.id, { shading: 0 })}
-                                    className="ml-auto text-[11px] text-t2-now px-2 py-1 rounded-lg font-bold uppercase tracking-wider"
-                                    title="Graustufe entfernen (Legacy)"
-                                >
-                                    Graustufe entfernen
-                                </button>
-                            )}
+                    {/* Inline rows: colour, all-day/time, workspace; the day bar sits under the time row */}
+                    <div className="flex flex-col">
+                        <PopupRow label="Farbe">
+                            <div role="radiogroup" aria-label="Farbe" className="flex items-center gap-1.5">
+                                {CALENDAR_CATEGORIES.map((cat) => {
+                                    const selected = resolveCategory(color).key === cat.key;
+                                    return (
+                                        <button
+                                            key={cat.key}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={selected}
+                                            aria-label={cat.name}
+                                            title={cat.name}
+                                            onClick={() => setColor(cat.key)}
+                                            className={`h-5 w-5 rounded-full shrink-0 transition-transform hover:scale-110 ${selected ? 'ring-2 ring-t2-ink ring-offset-2 ring-offset-t2-surface' : ''}`}
+                                            style={{ background: cat.bg }}
+                                        />
+                                    );
+                                })}
+                            </div>
+                        </PopupRow>
+                        {/* TEMP: Remove legacy shading effect. Next dev can remove this once old data is migrated. */}
+                        {event.shading !== undefined && event.shading > 0 && (
+                            <button
+                                onClick={() => onEventSave(event.id, { shading: 0 })}
+                                className="self-end text-[11px] text-t2-now px-2 py-1 rounded-lg font-bold uppercase tracking-wider"
+                                title="Graustufe entfernen (Legacy)"
+                            >
+                                Graustufe entfernen
+                            </button>
+                        )}
+                        <PopupRow label="Zeit">
+                            <AllDaySwitch
+                                allDay={!!event.allDay}
+                                disabled={isOccurrence}
+                                timeLabel={event.allDay ? 'Uhrzeit' : `${format(new Date(event.start), 'HH:mm')} – ${format(new Date(event.end), 'HH:mm')}`}
+                                onChange={(next) => setAllDay(next)}
+                            />
+                        </PopupRow>
+                        <div className="py-1">
+                            <TimeBand start={event.start} end={event.end} allDay={event.allDay} cancelled={isCancelled}
+                                color={resolveCategory(color).bg} ink={resolveCategory(color).ink} others={dayOthers} showDate={false} />
                         </div>
-                    )}
-
-                    <WorkspaceSelect
-                        safe={workspace.safe}
-                        onChange={(safe) => { const next = { safe, linkedSafes: workspace.linkedSafes }; setWorkspace(next); handleSave(next); }}
-                    />
-
-                    <TimeBand start={event.start} end={event.end} allDay={event.allDay} cancelled={isCancelled}
-                        color={resolveCategory(color).bg} ink={resolveCategory(color).ink} others={dayOthers} />
+                        <PopupRow label="Workspace">
+                            <div className="w-[176px]">
+                                <WorkspaceSelect
+                                    safe={workspace.safe}
+                                    onChange={(safe) => { const next = { safe, linkedSafes: workspace.linkedSafes }; setWorkspace(next); handleSave(next); }}
+                                />
+                            </div>
+                        </PopupRow>
+                    </div>
 
                     <div className="flex flex-col gap-1.5">
                         <TagPicker tags={themes} value={pickerValue} onChange={updateGroupIds} onCreate={createTag} variant="box" />

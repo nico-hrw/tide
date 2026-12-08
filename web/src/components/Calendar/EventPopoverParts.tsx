@@ -101,9 +101,9 @@ export function durationFitsInBar(widthPercent: number, label: string): boolean 
 
 /** Date row and a time line on a 24-hour band: times outside the bar, duration centered in it.
  *  `others` are the other events of the day: drawn as black blobs behind the event's own blob (`color`/`ink`). */
-export function TimeBand({ start, end, allDay, cancelled, color, ink, others = [] }: {
+export function TimeBand({ start, end, allDay, cancelled, color, ink, others = [], showDate = true }: {
     start: string; end: string; allDay?: boolean; cancelled: boolean;
-    color?: string; ink?: string; others?: Array<{ start: string; end: string }>;
+    color?: string; ink?: string; others?: Array<{ start: string; end: string }>; showDate?: boolean;
 }) {
     const s = new Date(start);
     const e = new Date(end);
@@ -121,10 +121,12 @@ export function TimeBand({ start, end, allDay, cancelled, color, ink, others = [
     });
     return (
         <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-2 text-[13px] font-semibold text-t2-ink">
-                <span>{format(s, "d. MMM yyyy")}</span>
-                {cancelled && <span className="text-[11px] font-bold uppercase tracking-wider text-t2-now">Abgesagt</span>}
-            </div>
+            {(showDate || cancelled) && (
+                <div className="flex items-center gap-2 text-[13px] font-semibold text-t2-ink">
+                    {showDate && <span>{format(s, "d. MMM yyyy")}</span>}
+                    {cancelled && <span className="text-[11px] font-bold uppercase tracking-wider text-t2-now">Abgesagt</span>}
+                </div>
+            )}
             {allDay ? (
                 <span className="self-start text-[11px] font-bold uppercase tracking-wider bg-t2-stage px-2 py-0.5 rounded-full text-t2-ink-2">Ganztägig</span>
             ) : (
@@ -151,6 +153,27 @@ export function TimeBand({ start, end, allDay, cancelled, color, ink, others = [
                     {!inside && <span data-testid="duration-outside" className="text-[11px] font-bold text-t2-accent whitespace-nowrap">{label}</span>}
                 </div>
             )}
+        </div>
+    );
+}
+
+/** One labelled row of the popup: label left, control right, hairline below. */
+export function PopupRow({ label, children }: { label: string; children: React.ReactNode }) {
+    return (
+        <div className="flex items-center gap-3 min-h-[38px]">
+            <span className="w-[84px] shrink-0 text-[13px] text-t2-ink-3">{label}</span>
+            <div className="flex-1 min-w-0 flex items-center justify-end">{children}</div>
+        </div>
+    );
+}
+
+/** Ganztägig / Uhrzeit segmented switch (same control as the mobile edit sheet). */
+export function AllDaySwitch({ allDay, timeLabel, disabled, onChange }: { allDay: boolean; timeLabel: string; disabled?: boolean; onChange: (allDay: boolean) => void }) {
+    const seg = (on: boolean) => `rounded-full px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap disabled:opacity-50 ${on ? 'bg-t2-ink text-t2-bg' : 'text-t2-ink-3'}`;
+    return (
+        <div role="radiogroup" aria-label="Zeit" className="flex rounded-full bg-t2-sub p-[3px]">
+            <button type="button" role="radio" aria-checked={allDay} disabled={disabled} onClick={() => onChange(true)} className={seg(allDay)}>Ganztägig</button>
+            <button type="button" role="radio" aria-checked={!allDay} disabled={disabled} onClick={() => onChange(false)} className={seg(!allDay)}>{timeLabel}</button>
         </div>
     );
 }
