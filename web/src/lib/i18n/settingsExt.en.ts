@@ -25,6 +25,10 @@ export const settingsExtEn: Record<keyof typeof settingsExtDe, string> = {
     'ext.active': 'Extension on',
     'ext.activeDesc': 'When off, the feature and its options are hidden. Data is kept.',
 
+    'ext.dropdowns.title': 'Dropdowns',
+    'ext.dropdowns.desc': 'Your own colored selection lists that you can insert into notes.',
+    'ext.dropdowns.off': 'Dropdowns are no longer offered in notes. Inserted dropdowns only show their text.',
+    'ext.dropdowns.lead': 'Create selection lists and insert them into notes via right-click.',
     'ext.todos.title': 'Todos & Tasks',
     'ext.todos.desc': 'Tasks with due dates, repeats and calendar sync.',
     'ext.todos.off': 'The todo view and tasks in the calendar are hidden. All tasks stay saved.',

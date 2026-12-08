@@ -55,13 +55,13 @@ describe('Katalog', () => {
     it('enthält jede bisherige Erweiterung genau einmal', () => {
         const ids = EXTENSION_CATALOG.map((e) => e.id).sort();
         expect(ids).toEqual(
-            ['file_support', 'job_planner', 'mail', 'mcp', 'messenger', 'mobile_connection', 'references', 'smart_date_detection', 'smart_island', 'todos', 'varsheet'].sort(),
+            ['dropdowns', 'file_support', 'job_planner', 'mail', 'mcp', 'messenger', 'mobile_connection', 'references', 'smart_date_detection', 'smart_island', 'todos', 'varsheet'].sort(),
         );
     });
 
     it('Erweiterungen mit Optionen haben eine Unterseite', () => {
         const withPage = EXTENSION_CATALOG.filter((e) => e.hasPage).map((e) => e.id).sort();
-        expect(withPage).toEqual(['job_planner', 'mcp', 'mobile_connection', 'references', 'smart_island']);
+        expect(withPage).toEqual(['dropdowns', 'job_planner', 'mcp', 'mobile_connection', 'references', 'smart_island']);
     });
 
     it('findExtension findet per Id', () => {

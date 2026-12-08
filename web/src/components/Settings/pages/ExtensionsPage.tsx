@@ -10,6 +10,7 @@ import { McpConfig } from '../extensions/configs/McpConfig';
 import { JobPlannerConfig } from '../extensions/configs/JobPlannerConfig';
 import { ReferencesConfig } from '../extensions/configs/ReferencesConfig';
 import { MobileConnectionConfig } from '../extensions/configs/MobileConnectionConfig';
+import { DropdownsConfig } from '../extensions/configs/DropdownsConfig';
 
 export interface ExtensionsPageProps {
     enabledExtensions: string[];
@@ -45,6 +46,7 @@ export function ExtensionsPage({ enabledExtensions, onToggleExtension, groups = 
                 {subpage === 'job_planner' && <JobPlannerConfig groups={groups} />}
                 {subpage === 'references' && <ReferencesConfig />}
                 {subpage === 'mobile_connection' && <MobileConnectionConfig />}
+                {subpage === 'dropdowns' && <DropdownsConfig />}
             </ExtensionSubpage>
         );
     }

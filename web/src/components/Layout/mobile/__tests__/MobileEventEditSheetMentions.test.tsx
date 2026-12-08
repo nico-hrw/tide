@@ -105,7 +105,9 @@ describe('MobileEditEventSheet mentions: discarding', () => {
     it('delete the token, then cancel: no revoke and no question', async () => {
         useMentionShareStore.getState().record('e1', 'u1');
         render(`Hi ${TOKEN}`);
-        type('Hi ');
+        // Removing the person through the chip row (the rich editor has no textarea to type into).
+        const remove = document.querySelector('[data-event-mentions] button') as HTMLButtonElement | null;
+        if (remove) act(() => remove.click());
         act(() => closeBtn().click());
         act(() => root.unmount());
         root = createRoot(host);

@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from 'react';
+import { RichDescriptionField } from '@/components/Editor/RichDescriptionField';
+import { parseRichDoc } from '@/lib/richDescription';
 import { format } from 'date-fns';
 import { CalendarDays, Clock, Eye, EyeOff, Layers, Tag as TagIcon, Trash2 } from 'lucide-react';
 import { WorkspacePicker } from '@/components/Todo/TodoWorkspacePicker';
@@ -42,7 +44,6 @@ export default function CalendarEventEditor({ event, themes, onUpdate, onDelete 
     const isExternalEvent = isFromOtherWorkspace(event, activeSafes ?? []);
     const isHiddenExternal = hiddenEventIds.has(baseEventId);
     const [title, setTitle] = useState(event.title ?? '');
-    const [description, setDescription] = useState(event.description ?? '');
 
     const start = new Date(event.start);
     const end = new Date(event.end);
@@ -155,14 +156,13 @@ export default function CalendarEventEditor({ event, themes, onUpdate, onDelete 
                 </Row>
             </div>
 
-            <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                onBlur={() => { if (description !== (event.description ?? '')) onUpdate({ description }); }}
+            <RichDescriptionField
+                key={event.id}
+                initial={parseRichDoc(event.description_doc)}
+                fallbackText={event.description ?? ''}
                 placeholder="Beschreibung"
-                aria-label="Beschreibung"
-                rows={4}
-                className="w-full resize-y rounded-md border border-t2-line bg-transparent px-3 py-2 text-sm text-t2-ink outline-none placeholder:text-t2-ink-3"
+                ariaLabel="Beschreibung"
+                onCommit={(doc, plain) => onUpdate({ description: plain, description_doc: doc })}
             />
         </div>
     );

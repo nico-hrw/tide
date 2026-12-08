@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useEffect, useRef } from 'react';
-import { useEditor, ReactNodeViewRenderer } from '@tiptap/react';
+import { useEditor, ReactNodeViewRenderer, type Editor } from '@tiptap/react';
 import { mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { Bold as TiptapBold } from '@tiptap/extension-bold';
@@ -41,6 +41,8 @@ import { VariablesBlock } from '../extensions/VariablesBlock';
 import { FormulaSuggestion } from '../extensions/FormulaSuggestionPlugin';
 import { scopeForDoc } from '../extensions/variablesScope';
 import { ReferenceMark } from '../extensions/ReferenceMark';
+import { InlineDropdown, openDropdownMenu } from '../extensions/InlineDropdown';
+import { getDropdownRegistry } from '@/lib/dropdownRegistryInstance';
 import { ReferenceScannerMode, ReferenceAutopilotMode } from '../extensions/ReferenceModes';
 import { PencilInkExtension, InkStroke, getEditorInkStrokes } from '../extensions/PencilInkExtension';
 import Collaboration from '@tiptap/extension-collaboration';
@@ -293,7 +295,7 @@ export function useTipTapConfig({
                 getActiveNoteId: () => activeTabIdRef.current ?? null,
             }),
             Placeholder.configure({ placeholder: () => PLACELHODER_QUOTES[Math.floor(Math.random() * PLACELHODER_QUOTES.length)] }),
-            ReferenceMark, PencilInkExtension,
+            ReferenceMark, PencilInkExtension, InlineDropdown,
         ];
 
         // Universal collaboration: only register when provider, ydoc AND isSynced
@@ -357,7 +359,7 @@ export function useTipTapConfig({
     const canEdit = editable && livePermission !== 'view';
     canEditRef.current = canEdit;
 
-    const editor = useEditor({
+    const editor: Editor | null = useEditor({
         extensions,
         content: ydoc ? undefined : ((cleanInitial && !isDocEmpty(cleanInitial)) ? cleanInitial : undefined),
         editable: canEdit,
@@ -531,6 +533,12 @@ export function useTipTapConfig({
                 return (!moved && !!event.dataTransfer?.files?.length);
             },
             handleDOMEvents: {
+                contextmenu: (_view, event): boolean => {
+                    const e = event as MouseEvent;
+                    if (!canEditRef.current || !editor || editor.isDestroyed) return false;
+                    // Only takes over the right click when the user has dropdowns; otherwise the browser menu stays.
+                    return openDropdownMenu(editor, e.clientX, e.clientY) ? (e.preventDefault(), true) : false;
+                },
                 dragover: (view, event) => {
                     const e = event as DragEvent;
                     if (e.dataTransfer?.types.includes('tide/calendar-event') || e.dataTransfer?.types.includes('tide/collector-text')) {
@@ -704,6 +712,7 @@ export function useTipTapConfig({
 
     useEffect(() => {
         void getVariableRegistry().ensureLoaded();
+        void getDropdownRegistry().ensureLoaded();
     }, []);
 
     useEffect(() => {

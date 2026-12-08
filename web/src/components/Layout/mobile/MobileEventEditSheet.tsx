@@ -6,7 +6,8 @@ import { X, Trash2, Ban } from 'lucide-react';
 import { format } from 'date-fns';
 import { CALENDAR_CATEGORIES, resolveCategory } from '@/lib/calendarColors';
 import { paletteFor } from './eventPalette';
-import { EventMentionField } from '@/components/Calendar/EventMentionField';
+import { RichDescriptionField } from '@/components/Editor/RichDescriptionField';
+import { isRichDocEmpty, parseRichDoc, type RichDoc } from '@/lib/richDescription';
 import { EventPrivateToggle } from '@/components/Calendar/EventPrivateToggle';
 import { createMentionSession, discardMentionSession } from '@/lib/eventMentionShare';
 
@@ -29,6 +30,7 @@ export interface MobileEditEventSheetProps {
     end?: Date | string;
     color?: string;
     description?: string;
+    description_doc?: unknown;
     parent_id?: string | null;
     groupIds?: string[];
     recurrence?: Freq;
@@ -50,6 +52,7 @@ export interface MobileEditEventSheetProps {
       title: string;
       color: string;
       description?: string;
+      description_doc?: unknown;
       parent_id?: string | null;
       groupIds?: string[];
       recurrence?: Freq;
@@ -122,6 +125,7 @@ export const MobileEditEventSheet = ({
   const [endTime, setEndTime] = useState(() => hm(initialEnd));
   const [allDay, setAllDay] = useState(false);
   const [description, setDescription] = useState(event.description || '');
+  const [richDoc, setRichDoc] = useState<RichDoc | null>(() => parseRichDoc(event.description_doc));
   const [groupId, setGroupId] = useState<string>(event.groupIds?.[0] || event.parent_id || '');
   const [freq, setFreq] = useState<Freq>(rec.freq);
   const [every, setEvery] = useState<number>(rec.interval);
@@ -168,7 +172,9 @@ export const MobileEditEventSheet = ({
     onSave(event.id, start, end, {
       title: cleanTitle,
       color: color || pal.bg,
-      description: description.trim() || undefined,
+      // Empty strings clear the stored value (undefined would keep the old one).
+      description: description.trim(),
+      description_doc: richDoc && !isRichDocEmpty(richDoc) ? richDoc : null,
       parent_id: groupId || null,
       groupIds: groupId ? [groupId] : [],
       recurrence: freq,
@@ -325,17 +331,16 @@ export const MobileEditEventSheet = ({
 
           <div className="mt-4">
             <div className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-t2-ink-3">Notiz</div>
-            <EventMentionField
+            <RichDescriptionField
               key={event.id}
-              eventId={isDraft ? '' : event.id}
-              value={description}
-              onChange={setDescription}
-              isPrivate={isPrivate}
-              toastZIndex={200}
-              session={mentionSession}
-              rows={3}
+              initial={parseRichDoc(event.description_doc)}
+              fallbackText={event.description ?? ''}
+              placeholder="Notiz"
               ariaLabel="Notiz"
-              className="w-full resize-none bg-transparent text-[14.5px] text-t2-ink-2 outline-none border-b border-t2-line-soft py-2"
+              editable
+              onCommit={() => undefined}
+              onChange={(doc, plain) => { setRichDoc(doc); setDescription(plain); }}
+              mentions={{ eventId: isDraft ? '' : event.id, isPrivate, session: mentionSession, toastZIndex: 200 }}
             />
           </div>
 

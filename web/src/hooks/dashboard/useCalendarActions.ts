@@ -23,6 +23,8 @@ export interface CalendarEventExtraMeta {
     safe?: string;
     linkedSafes?: string[];
     description?: string;
+    /** Rich-text description as TipTap JSON; `description` holds its plain-text mirror. */
+    description_doc?: unknown;
     color?: string;
     effect?: string;
     parent_id?: string | null;
@@ -87,7 +89,7 @@ interface WindowWithTideSave {
 }
 
 const FALLBACK_META_KEYS = [
-    "title", "description", "allDay", "isGroup", "effect", "is_cancelled", "exdates", "removed_dates",
+    "title", "description", "description_doc", "allDay", "isGroup", "effect", "is_cancelled", "exdates", "removed_dates",
     "is_completed", "completed_dates", "is_task", "shading", "linkedTaskId", "tags", "is_important", "groupIds", "private",
     "safe", "linkedSafes",
 ] as const;
@@ -460,7 +462,7 @@ export function useCalendarActions({
                 // On a conflict these keys win over the fresh server state; the rest is taken from the server.
                 // title/description travel in the re-encrypted content, crypto keys belong to the new DEK.
                 const ownKeys = [
-                    ...Object.keys(effectiveUpdates), "title", "description",
+                    ...Object.keys(effectiveUpdates), "title", "description", "description_doc",
                     ...Object.keys(body.metadata as Record<string, unknown>).filter((k) => !(k in meta)),
                     ...(meta.linkedTaskId ? ["recurrence_rule"] : []),
                 ];

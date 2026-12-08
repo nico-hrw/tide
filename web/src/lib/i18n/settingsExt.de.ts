@@ -23,6 +23,10 @@ export const settingsExtDe = {
     'ext.active': 'Erweiterung aktiv',
     'ext.activeDesc': 'Ausgeschaltet werden die Funktion und ihre Optionen ausgeblendet. Daten bleiben erhalten.',
 
+    'ext.dropdowns.title': 'Dropdowns',
+    'ext.dropdowns.desc': 'Eigene Auswahllisten mit Farben, die du in Notizen einfügen kannst.',
+    'ext.dropdowns.off': 'Dropdowns werden in Notizen nicht mehr angeboten. Eingefügte Dropdowns zeigen nur noch ihren Text.',
+    'ext.dropdowns.lead': 'Auswahllisten anlegen und in Notizen per Rechtsklick einfügen.',
     'ext.todos.title': 'Todos & Tasks',
     'ext.todos.desc': 'Aufgaben mit Fälligkeiten, Wiederholungen und Kalender-Sync.',
     'ext.todos.off': 'Die Todo-Ansicht und Aufgaben im Kalender werden ausgeblendet. Alle Aufgaben bleiben gespeichert.',

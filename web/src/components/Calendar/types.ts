@@ -10,6 +10,8 @@ export interface CalendarEvent {
     start: string;
     end: string;
     description?: string;
+    /** Rich-text description (TipTap JSON). Absent on older entries, which only have `description`. */
+    description_doc?: unknown;
     parent_id?: string | null;
     groupIds?: string[];
     color?: string;
