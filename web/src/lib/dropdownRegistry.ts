@@ -1,15 +1,15 @@
-/** One selectable option of a dropdown. */
+/** One selectable option of a dropdown. Each option has its own color. */
 export interface DropdownOption {
     id: string;
     label: string;
+    /** Hex color of the inline chip while this option is selected. */
+    color: string;
 }
 
 /** A user-defined dropdown kept in the central registry. Inline nodes reference it by `id`. */
 export interface DropdownDef {
     id: string;
     name: string;
-    /** Hex color of the inline chip. */
-    color: string;
     options: DropdownOption[];
 }
 
@@ -19,23 +19,64 @@ export interface DropdownStorage {
     save(defs: DropdownDef[]): Promise<void>;
 }
 
+/** Colors handed out to new options in turn. */
+export const DROPDOWN_PALETTE = ['#E6F1FB', '#EAF3DE', '#FAEEDA', '#FBEAF0', '#EEEDFE', '#FCEBEB', '#E1F5EE', '#F1EFE8'];
+export const FALLBACK_COLOR = DROPDOWN_PALETTE[0];
+
 const HEX = /^#[0-9a-fA-F]{6}$/;
+
+export function isHexColor(value: unknown): value is string {
+    return typeof value === 'string' && HEX.test(value);
+}
 
 /** Accepts only well-formed entries so a damaged file cannot inject arbitrary values into the editor. */
 export function isDropdownDef(v: unknown): v is DropdownDef {
     if (!v || typeof v !== 'object') return false;
     const d = v as Partial<DropdownDef>;
     if (typeof d.id !== 'string' || typeof d.name !== 'string') return false;
-    if (typeof d.color !== 'string' || !HEX.test(d.color)) return false;
     if (!Array.isArray(d.options)) return false;
     return d.options.every(
-        (o) => !!o && typeof o === 'object' && typeof (o as DropdownOption).id === 'string' && typeof (o as DropdownOption).label === 'string',
+        (o) => !!o && typeof o === 'object'
+            && typeof (o as DropdownOption).id === 'string'
+            && typeof (o as DropdownOption).label === 'string'
+            && isHexColor((o as DropdownOption).color),
     );
+}
+
+/**
+ * Reads one stored entry. Older entries had a single color on the dropdown itself; it becomes the color of every
+ * option that has none, so nothing already saved changes its look.
+ */
+function normalizeDropdownDef(v: unknown): DropdownDef | null {
+    if (!v || typeof v !== 'object') return null;
+    const legacy = v as { color?: unknown; options?: unknown };
+    if (!Array.isArray(legacy.options)) return null;
+    const options = legacy.options.map((o) => {
+        if (!o || typeof o !== 'object') return o;
+        const opt = o as Partial<DropdownOption>;
+        return isHexColor(opt.color) ? opt : { ...opt, color: isHexColor(legacy.color) ? legacy.color : FALLBACK_COLOR };
+    });
+    const def = { id: (v as { id?: unknown }).id, name: (v as { name?: unknown }).name, options };
+    return isDropdownDef(def) ? def : null;
 }
 
 export function parseDropdownDefs(raw: unknown): DropdownDef[] {
     if (!Array.isArray(raw)) return [];
-    return raw.filter(isDropdownDef);
+    return raw.map(normalizeDropdownDef).filter((d): d is DropdownDef => d !== null);
+}
+
+export function newDropdownId(): string {
+    return globalThis.crypto.randomUUID();
+}
+
+/** A new option with the next palette color. */
+export function newOption(index: number): DropdownOption {
+    return { id: newDropdownId(), label: `Option ${index}`, color: DROPDOWN_PALETTE[(index - 1) % DROPDOWN_PALETTE.length] };
+}
+
+/** A fresh dropdown with one option, used as the starting point of every editor. */
+export function newDropdownDraft(): DropdownDef {
+    return { id: newDropdownId(), name: 'Neues Dropdown', options: [newOption(1)] };
 }
 
 /**
@@ -64,9 +105,10 @@ export class DropdownRegistry {
         return () => { this.listeners.delete(cb); };
     }
 
+    /** Loads once; after a failed load the next call tries again. */
     async ensureLoaded(): Promise<void> {
         if (this.loaded) return;
-        this.defs = await this.storage.load();
+        this.defs = parseDropdownDefs(await this.storage.load());
         this.loaded = true;
         this.emit();
     }
@@ -84,7 +126,7 @@ export class DropdownRegistry {
         const run = this.chain.then(async () => {
             await this.ensureLoaded();
             // Reload before writing so changes from another device are kept.
-            const fresh = await this.storage.load();
+            const fresh = parseDropdownDefs(await this.storage.load());
             const next = fn(fresh);
             await this.storage.save(next);
             this.defs = next;
@@ -97,8 +139,4 @@ export class DropdownRegistry {
     private emit(): void {
         this.listeners.forEach((cb) => cb());
     }
-}
-
-export function newDropdownId(): string {
-    return globalThis.crypto.randomUUID();
 }

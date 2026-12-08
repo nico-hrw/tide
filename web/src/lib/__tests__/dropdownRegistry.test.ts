@@ -4,30 +4,33 @@ import { DropdownRegistry, isDropdownDef, parseDropdownDefs, type DropdownDef, t
 const status: DropdownDef = {
   id: 'd1',
   name: 'Status',
-  color: '#EAF3DE',
-  options: [{ id: 'o1', label: 'Offen' }, { id: 'o2', label: 'In Arbeit' }],
+  options: [
+    { id: 'o1', label: 'Offen', color: '#EAF3DE' },
+    { id: 'o2', label: 'In Arbeit', color: '#FAEEDA' },
+  ],
 };
 
-function fakeStorage(initial: DropdownDef[] = []) {
-  const state = { remote: initial, loads: 0, saves: 0 };
+function fakeStorage(initial: unknown[] = []) {
+  const state = { remote: initial as DropdownDef[], loads: 0, saves: 0 };
   const storage: DropdownStorage = {
-    load: async () => { state.loads++; return structuredClone(state.remote); },
+    load: async () => { state.loads++; return structuredClone(state.remote) as DropdownDef[]; },
     save: async (defs) => { state.saves++; state.remote = structuredClone(defs); },
   };
   return { state, storage };
 }
 
 describe('isDropdownDef / parseDropdownDefs', () => {
-  it('accepts a well-formed dropdown', () => {
+  it('accepts a well-formed dropdown with a color per option', () => {
     expect(isDropdownDef(status)).toBe(true);
   });
 
-  it('rejects a color that is not a 6-digit hex value', () => {
-    expect(isDropdownDef({ ...status, color: 'red; background:url(x)' })).toBe(false);
+  it('rejects an option color that is not a 6-digit hex value', () => {
+    const bad = { ...status, options: [{ id: 'o1', label: 'x', color: 'red; background:url(x)' }] };
+    expect(isDropdownDef(bad)).toBe(false);
   });
 
   it('rejects options without string id and label', () => {
-    expect(isDropdownDef({ ...status, options: [{ id: 1, label: 'x' }] })).toBe(false);
+    expect(isDropdownDef({ ...status, options: [{ id: 1, label: 'x', color: '#EAF3DE' }] })).toBe(false);
   });
 
   it('drops damaged entries and keeps valid ones', () => {
@@ -36,6 +39,18 @@ describe('isDropdownDef / parseDropdownDefs', () => {
 
   it('returns an empty list for non-array input', () => {
     expect(parseDropdownDefs({ id: 'x' })).toEqual([]);
+  });
+
+  it('takes the old single color of a dropdown over to every option without one', () => {
+    const legacy = { id: 'd9', name: 'Alt', color: '#FBEAF0', options: [{ id: 'a', label: 'Eins' }, { id: 'b', label: 'Zwei' }] };
+    expect(parseDropdownDefs([legacy])).toEqual([{
+      id: 'd9',
+      name: 'Alt',
+      options: [
+        { id: 'a', label: 'Eins', color: '#FBEAF0' },
+        { id: 'b', label: 'Zwei', color: '#FBEAF0' },
+      ],
+    }]);
   });
 });
 
@@ -48,6 +63,19 @@ describe('DropdownRegistry', () => {
     await reg.ensureLoaded();
     expect(state.loads).toBe(1);
     expect(reg.get('d1')?.name).toBe('Status');
+  });
+
+  it('retries the load after a failure', async () => {
+    let fail = true;
+    const storage: DropdownStorage = {
+      load: async () => { if (fail) throw new Error('502'); return [status]; },
+      save: async () => undefined,
+    };
+    const reg = new DropdownRegistry(storage);
+    await expect(reg.ensureLoaded()).rejects.toThrow('502');
+    fail = false;
+    await reg.ensureLoaded();
+    expect(reg.get('d1')).toBeDefined();
   });
 
   it('notifies subscribers after an upsert and saves the whole list', async () => {
