@@ -60,6 +60,9 @@ type UpdateExternalEventRequest struct {
 	IsCancelled    *bool     `json:"is_cancelled"`
 	IsImportant    *bool     `json:"is_important"`
 	Effect         *string   `json:"effect"`
+	// Safe (or its alias Workspace) moves the event to another workspace.
+	Safe      *string `json:"safe"`
+	Workspace *string `json:"workspace"`
 }
 
 func (h *ExternalHandler) ListEvents(w http.ResponseWriter, r *http.Request) {
@@ -298,6 +301,18 @@ func (h *ExternalHandler) UpdateEvent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	applyEventMetaUpdates(metaMap, &req)
+	// Workspace move: same scope check as on create. Without the field the event keeps its workspace.
+	if target := req.Safe; target != nil || req.Workspace != nil {
+		if target == nil {
+			target = req.Workspace
+		}
+		safe := normSafeName(*target)
+		if scopedSafes, _ := extractScopes(r); len(scopedSafes) > 0 && !safeInList(safe, scopedSafes) {
+			writeExternalError(w, http.StatusForbidden, "Forbidden", "Requested workspace does not match scoped token workspace")
+			return
+		}
+		metaMap["safe"] = safe
+	}
 	if !h.syncEventParentAndGroups(w, r.Context(), userID, file, metaMap, &req) {
 		return
 	}
