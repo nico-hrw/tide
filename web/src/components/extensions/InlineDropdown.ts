@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { Node, mergeAttributes } from '@tiptap/core';
 import type { Editor } from '@tiptap/core';
 import type { Node as PmNode } from '@tiptap/pm/model';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { getDropdownRegistry } from '@/lib/dropdownRegistryInstance';
 import { FALLBACK_COLOR, inkOn, isHexColor, type DropdownDef, type DropdownOption } from '@/lib/dropdownRegistry';
 import { DropdownMenu } from './DropdownMenu';
@@ -34,7 +35,67 @@ export const InlineDropdown = Node.create({
     group: 'inline',
     inline: true,
     atom: true,
-    selectable: true,
+    selectable: false,
+    addKeyboardShortcuts() {
+        return {
+            ArrowRight: () => {
+                const { selection, doc } = this.editor.state;
+                if (selection instanceof NodeSelection && selection.node.type.name === this.name) {
+                    this.editor.view.dispatch(
+                        this.editor.state.tr.setSelection(TextSelection.create(doc, selection.to)),
+                    );
+                    return true;
+                }
+                if (selection instanceof TextSelection && selection.empty) {
+                    const after = selection.$from.nodeAfter;
+                    if (after?.type.name === this.name) {
+                        this.editor.view.dispatch(
+                            this.editor.state.tr.setSelection(
+                                TextSelection.create(doc, selection.$from.pos + after.nodeSize),
+                            ),
+                        );
+                        return true;
+                    }
+                }
+                return false;
+            },
+            ArrowLeft: () => {
+                const { selection, doc } = this.editor.state;
+                if (selection instanceof NodeSelection && selection.node.type.name === this.name) {
+                    this.editor.view.dispatch(
+                        this.editor.state.tr.setSelection(TextSelection.create(doc, selection.from)),
+                    );
+                    return true;
+                }
+                if (selection instanceof TextSelection && selection.empty) {
+                    const before = selection.$from.nodeBefore;
+                    if (before?.type.name === this.name) {
+                        this.editor.view.dispatch(
+                            this.editor.state.tr.setSelection(
+                                TextSelection.create(doc, selection.$from.pos - before.nodeSize),
+                            ),
+                        );
+                        return true;
+                    }
+                }
+                return false;
+            },
+            Backspace: () => {
+                const { selection } = this.editor.state;
+                if (selection instanceof TextSelection && selection.empty) {
+                    const before = selection.$from.nodeBefore;
+                    if (before?.type.name === this.name) {
+                        const from = selection.$from.pos - before.nodeSize;
+                        this.editor.view.dispatch(
+                            this.editor.state.tr.delete(from, selection.$from.pos),
+                        );
+                        return true;
+                    }
+                }
+                return false;
+            },
+        };
+    },
     addAttributes() {
         return {
             dropdownId: { default: null, parseHTML: (el) => el.getAttribute('data-dropdown-id') },

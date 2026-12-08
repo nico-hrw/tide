@@ -4,6 +4,7 @@ import { Editor } from '@tiptap/core';
 import Document from '@tiptap/extension-document';
 import Paragraph from '@tiptap/extension-paragraph';
 import Text from '@tiptap/extension-text';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { DropdownRegistry, type DropdownDef, type DropdownStorage } from '@/lib/dropdownRegistry';
 import { InlineDropdown, insertInlineDropdown, openDropdownMenu } from '../InlineDropdown';
 
@@ -106,5 +107,67 @@ describe('right-click menu', () => {
     await act(async () => { buttonWith('Einfügen')?.click(); });
     expect(buttonWith('Neues Dropdown')).toBeDefined();
     expect(document.querySelector('[role=menu]')?.textContent).toContain('Noch keine Dropdowns');
+  });
+});
+
+function pressKey(editor: Editor, key: string) {
+  editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+}
+
+describe('InlineDropdown arrow navigation', () => {
+  it('moves cursor past the chip on ArrowRight as an empty TextSelection', () => {
+    const editor = makeEditor('AB');
+    editor.commands.setTextSelection(2); // between A and B
+    insertInlineDropdown(editor, status);
+    // Chip is at pos 2..3 (nodeSize 1)
+    editor.commands.setTextSelection(2);
+    pressKey(editor, 'ArrowRight');
+
+    const { selection } = editor.state;
+    expect(selection).toBeInstanceOf(TextSelection);
+    expect(selection).not.toBeInstanceOf(NodeSelection);
+    expect(selection.empty).toBe(true);
+    expect(selection.from).toBe(3);
+  });
+
+  it('moves cursor before the chip on ArrowLeft as an empty TextSelection', () => {
+    const editor = makeEditor('AB');
+    editor.commands.setTextSelection(2);
+    insertInlineDropdown(editor, status);
+    editor.commands.setTextSelection(3);
+    pressKey(editor, 'ArrowLeft');
+
+    const { selection } = editor.state;
+    expect(selection).toBeInstanceOf(TextSelection);
+    expect(selection).not.toBeInstanceOf(NodeSelection);
+    expect(selection.empty).toBe(true);
+    expect(selection.from).toBe(2);
+  });
+
+  it('skips consecutive inlineDropdown nodes one-by-one', () => {
+    const editor = makeEditor('AB');
+    editor.commands.setTextSelection(2);
+    insertInlineDropdown(editor, status);
+    insertInlineDropdown(editor, status);
+    // Chips at 2..3 and 3..4
+    editor.commands.setTextSelection(2);
+    pressKey(editor, 'ArrowRight');
+    expect(editor.state.selection.from).toBe(3);
+    pressKey(editor, 'ArrowRight');
+    expect(editor.state.selection.from).toBe(4);
+    pressKey(editor, 'ArrowLeft');
+    expect(editor.state.selection.from).toBe(3);
+    pressKey(editor, 'ArrowLeft');
+    expect(editor.state.selection.from).toBe(2);
+  });
+
+  it('still deletes the chip on Backspace when cursor is right after it', () => {
+    const editor = makeEditor('AB');
+    editor.commands.setTextSelection(2);
+    insertInlineDropdown(editor, status);
+    expect(chips(editor)).toHaveLength(1);
+    editor.commands.setTextSelection(3);
+    pressKey(editor, 'Backspace');
+    expect(chips(editor)).toHaveLength(0);
   });
 });
