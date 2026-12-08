@@ -752,6 +752,8 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
                                                         isLoading={isBackupLoading}
                                                         error={backupError}
                                                         rawPlainText={getPlainTextFromJSON(effectiveCurrentContent)}
+                                                        selectedContent={selectedContent}
+                                                        currentContent={effectiveCurrentContent}
                                                     />
                                                 </div>
                                             )}

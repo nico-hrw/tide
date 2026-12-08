@@ -1,9 +1,13 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import type { JSONContent } from '@tiptap/core';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { DiffChange, computeDiffStats } from '@/lib/diff';
+import { buildRichDiffDoc, isRichTipTapDoc } from '@/lib/richDiff';
 import { NoteBackupPoint } from '@/hooks/useNoteBackups';
+import { getCleanDocContent, isDocEmpty } from './editorUtils';
+import NoteVersionRichView from './NoteVersionRichView';
 
 export interface NoteVersionDiffViewProps {
     point: NoteBackupPoint | null;
@@ -11,6 +15,8 @@ export interface NoteVersionDiffViewProps {
     isLoading?: boolean;
     error?: string | null;
     rawPlainText?: string;
+    selectedContent?: JSONContent | Record<string, unknown> | null;
+    currentContent?: JSONContent | Record<string, unknown> | null;
 }
 
 function renderHighlightedChange(change: DiffChange, keyPrefix: number): React.ReactNode {
@@ -82,6 +88,8 @@ export const NoteVersionDiffView: React.FC<NoteVersionDiffViewProps> = ({
     isLoading = false,
     error = null,
     rawPlainText,
+    selectedContent,
+    currentContent,
 }) => {
     const [viewMode, setViewMode] = useState<'diff' | 'snapshot'>('diff');
 
@@ -89,6 +97,20 @@ export const NoteVersionDiffView: React.FC<NoteVersionDiffViewProps> = ({
     const snapshotText = useMemo(
         () => diffChanges.filter((c) => c.type !== 'added').map((c) => c.text).join(''),
         [diffChanges]
+    );
+    const cleanSelected = useMemo(
+        () => (selectedContent ? (getCleanDocContent(selectedContent) as unknown) : null),
+        [selectedContent]
+    );
+    const cleanCurrent = useMemo(
+        () => (currentContent ? (getCleanDocContent(currentContent) as unknown) : null),
+        [currentContent]
+    );
+    const hasRichSelected = isRichTipTapDoc(cleanSelected);
+    const hasRichCurrent = isRichTipTapDoc(cleanCurrent);
+    const richDiffDoc = useMemo(
+        () => (hasRichSelected && hasRichCurrent ? buildRichDiffDoc(cleanSelected, cleanCurrent) : null),
+        [hasRichSelected, hasRichCurrent, cleanSelected, cleanCurrent]
     );
 
     // 1. Loading state
@@ -122,6 +144,20 @@ export const NoteVersionDiffView: React.FC<NoteVersionDiffViewProps> = ({
 
     // 3. Current Live View
     if (isCurrent) {
+        if (hasRichCurrent) {
+            return (
+                <div className="w-full">
+                    {isDocEmpty(cleanCurrent) ? (
+                        <div className="text-sm italic text-t2-ink-3 py-6 text-center select-none">
+                            Diese Version ist leer.
+                        </div>
+                    ) : (
+                        <NoteVersionRichView content={cleanCurrent} />
+                    )}
+                </div>
+            );
+        }
+
         const liveText = rawPlainText ?? diffChanges.map((c) => (c.type !== 'removed' ? c.text : '')).join('');
         const isEmpty = !liveText || liveText.length === 0;
 
@@ -211,7 +247,15 @@ export const NoteVersionDiffView: React.FC<NoteVersionDiffViewProps> = ({
             </div>
 
             {viewMode === 'snapshot' ? (
-                isSnapshotEmpty ? (
+                hasRichSelected ? (
+                    isDocEmpty(cleanSelected) ? (
+                        <div className="text-sm italic text-t2-ink-3 py-6 text-center select-none">
+                            Diese Version ist leer.
+                        </div>
+                    ) : (
+                        <NoteVersionRichView content={cleanSelected} />
+                    )
+                ) : isSnapshotEmpty ? (
                     <div className="text-sm italic text-t2-ink-3 py-6 text-center select-none">
                         Diese Version ist leer.
                     </div>
@@ -219,6 +263,14 @@ export const NoteVersionDiffView: React.FC<NoteVersionDiffViewProps> = ({
                     <div className="w-full max-w-none prose prose-sm sm:prose-base dark:prose-invert font-sans leading-relaxed whitespace-pre-wrap select-text text-t2-ink">
                         {snapshotText}
                     </div>
+                )
+            ) : richDiffDoc ? (
+                isDocEmpty(richDiffDoc) ? (
+                    <div className="text-sm italic text-t2-ink-3 py-6 text-center select-none">
+                        Diese Version ist leer.
+                    </div>
+                ) : (
+                    <NoteVersionRichView content={richDiffDoc} />
                 )
             ) : isCompletelyEmpty ? (
                 <div className="text-sm italic text-t2-ink-3 py-6 text-center select-none">
