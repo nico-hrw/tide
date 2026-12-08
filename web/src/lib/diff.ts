@@ -17,7 +17,7 @@ export interface DiffStats {
     hasChanges: boolean;
 }
 
-interface RawDiffOp<T> { type: 'added' | 'removed' | 'equal'; value: T; }
+export interface RawDiffOp<T> { type: 'added' | 'removed' | 'equal'; value: T; }
 interface CharSegment { kind: 'equal' | 'edit'; text: string; removed: string; added: string; }
 interface TipTapNodeLike {
     type?: string;
@@ -41,7 +41,7 @@ const BLANK_LINE_START_RE = /^\r?\n\r?\n/;
 const SENTENCE_END_RE = /[.!?]$/;
 
 /** Bounded Myers diff engine with O(min(N,M)) prefix/suffix trim and graceful fallback. */
-function myersDiff<T>(a: T[], b: T[], maxD = 2000): RawDiffOp<T>[] {
+export function myersDiff<T>(a: T[], b: T[], maxD = 2000): RawDiffOp<T>[] {
     const aLen = a.length;
     const bLen = b.length;
     let prefix = 0;
