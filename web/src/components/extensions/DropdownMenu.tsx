@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { getDropdownRegistry } from '@/lib/dropdownRegistryInstance';
 import { newDropdownDraft, type DropdownDef } from '@/lib/dropdownRegistry';
 import { DropdownEditor } from './DropdownEditor';
+import { POPUP_PANEL } from './popupHost';
 
 type View =
     | { kind: 'root' }
@@ -22,15 +23,13 @@ interface Props {
 }
 
 const panelStyle = (x: number, y: number): React.CSSProperties => ({
-    position: 'fixed', top: y, left: x, zIndex: 1000, minWidth: 220, maxWidth: 320,
-    background: 'var(--surface-popover)', border: '0.5px solid var(--border)', borderRadius: 8,
-    boxShadow: 'var(--shadow-popover)', padding: 4, fontSize: 13, color: 'var(--text-primary)',
-});
+    ...POPUP_PANEL, left: x, top: y, minWidth: 220, maxWidth: 320, animation: 'tideDropdownIn 140ms ease-out',
+} as React.CSSProperties);
 
 const itemStyle: React.CSSProperties = {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
     padding: '6px 8px', borderRadius: 6, cursor: 'pointer', width: '100%', background: 'none', border: 'none',
-    color: 'var(--text-primary)', textAlign: 'left', font: 'inherit',
+    color: 'var(--t2-ink)', textAlign: 'left', font: 'inherit',
 };
 
 /**
@@ -71,13 +70,13 @@ export function DropdownMenu({ x, y, hasSelection, startMode, onApply, onClose }
 
             {view.kind === 'pick' && (
                 <>
-                    <button type="button" style={{ ...itemStyle, color: 'var(--text-secondary)' }} onMouseDown={keepSelection}
+                    <button type="button" style={{ ...itemStyle, color: 'var(--t2-ink-2)' }} onMouseDown={keepSelection}
                         onClick={() => setView({ kind: 'root' })}>
                         <span>‹ Dropdown {verb(view.mode)}</span>
                     </button>
-                    {loadError && <p role="alert" style={{ padding: '6px 8px', color: 'var(--text-danger)' }}>Dropdowns konnten nicht geladen werden.</p>}
+                    {loadError && <p role="alert" style={{ padding: '6px 8px', color: '#B42318' }}>Dropdowns konnten nicht geladen werden.</p>}
                     {!loadError && defs.length === 0 && (
-                        <p style={{ padding: '6px 8px', color: 'var(--text-secondary)' }}>Noch keine Dropdowns angelegt.</p>
+                        <p style={{ padding: '6px 8px', color: 'var(--t2-ink-2)' }}>Noch keine Dropdowns angelegt.</p>
                     )}
                     {defs.map((def) => (
                         <button key={def.id} type="button" role="menuitem" style={itemStyle} onMouseDown={keepSelection}
@@ -90,7 +89,7 @@ export function DropdownMenu({ x, y, hasSelection, startMode, onApply, onClose }
                             </span>
                         </button>
                     ))}
-                    <button type="button" role="menuitem" style={{ ...itemStyle, borderTop: '0.5px solid var(--border)' }}
+                    <button type="button" role="menuitem" style={{ ...itemStyle, borderTop: '0.5px solid var(--t2-line)' }}
                         onMouseDown={keepSelection} onClick={() => setView({ kind: 'create', mode: view.mode })}>
                         <span>Neues Dropdown…</span>
                     </button>

@@ -41,6 +41,15 @@ export function isHexColor(value: unknown): value is string {
     return typeof value === 'string' && HEX.test(value);
 }
 
+/** Dark or white text, whichever reads better on the given background color. */
+export function inkOn(color: string): string {
+    const c = isHexColor(color) ? color : FALLBACK_COLOR;
+    const r = parseInt(c.slice(1, 3), 16);
+    const g = parseInt(c.slice(3, 5), 16);
+    const b = parseInt(c.slice(5, 7), 16);
+    return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#0E0E10' : '#FFFFFF';
+}
+
 /** Accepts only well-formed entries so a damaged file cannot inject arbitrary values into the editor. */
 export function isDropdownDef(v: unknown): v is DropdownDef {
     if (!v || typeof v !== 'object') return false;

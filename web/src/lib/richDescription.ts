@@ -40,6 +40,8 @@ export function richDocToPlainText(doc: RichDoc | null | undefined): string {
     const walk = (node: RichNode): string => {
         if (node.type === 'text') return node.text ?? '';
         if (node.type === 'eventMention') return mentionToken(String(node.attrs?.id ?? ''), String(node.attrs?.label ?? ''));
+        // A dropdown chip is an atom: its text is the label. Older chips kept the text as a child instead.
+        if (node.type === 'inlineDropdown' && node.attrs?.label) return String(node.attrs.label);
         return (node.content ?? []).map(walk).join('');
     };
     for (const block of doc.content) {

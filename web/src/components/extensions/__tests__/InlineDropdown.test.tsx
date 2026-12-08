@@ -47,7 +47,7 @@ const chips = (editor: Editor) => {
   const out: { text: string; color: string; dropdownId: string | null; optionId: string | null }[] = [];
   editor.state.doc.descendants((node) => {
     if (node.type.name === 'inlineDropdown') {
-      out.push({ text: node.textContent, color: node.attrs.color, dropdownId: node.attrs.dropdownId, optionId: node.attrs.optionId });
+      out.push({ text: node.attrs.label, color: node.attrs.color, dropdownId: node.attrs.dropdownId, optionId: node.attrs.optionId });
     }
   });
   return out;

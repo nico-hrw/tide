@@ -53,7 +53,7 @@ const CommandList = forwardRef((props: any, ref) => {
     }));
 
     return (
-        <div className="flex flex-col p-1 w-[220px] bg-t2-surface  backdrop-blur-md border border-t2-line  shadow-lg rounded-xl overflow-hidden text-sm z-[9999]">
+        <div className="flex flex-col p-1 w-[220px] bg-t2-surface  backdrop-blur-md border border-t2-line  shadow-lg rounded-xl overflow-hidden text-sm z-[9999]" style={{ background: 'var(--t2-surface)', color: 'var(--t2-ink)', opacity: 1 }}>
             {props.items.length ? (
                 props.items.map((item: any, index: number) => (
                     <button

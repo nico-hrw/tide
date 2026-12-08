@@ -29,6 +29,12 @@ describe('richDocToPlainText', () => {
     expect(richDocToPlainText(doc)).toBe('Status: In Arbeit');
   });
 
+  it('uses the label of an atomic dropdown chip', () => {
+    const chip = { type: 'inlineDropdown', attrs: { dropdownId: 'd1', optionId: 'o1', color: '#EAF3DE', label: 'Erledigt' } };
+    const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Stand: ' }, chip]}] } as RichDoc;
+    expect(richDocToPlainText(doc)).toBe('Stand: Erledigt');
+  });
+
   it('returns an empty string for missing or empty documents', () => {
     expect(richDocToPlainText(null)).toBe('');
     expect(richDocToPlainText({ type: 'doc' })).toBe('');

@@ -5,11 +5,10 @@ import { getDropdownRegistry } from '@/lib/dropdownRegistryInstance';
 import { newDropdownDraft, type DropdownDef } from '@/lib/dropdownRegistry';
 import { DropdownEditor } from '@/components/extensions/DropdownEditor';
 
-/** Lists the user's dropdowns. Each one is edited with name, options and a color per option, saved explicitly. */
+/** Lists the user's dropdowns. Changes save automatically; "Neues Dropdown" adds one right away. */
 export function DropdownsConfig() {
     const registry = getDropdownRegistry();
     const [defs, setDefs] = useState<DropdownDef[]>(registry.definitions());
-    const [creating, setCreating] = useState<DropdownDef | null>(null);
     const [loadError, setLoadError] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -24,17 +23,17 @@ export function DropdownsConfig() {
         setError(null);
     };
 
+    const add = () => {
+        save(newDropdownDraft()).catch(() => setError('Speichern fehlgeschlagen. Bitte erneut versuchen.'));
+    };
+
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {loadError && <p role="alert" style={{ fontSize: 13, color: 'var(--text-danger)' }}>Dropdowns konnten nicht geladen werden.</p>}
-            {error && <p role="alert" style={{ fontSize: 13, color: 'var(--text-danger)' }}>{error}</p>}
+            {loadError && <p role="alert" style={{ fontSize: 13, color: '#B42318' }}>Dropdowns konnten nicht geladen werden.</p>}
+            {error && <p role="alert" style={{ fontSize: 13, color: '#B42318' }}>{error}</p>}
             {defs.map((def) => (
-                <div key={def.id} style={{ border: '0.5px solid var(--border)', borderRadius: 12, padding: '12px 16px', background: 'var(--surface-2)' }}>
-                    <DropdownEditor
-                        initial={def}
-                        submitLabel="Speichern"
-                        onSubmit={save}
-                    />
+                <div key={def.id} style={{ border: '0.5px solid var(--t2-line)', borderRadius: 12, padding: '12px 16px', background: 'var(--t2-sub)' }}>
+                    <DropdownEditor initial={def} autoSave onSubmit={save} />
                     <div style={{ marginTop: 8 }}>
                         <button
                             type="button"
@@ -45,21 +44,7 @@ export function DropdownsConfig() {
                     </div>
                 </div>
             ))}
-            {creating ? (
-                <div style={{ border: '0.5px solid var(--border)', borderRadius: 12, padding: '12px 16px', background: 'var(--surface-2)' }}>
-                    <DropdownEditor
-                        initial={creating}
-                        submitLabel="Anlegen"
-                        onCancel={() => setCreating(null)}
-                        onSubmit={async (def) => {
-                            await save(def);
-                            setCreating(null);
-                        }}
-                    />
-                </div>
-            ) : (
-                <button type="button" onClick={() => setCreating(newDropdownDraft())}>Neues Dropdown</button>
-            )}
+            <button type="button" onClick={add}>Neues Dropdown</button>
         </div>
     );
 }
