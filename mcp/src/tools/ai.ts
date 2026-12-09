@@ -62,6 +62,18 @@ export function registerAITools(server: McpServer, client: TideClient) {
           .object({
             subtitle: z.string().optional(),
             paragraphs: z.array(z.string()).optional(),
+            bubbles: z
+              .array(
+                z.object({
+                  kicker: z.string(),
+                  title: z.string(),
+                  subtitle: z.string().optional(),
+                  tone: z.enum(["hero", "indigo", "amber", "emerald", "rose", "neutral"]).optional(),
+                  kind: z.enum(["event", "todo", "note"]).optional(),
+                  id: z.string().optional(),
+                })
+              )
+              .optional(),
             sources: z
               .array(
                 z.object({
@@ -74,7 +86,7 @@ export function registerAITools(server: McpServer, client: TideClient) {
           })
           .passthrough()
           .optional()
-          .describe("Optional metadata: subtitle, rich prose paragraphs (==mark==, [[event:..]]), and sources dropdown"),
+          .describe("Optional metadata: subtitle, concise paragraphs, colored focus bubbles, and sources dropdown"),
       },
     },
     async (args) => runTool(() => client.post("/external/reports", args))

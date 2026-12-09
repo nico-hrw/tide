@@ -3,17 +3,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useDataStore } from "@/store/useDataStore";
+import { useAIStore } from "@/store/useAIStore";
 import { followActivityLink, type ActivityNavigationHandlers } from "@/lib/activity/navigate";
 import type { ActivityLink } from "@/lib/activity/types";
 import { ActivityFeed } from "./ActivityFeed";
-import { NextEventWidget, TasksWidget } from "./HomeWidgets";
-import { MorningBriefingWidget } from "./MorningBriefingWidget";
+import { HomeHero } from "./HomeHero";
 import { ProposalBatchReview } from "./ProposalBatchReview";
-import { useAIStore } from "@/store/useAIStore";
-import { fireConfetti } from "@/components/Layout/MobileHeaderWidgets";
-import {
-    dailySentence, formatLongDate, homeGreeting, summarizeEvents, summarizeTasks, type HomeEvent,
-} from "./homeSummary";
+import { summarizeEvents, summarizeTasks, type HomeEvent } from "./homeSummary";
 
 export interface HomePageProps {
     userName?: string;
@@ -21,9 +17,16 @@ export interface HomePageProps {
     navigation: ActivityNavigationHandlers;
 }
 
-/** Start page: greeting, current appointment, today's todos and the activity feed. */
+/** Start page: atmospheric header, integrated greeting + briefing, colored bubbles, AI reviews, and activity feed. */
 export default function HomePage({ userName, events, navigation }: HomePageProps) {
-    const { tasks, notes, activeSafes, enabledExtensions } = useDataStore(useShallow((s) => ({ tasks: s.tasks, notes: s.notes, activeSafes: s.activeSafes, enabledExtensions: s.enabledExtensions })));
+    const { tasks, notes, activeSafes, enabledExtensions } = useDataStore(
+        useShallow((s) => ({
+            tasks: s.tasks,
+            notes: s.notes,
+            activeSafes: s.activeSafes,
+            enabledExtensions: s.enabledExtensions,
+        })),
+    );
     const {
         batches,
         latestReport,
@@ -54,7 +57,6 @@ export default function HomePage({ userName, events, navigation }: HomePageProps
         void fetchLatestReport();
     }, [fetchProposals, fetchLatestReport]);
 
-    // The current appointment and "today" change while the page stays open.
     const [now, setNow] = useState(() => new Date());
     useEffect(() => {
         const id = setInterval(() => setNow(new Date()), 60_000);
@@ -66,38 +68,31 @@ export default function HomePage({ userName, events, navigation }: HomePageProps
     const follow = (link: ActivityLink) => { followActivityLink(link, navigation); };
 
     return (
-        <div className="h-full overflow-y-auto" data-testid="home-page">
-            <div className="mx-auto max-w-[880px] px-6 pb-16 pt-[16vh] min-[1100px]:px-10">
-                <header className="mb-5">
-                    <h1 className="text-[36px] font-bold leading-[1.15] tracking-[-0.02em] text-t2-ink">
-                        {homeGreeting(now)}
-                        {userName ? (
-                            <>
-                                {", "}
-                                <span
-                                    className="inline-block text-[52px] leading-[1.1] text-t2-accent"
-                                    onMouseEnter={(e) => fireConfetti(e.currentTarget)}
-                                >
-                                    {userName}
-                                </span>
-                            </>
-                        ) : null}
-                    </h1>
-                    <div className="mt-3.5 text-[20px] font-semibold text-t2-ink">{formatLongDate(now)}</div>
-                    <p className="mt-1.5 text-[17px] leading-[1.5] text-t2-ink-3">{dailySentence(eventSummary, taskSummary)}</p>
-                </header>
+        <div className="relative h-full overflow-y-auto" data-testid="home-page">
+            {/* Atmospheric watercolor gradient wash at the top, fading smoothly into the page */}
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[240px]"
+                style={{
+                    background:
+                        "radial-gradient(ellipse 65% 95% at 18% 0%, rgba(59, 130, 246, 0.22), transparent 68%), radial-gradient(ellipse 55% 90% at 82% 5%, rgba(251, 146, 60, 0.16), transparent 66%), radial-gradient(ellipse 60% 80% at 50% 0%, rgba(99, 102, 241, 0.18), transparent 72%)",
+                    maskImage: "linear-gradient(to bottom, black 25%, transparent 100%)",
+                    WebkitMaskImage: "linear-gradient(to bottom, black 25%, transparent 100%)",
+                }}
+            />
 
-                <div className="mb-7 grid grid-cols-1 gap-3.5 min-[1000px]:grid-cols-[1.3fr_1fr]">
-                    <NextEventWidget summary={eventSummary} now={now} onOpen={() => navigation.openView("calendar")} />
-                    <TasksWidget summary={taskSummary} onOpen={() => navigation.openView("todos")} />
-                </div>
-
-                <MorningBriefingWidget
+            <div className="relative mx-auto max-w-[1120px] px-6 pb-16 pt-14 min-[1100px]:px-10 min-[1100px]:pt-16">
+                <HomeHero
+                    userName={userName}
+                    now={now}
+                    eventSummary={eventSummary}
+                    taskSummary={taskSummary}
                     report={latestReport}
-                    onDismiss={deleteReport}
+                    onDismissReport={deleteReport}
                     onOpenNote={navigation.openNote}
                     onOpenView={navigation.openView}
                 />
+
                 <ProposalBatchReview
                     batches={batches}
                     onAcceptProposal={acceptProposal}

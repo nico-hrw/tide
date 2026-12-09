@@ -23,7 +23,8 @@ Diese Anleitung gibst du dem KI-Agenten (z. B. morgens um 06:00 Uhr auf dem Rasp
 4. **Vorschläge & Notiz-Pflege:**
    - Reiche sinnvolle Termin-/Todo-Vorschläge (mit `X-AI-Batch-Id` / `X-AI-Batch-Title`) oder Grammatik-/Formatierungs-Updates für unsaubere Notizen ein.
 5. **Morning Briefing veröffentlichen (`tide_create_report`):**
-   - A1-Editorial-Format mit `metadata.subtitle`, `metadata.paragraphs` (`==mark==`, `++green++`, `--rose--`, `[[event:...]]`, `[[todo:...]]`, `[[note:<uuid>|...|...]]`), flexiblen `sections` (`blobs`, `triage`, `reviews`) und `metadata.sources`.
+   - Das Briefing wird direkt in den **Split-Hero der Startseite** integriert (links Begrüßung + kurzer Text, rechts farbige Fokus-Blasen). Halte den Text daher **knapp & angenehm** (2–3 kurze Absätze).
+   - Nutze `metadata.subtitle`, `metadata.paragraphs` (`==mark==`, `++green++`, `--rose--`, `[[event:...]]`, `[[todo:...]]`, `[[note:<uuid>|...|...]]`), bis zu 2 `metadata.bubbles` (`{ kicker, title, subtitle, tone: "indigo"|"amber"|"emerald"|"rose", kind, id }`) und `metadata.sources`.
 6. **Gedächtnis pflegen & aufräumen:**
    - Neue Erkenntnisse zu Nico und seinem Umfeld in `people_and_life.md` festhalten; erledigte Punkte aus `open_loops.md` löschen.
 

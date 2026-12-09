@@ -53,6 +53,15 @@ export interface AIReportSection {
     severity?: 'info' | 'warn' | 'alert';
 }
 
+export interface AIReportBubble {
+    kicker: string;
+    title: string;
+    subtitle?: string;
+    tone?: 'hero' | 'indigo' | 'amber' | 'emerald' | 'rose' | 'neutral';
+    kind?: 'event' | 'todo' | 'note';
+    id?: string;
+}
+
 export interface AIReport {
     id: string;
     user_id: string;
@@ -64,6 +73,7 @@ export interface AIReport {
     metadata: {
         subtitle?: string;
         paragraphs?: string[];
+        bubbles?: AIReportBubble[];
         sources?: AIReportSource[];
         [key: string]: unknown;
     };
