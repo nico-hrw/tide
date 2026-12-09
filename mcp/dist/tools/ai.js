@@ -1,0 +1,32 @@
+import { z } from "zod";
+import { runTool } from "./helpers.js";
+export function registerAITools(server, client) {
+    server.registerTool("tide_list_proposals", {
+        description: "List pending or resolved AI change proposals in Tide.",
+        inputSchema: {
+            status: z.enum(["pending", "accepted", "rejected"]).optional().describe("Filter by proposal status (default: pending)"),
+            resource_type: z.enum(["note", "event", "todo"]).optional().describe("Filter by resource type"),
+        },
+        annotations: { readOnlyHint: true },
+    }, async (args) => runTool(() => client.get("/external/proposals", {
+        status: args.status,
+        resource_type: args.resource_type,
+    })));
+    server.registerTool("tide_create_report", {
+        description: "Publish a morning or status briefing report to the Tide Home page (requires reports:write scope).",
+        inputSchema: {
+            title: z.string().min(1).describe("Report title, e.g. 'Morgen-Bericht'"),
+            summary: z.string().optional().describe("Short executive summary"),
+            report_date: z.string().optional().describe("YYYY-MM-DD (defaults to today)"),
+            sections: z
+                .array(z.object({
+                title: z.string(),
+                content: z.string().optional(),
+                items: z.array(z.string()).optional(),
+                severity: z.enum(["info", "warn", "alert"]).optional(),
+            }))
+                .optional()
+                .describe("Structured report sections"),
+        },
+    }, async (args) => runTool(() => client.post("/external/reports", args)));
+}

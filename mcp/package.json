@@ -1,0 +1,24 @@
+{
+  "name": "tide-mcp-server",
+  "version": "1.0.0",
+  "description": "MCP server for the Tide External API (notes, events, todos, folders, tags, workspaces, settings)",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "tide-mcp": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.0.0"
+  }
+}
