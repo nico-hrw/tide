@@ -22,11 +22,36 @@ export function registerAITools(server, client) {
                 .array(z.object({
                 title: z.string(),
                 content: z.string().optional(),
-                items: z.array(z.string()).optional(),
+                items: z
+                    .array(z.union([
+                    z.string(),
+                    z.object({
+                        label: z.string(),
+                        kind: z.enum(["event", "todo", "note", "text"]).optional(),
+                        id: z.string().optional(),
+                        time: z.string().optional(),
+                        color: z.string().optional(),
+                        meta: z.string().optional(),
+                    }),
+                ]))
+                    .optional(),
                 severity: z.enum(["info", "warn", "alert"]).optional(),
             }))
                 .optional()
                 .describe("Structured report sections"),
+            metadata: z
+                .object({
+                sources: z
+                    .array(z.object({
+                    label: z.string(),
+                    detail: z.string().optional(),
+                    count: z.number().optional(),
+                }))
+                    .optional(),
+            })
+                .passthrough()
+                .optional()
+                .describe("Optional metadata including sources list for the collapsible sources dropdown"),
         },
     }, async (args) => runTool(() => client.post("/external/reports", args)));
 }

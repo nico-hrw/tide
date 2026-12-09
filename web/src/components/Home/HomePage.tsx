@@ -92,7 +92,12 @@ export default function HomePage({ userName, events, navigation }: HomePageProps
                     <TasksWidget summary={taskSummary} onOpen={() => navigation.openView("todos")} />
                 </div>
 
-                <MorningBriefingWidget report={latestReport} onDismiss={deleteReport} />
+                <MorningBriefingWidget
+                    report={latestReport}
+                    onDismiss={deleteReport}
+                    onOpenNote={navigation.openNote}
+                    onOpenView={navigation.openView}
+                />
                 <ProposalBatchReview
                     batches={batches}
                     onAcceptProposal={acceptProposal}
