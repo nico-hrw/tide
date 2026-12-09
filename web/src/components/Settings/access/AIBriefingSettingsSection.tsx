@@ -14,7 +14,7 @@ const DEFAULT_CONFIG: AIBriefingConfig = {
     profile_context:
         "Student (u. a. InfoRecht, KLR, Software Engineering) + eigenes Projekt (Tide). Morgens eher ruhig, Nachmittage oft flexibel. Fokus auf Abgaben, Klausurvorbereitung und realistische Tagesplanung.",
     briefing_instructions:
-        "Schreibe ein kurzes, ruhiges Editorial-Briefing mit 2-3 Absätzen und Inline-Erwähnungen. Liste nicht alle heutigen Termine stur auf, sondern hebe besondere Termine (auch in den nächsten 3-7 Tagen) hervor. Teile Todos ehrlich in 'Heute gut drin' und 'Besser verschieben' auf.",
+        "Schreibe locker, persönlich und wie ein aufmerksamer Freund (nicht wie ein trockener Statusbericht). Versuche Termine und Todos im Zusammenhang zu verstehen (z. B. Wege bündeln, Abgaben im Blick behalten, Zeit für Sport/Freizeit lassen). Hebe besondere Termine (auch in den nächsten Tagen) hervor und ordne Todos realistisch ein.",
     include_mail_summary: false,
 };
 
