@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Sparkles, ChevronDown, ChevronUp, X, Calendar, CheckSquare, FileText, Database } from "lucide-react";
-import type { AIReport, AIReportItem, AIReportSource } from "@/store/useAIStore";
+import { Sparkles, ChevronDown, ChevronUp, X, Database } from "lucide-react";
+import type { AIReport, AIReportItem, AIReportSection, AIReportSource } from "@/store/useAIStore";
 
 interface MorningBriefingWidgetProps {
     report: AIReport | null;
@@ -11,74 +11,214 @@ interface MorningBriefingWidgetProps {
     onOpenView?: (view: "calendar" | "todos") => void;
 }
 
-const SEVERITY_STYLES: Record<string, { dot: string; badge: string }> = {
-    alert: { dot: "bg-rose-500", badge: "bg-rose-500/10 text-rose-600 dark:text-rose-400" },
-    warn: { dot: "bg-amber-500", badge: "bg-amber-500/10 text-amber-700 dark:text-amber-400" },
-    info: { dot: "bg-t2-blue", badge: "bg-t2-blue/10 text-t2-blue" },
+const KIND_DOT: Record<string, string> = {
+    event: "#2563eb",
+    todo: "#059669",
+    note: "#6366f1",
+    warn: "#d97706",
+    text: "#8c8c94",
 };
 
 function normalizeItem(raw: string | AIReportItem): AIReportItem {
     return typeof raw === "string" ? { label: raw, kind: "text" } : raw;
 }
 
-function ReportItemRow({
-    item,
+function InlinePill({
+    kind,
+    label,
+    tooltip,
+    color,
+    onClick,
+}: {
+    kind: string;
+    label: string;
+    tooltip?: string;
+    color?: string;
+    onClick?: () => void;
+}) {
+    const dotColor = color || KIND_DOT[kind] || KIND_DOT.text;
+    return (
+        <span className="group/tip relative inline-flex align-baseline">
+            <button
+                type="button"
+                onClick={onClick}
+                className="mx-0.5 inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] bg-t2-sub px-[7px] py-[1px] text-[13px] font-medium text-t2-ink transition-colors hover:bg-t2-line"
+            >
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: dotColor }} />
+                <span>{label}</span>
+            </button>
+            {tooltip && (
+                <span className="pointer-events-none invisible absolute bottom-[calc(100%+8px)] left-1/2 z-40 w-max max-w-[280px] -translate-x-1/2 translate-y-1 rounded-[10px] bg-zinc-900 px-3 py-2 text-[12px] font-normal leading-snug text-zinc-50 opacity-0 shadow-xl transition-all duration-150 group-hover/tip:visible group-hover/tip:translate-y-0 group-hover/tip:opacity-100 dark:bg-zinc-800">
+                    {tooltip}
+                </span>
+            )}
+        </span>
+    );
+}
+
+/** Parses ==yellow==, ++green++, --rose--, **bold**, and [[kind:...|label|tooltip]] inline tokens. */
+function renderRichProse(
+    text: string,
+    onOpenNote?: (id: string) => void,
+    onOpenView?: (view: "calendar" | "todos") => void,
+): React.ReactNode[] {
+    const tokenRe = /(\[\[[^\]]+\]\]|==[^=]+==|\+\+[^+]+\+\+|--[^-]+--|\*\*[^*]+\*\*)/g;
+    const parts = text.split(tokenRe);
+    return parts.map((part, idx) => {
+        if (part.startsWith("[[") && part.endsWith("]]")) {
+            const inner = part.slice(2, -2).split("|");
+            const head = inner[0] ?? "";
+            const colonIdx = head.indexOf(":");
+            const kind = colonIdx >= 0 ? head.slice(0, colonIdx).trim() : "text";
+            const refOrLabel = colonIdx >= 0 ? head.slice(colonIdx + 1).trim() : head.trim();
+
+            let label = refOrLabel;
+            let tooltip: string | undefined;
+            let noteId: string | undefined;
+
+            if (kind === "note" && inner.length >= 2 && /^[0-9a-f-]{16,}$/i.test(refOrLabel)) {
+                noteId = refOrLabel;
+                label = inner[1];
+                tooltip = inner[2];
+            } else {
+                tooltip = inner[1];
+            }
+
+            const handleClick = () => {
+                if (kind === "note" && noteId) onOpenNote?.(noteId);
+                else if (kind === "event") onOpenView?.("calendar");
+                else if (kind === "todo" || kind === "warn") onOpenView?.("todos");
+            };
+
+            return <InlinePill key={idx} kind={kind} label={label} tooltip={tooltip} onClick={handleClick} />;
+        }
+        if (part.startsWith("==") && part.endsWith("==")) {
+            return (
+                <mark key={idx} className="rounded-[5px] bg-yellow-400/25 px-1.5 py-0.5 text-t2-ink">
+                    {part.slice(2, -2)}
+                </mark>
+            );
+        }
+        if (part.startsWith("++") && part.endsWith("++")) {
+            return (
+                <mark key={idx} className="rounded-[5px] bg-emerald-500/15 px-1.5 py-0.5 text-t2-ink">
+                    {part.slice(2, -2)}
+                </mark>
+            );
+        }
+        if (part.startsWith("--") && part.endsWith("--")) {
+            return (
+                <mark key={idx} className="rounded-[5px] bg-rose-500/15 px-1.5 py-0.5 text-t2-ink">
+                    {part.slice(2, -2)}
+                </mark>
+            );
+        }
+        if (part.startsWith("**") && part.endsWith("**")) {
+            return (
+                <strong key={idx} className="font-semibold text-t2-ink">
+                    {part.slice(2, -2)}
+                </strong>
+            );
+        }
+        return <React.Fragment key={idx}>{part}</React.Fragment>;
+    });
+}
+
+function SectionRenderer({
+    sec,
     onOpenNote,
     onOpenView,
 }: {
-    item: AIReportItem;
+    sec: AIReportSection;
     onOpenNote?: (id: string) => void;
     onOpenView?: (view: "calendar" | "todos") => void;
 }) {
-    if (item.kind === "event") {
-        const accent = item.color || "#3b82f6";
+    const items = Array.isArray(sec.items) ? sec.items.map(normalizeItem) : [];
+    const layout = sec.layout ?? (items[0]?.kind === "event" ? "blobs" : "list");
+
+    const openItem = (item: AIReportItem) => {
+        if (item.kind === "note" && item.id) onOpenNote?.(item.id);
+        else if (item.kind === "event") onOpenView?.("calendar");
+        else if (item.kind === "todo" || item.kind === "warn") onOpenView?.("todos");
+    };
+
+    if (layout === "blobs") {
         return (
-            <button
-                type="button"
-                onClick={() => onOpenView?.("calendar")}
-                className="group flex w-full items-center gap-2.5 rounded-[10px] border border-t2-line-soft bg-t2-surface px-2.5 py-2 text-left transition-colors hover:border-t2-line hover:bg-t2-sub/40"
-            >
-                <span className="h-5 w-1 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
-                <Calendar className="h-3.5 w-3.5 shrink-0 text-t2-ink-3" />
-                {item.time && (
-                    <span className="shrink-0 rounded-md bg-t2-sub px-1.5 py-0.5 font-mono text-[11px] font-medium text-t2-ink-2">
-                        {item.time}
-                    </span>
-                )}
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-t2-ink group-hover:text-t2-accent">
-                    {item.label}
-                </span>
-                {item.meta && <span className="shrink-0 text-[11.5px] text-t2-ink-3">{item.meta}</span>}
-            </button>
+            <div>
+                <div className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-t2-ink-3">{sec.title}</div>
+                <div className="flex flex-wrap gap-2.5">
+                    {items.map((item, i) => (
+                        <div key={`${item.label}-${i}`} className="group/tip relative inline-flex">
+                            <button
+                                type="button"
+                                onClick={() => openItem(item)}
+                                className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-t2-sub px-3.5 py-2 text-[13px] transition-colors hover:bg-t2-line"
+                            >
+                                <span
+                                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                    style={{ backgroundColor: item.color || KIND_DOT[item.kind ?? "event"] }}
+                                />
+                                {item.time && <span className="text-[12px] text-t2-ink-3">{item.time}</span>}
+                                <span className="font-medium text-t2-ink">{item.label}</span>
+                            </button>
+                            {(item.tooltip || item.meta) && (
+                                <span className="pointer-events-none invisible absolute bottom-[calc(100%+8px)] left-1/2 z-40 w-max max-w-[260px] -translate-x-1/2 translate-y-1 rounded-[10px] bg-zinc-900 px-3 py-2 text-[12px] text-zinc-50 opacity-0 shadow-xl transition-all duration-150 group-hover/tip:visible group-hover/tip:translate-y-0 group-hover/tip:opacity-100 dark:bg-zinc-800">
+                                    {item.tooltip || item.meta}
+                                </span>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            </div>
         );
     }
 
-    if (item.kind === "todo" || item.kind === "note") {
-        const isNote = item.kind === "note";
-        const Icon = isNote ? FileText : CheckSquare;
-        const handleClick = () => {
-            if (isNote && item.id) onOpenNote?.(item.id);
-            else if (!isNote) onOpenView?.("todos");
-        };
+    if (layout === "reviews") {
         return (
-            <div className="flex flex-wrap items-center justify-between gap-2 py-0.5">
-                <button
-                    type="button"
-                    onClick={handleClick}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-t2-accent/10 px-2 py-0.5 text-left text-[12.5px] font-medium text-t2-accent ring-1 ring-t2-accent/25 transition-colors hover:bg-t2-accent/20"
-                >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                </button>
-                {item.meta && <span className="text-[11.5px] text-t2-ink-3">{item.meta}</span>}
+            <div>
+                <div className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-t2-ink-3">{sec.title}</div>
+                <div className="flex flex-wrap gap-2.5">
+                    {items.map((item, i) => (
+                        <InlinePill
+                            key={`${item.label}-${i}`}
+                            kind={item.kind ?? "note"}
+                            label={item.label}
+                            tooltip={item.tooltip || item.meta}
+                            color={item.color}
+                            onClick={() => openItem(item)}
+                        />
+                    ))}
+                </div>
             </div>
         );
     }
 
     return (
-        <div className="flex items-start gap-2 py-0.5 text-[12.5px] leading-[1.45] text-t2-ink-2">
-            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-t2-ink-3/60" />
-            <span>{item.label}</span>
+        <div>
+            <div className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-t2-ink-3">{sec.title}</div>
+            {sec.content && (
+                <p className="mb-2.5 text-[13.5px] leading-[1.65] text-t2-ink-2">
+                    {renderRichProse(sec.content, onOpenNote, onOpenView)}
+                </p>
+            )}
+            <div className="flex flex-col gap-2.5">
+                {items.map((item, i) => (
+                    <div key={`${item.label}-${i}`} className="flex items-baseline justify-between gap-3">
+                        {item.kind && item.kind !== "text" ? (
+                            <InlinePill
+                                kind={item.kind}
+                                label={item.label}
+                                tooltip={item.tooltip}
+                                color={item.color}
+                                onClick={() => openItem(item)}
+                            />
+                        ) : (
+                            <span className="text-[13.5px] text-t2-ink-2">{item.label}</span>
+                        )}
+                        {item.meta && <span className="shrink-0 text-[12px] text-t2-ink-3">{item.meta}</span>}
+                    </div>
+                ))}
+            </div>
         </div>
     );
 }
@@ -91,8 +231,15 @@ export function MorningBriefingWidget({ report, onDismiss, onOpenNote, onOpenVie
     if (!report) return null;
 
     const sources: AIReportSource[] = Array.isArray(report.metadata?.sources) ? report.metadata.sources : [];
+    const paragraphs: string[] = Array.isArray(report.metadata?.paragraphs)
+        ? report.metadata.paragraphs
+        : report.summary
+          ? [report.summary]
+          : [];
+    const subtitle = typeof report.metadata?.subtitle === "string" ? report.metadata.subtitle : report.report_date;
 
-    const handleDismiss = async () => {
+    const handleDismiss = async (e: React.MouseEvent) => {
+        e.stopPropagation();
         if (busy) return;
         setBusy(true);
         try {
@@ -102,112 +249,103 @@ export function MorningBriefingWidget({ report, onDismiss, onOpenNote, onOpenVie
         }
     };
 
+    const sections = Array.isArray(report.sections) ? report.sections : [];
+    const triageSections = sections.filter((s) => s.layout === "triage");
+    const otherSections = sections.filter((s) => s.layout !== "triage");
+
     return (
         <section
             aria-label="Morgen-Bericht"
-            className="mb-6 rounded-[14px] border border-t2-line bg-t2-surface px-5 py-4 shadow-[0px_4px_16px_0px_rgba(17,24,39,0.06)]"
+            className="mb-7 rounded-[18px] border border-t2-line bg-t2-surface shadow-[0px_2px_12px_0px_rgba(17,24,39,0.04)]"
         >
-            <header className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-t2-accent/15 text-t2-accent">
+            <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setExpanded((v) => !v)}
+                onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setExpanded((v) => !v);
+                    }
+                }}
+                aria-expanded={expanded}
+                className="flex cursor-pointer select-none items-center justify-between gap-4 rounded-[18px] px-7 py-5 transition-colors hover:bg-t2-sub/40"
+            >
+                <div className="flex min-w-0 items-center gap-3.5">
+                    <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-t2-accent/10 text-t2-accent">
                         <Sparkles className="h-4 w-4" />
                     </span>
-                    <div>
-                        <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-t2-ink">{report.title}</h3>
-                        <span className="text-[12px] text-t2-ink-3">{report.report_date}</span>
+                    <div className="min-w-0">
+                        <h3 className="truncate text-[15.5px] font-semibold tracking-[-0.015em] text-t2-ink">{report.title}</h3>
+                        <p className="mt-0.5 truncate text-[12.5px] text-t2-ink-3">{subtitle}</p>
                     </div>
                 </div>
-                <div className="flex items-center gap-1">
-                    <button
-                        type="button"
-                        onClick={() => setExpanded((v) => !v)}
-                        className="rounded-md p-1.5 text-t2-ink-3 hover:bg-t2-sub hover:text-t2-ink"
-                        aria-label={expanded ? "Bericht einklappen" : "Bericht ausklappen"}
-                    >
-                        {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                    </button>
+                <div className="flex shrink-0 items-center gap-2 text-t2-ink-3">
+                    {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                     <button
                         type="button"
                         disabled={busy}
-                        onClick={() => void handleDismiss()}
-                        className="rounded-md p-1.5 text-t2-ink-3 hover:bg-t2-sub hover:text-t2-ink disabled:opacity-50"
+                        onClick={handleDismiss}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-t2-ink-3 hover:bg-t2-sub hover:text-t2-ink disabled:opacity-50"
                         aria-label="Bericht verwerfen"
                     >
                         <X className="h-4 w-4" />
                     </button>
                 </div>
-            </header>
+            </div>
 
-            {report.summary && (
-                <p className="mt-3 text-[13.5px] leading-[1.55] text-t2-ink-2">{report.summary}</p>
-            )}
-
-            {expanded && Array.isArray(report.sections) && report.sections.length > 0 && (
-                <div className="mt-4 grid grid-cols-1 gap-3.5 min-[860px]:grid-cols-2">
-                    {report.sections.map((sec, idx) => {
-                        const style = SEVERITY_STYLES[sec.severity ?? "info"] ?? SEVERITY_STYLES.info;
-                        const items = Array.isArray(sec.items) ? sec.items.map(normalizeItem) : [];
-                        return (
-                            <div
-                                key={`${sec.title}-${idx}`}
-                                className="flex flex-col gap-2.5 rounded-[12px] border border-t2-line-soft bg-t2-sub/35 p-3.5"
-                            >
-                                <div className="flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2">
-                                        <span className={`h-2 w-2 rounded-full ${style.dot}`} />
-                                        <h4 className="text-[13px] font-semibold text-t2-ink">{sec.title}</h4>
-                                    </div>
-                                    {items.length > 0 && (
-                                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${style.badge}`}>
-                                            {items.length}
-                                        </span>
-                                    )}
-                                </div>
-                                {sec.content && <p className="text-[12.5px] leading-[1.5] text-t2-ink-2">{sec.content}</p>}
-                                {items.length > 0 && (
-                                    <div className="space-y-1.5">
-                                        {items.map((item, i) => (
-                                            <ReportItemRow
-                                                key={`${item.label}-${i}`}
-                                                item={item}
-                                                onOpenNote={onOpenNote}
-                                                onOpenView={onOpenView}
-                                            />
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        );
-                    })}
-                </div>
-            )}
-
-            {expanded && sources.length > 0 && (
-                <div className="mt-4 border-t border-t2-line-soft pt-3">
-                    <button
-                        type="button"
-                        onClick={() => setSourcesOpen((v) => !v)}
-                        className="flex w-full items-center justify-between text-[12px] font-medium text-t2-ink-3 hover:text-t2-ink"
-                    >
-                        <span className="inline-flex items-center gap-1.5">
-                            <Database className="h-3.5 w-3.5" />
-                            Quellen dieser Analyse ({sources.length})
-                        </span>
-                        {sourcesOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                    </button>
-                    {sourcesOpen && (
-                        <ul className="mt-2.5 flex flex-wrap gap-2">
-                            {sources.map((src, i) => (
-                                <li
-                                    key={`${src.label}-${i}`}
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-t2-line-soft bg-t2-sub/50 px-2.5 py-1 text-[11.5px] text-t2-ink-2"
-                                >
-                                    <span className="font-medium text-t2-ink">{src.label}</span>
-                                    {src.count !== undefined && <span className="text-t2-ink-3">({src.count})</span>}
-                                    {src.detail && <span className="text-t2-ink-3">· {src.detail}</span>}
-                                </li>
+            {expanded && (
+                <div className="px-7 pb-6 pt-2">
+                    {paragraphs.length > 0 && (
+                        <div className="space-y-4 text-[14.5px] leading-[1.75] text-t2-ink-2">
+                            {paragraphs.map((p, i) => (
+                                <p key={i}>{renderRichProse(p, onOpenNote, onOpenView)}</p>
                             ))}
-                        </ul>
+                        </div>
+                    )}
+
+                    {otherSections.map((sec, idx) => (
+                        <div key={`o-${sec.title}-${idx}`} className="mt-6 border-t border-t2-line-soft pt-5">
+                            <SectionRenderer sec={sec} onOpenNote={onOpenNote} onOpenView={onOpenView} />
+                        </div>
+                    ))}
+
+                    {triageSections.length > 0 && (
+                        <div className="mt-6 grid grid-cols-1 gap-7 border-t border-t2-line-soft pt-5 min-[680px]:grid-cols-2">
+                            {triageSections.map((sec, idx) => (
+                                <SectionRenderer key={`t-${sec.title}-${idx}`} sec={sec} onOpenNote={onOpenNote} onOpenView={onOpenView} />
+                            ))}
+                        </div>
+                    )}
+
+                    {sources.length > 0 && (
+                        <div className="mt-6 border-t border-t2-line-soft pt-4">
+                            <button
+                                type="button"
+                                onClick={() => setSourcesOpen((v) => !v)}
+                                className="flex w-full cursor-pointer items-center justify-between py-1 text-[12px] font-medium text-t2-ink-3 hover:text-t2-ink"
+                            >
+                                <span className="inline-flex items-center gap-1.5">
+                                    <Database className="h-3.5 w-3.5" />
+                                    Quellen dieser Analyse ({sources.length})
+                                </span>
+                                {sourcesOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                            </button>
+                            {sourcesOpen && (
+                                <ul className="mt-3 flex flex-wrap gap-2">
+                                    {sources.map((src, i) => (
+                                        <li
+                                            key={`${src.label}-${i}`}
+                                            className="inline-flex items-center gap-1.5 rounded-lg bg-t2-sub px-2.5 py-1 text-[12px] text-t2-ink-3"
+                                        >
+                                            <span className="font-medium text-t2-ink">{src.label}</span>
+                                            {src.count !== undefined && <span>({src.count})</span>}
+                                            {src.detail && <span>· {src.detail}</span>}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
                     )}
                 </div>
             )}

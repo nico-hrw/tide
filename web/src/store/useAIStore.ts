@@ -31,11 +31,12 @@ export interface AIProposalBatch {
 
 export interface AIReportItem {
     label: string;
-    kind?: 'event' | 'todo' | 'note' | 'text';
+    kind?: 'event' | 'todo' | 'note' | 'warn' | 'text';
     id?: string;
     time?: string;
     color?: string;
     meta?: string;
+    tooltip?: string;
 }
 
 export interface AIReportSource {
@@ -46,6 +47,7 @@ export interface AIReportSource {
 
 export interface AIReportSection {
     title: string;
+    layout?: 'blobs' | 'triage' | 'reviews' | 'list';
     items?: Array<string | AIReportItem>;
     content?: string;
     severity?: 'info' | 'warn' | 'alert';
@@ -60,6 +62,8 @@ export interface AIReport {
     summary: string;
     sections: AIReportSection[];
     metadata: {
+        subtitle?: string;
+        paragraphs?: string[];
         sources?: AIReportSource[];
         [key: string]: unknown;
     };

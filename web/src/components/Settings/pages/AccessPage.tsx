@@ -6,6 +6,7 @@ import { cx } from '../ui/cx';
 import { useLocale, useT } from '../useT';
 import { NewTokenForm } from '../access/NewTokenForm';
 import { WorkspaceAIAccessSection } from '../access/WorkspaceAIAccessSection';
+import { AIBriefingSettingsSection } from '../access/AIBriefingSettingsSection';
 import { describeScopes } from '../access/scopes';
 import { describeLastUsed, formatExpiry, isTokenExpired } from '../access/tokenFormat';
 import { DEFAULT_APPROVAL_MODE, useApiTokens, type APITokenItem, type ApprovalModeMap, type ApprovalPolicy, type ApprovalResource, type CreatedTokenResponse, type CreateTokenInput } from '../access/useApiTokens';
@@ -190,6 +191,8 @@ export function AccessPage() {
                 </SettingsSection>
 
                 <WorkspaceAIAccessSection onKeysChanged={setWorkspaceKeys} />
+
+                <AIBriefingSettingsSection />
 
                 <SettingsSection title={t('access.docs')} hint={t('access.docsHint')}>
                     <SettingsCard>

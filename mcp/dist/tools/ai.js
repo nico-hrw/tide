@@ -21,17 +21,19 @@ export function registerAITools(server, client) {
             sections: z
                 .array(z.object({
                 title: z.string(),
+                layout: z.enum(["blobs", "triage", "reviews", "list"]).optional(),
                 content: z.string().optional(),
                 items: z
                     .array(z.union([
                     z.string(),
                     z.object({
                         label: z.string(),
-                        kind: z.enum(["event", "todo", "note", "text"]).optional(),
+                        kind: z.enum(["event", "todo", "note", "warn", "text"]).optional(),
                         id: z.string().optional(),
                         time: z.string().optional(),
                         color: z.string().optional(),
                         meta: z.string().optional(),
+                        tooltip: z.string().optional(),
                     }),
                 ]))
                     .optional(),
@@ -41,6 +43,8 @@ export function registerAITools(server, client) {
                 .describe("Structured report sections"),
             metadata: z
                 .object({
+                subtitle: z.string().optional(),
+                paragraphs: z.array(z.string()).optional(),
                 sources: z
                     .array(z.object({
                     label: z.string(),
@@ -51,7 +55,7 @@ export function registerAITools(server, client) {
             })
                 .passthrough()
                 .optional()
-                .describe("Optional metadata including sources list for the collapsible sources dropdown"),
+                .describe("Optional metadata: subtitle, rich prose paragraphs (==mark==, [[event:..]]), and sources dropdown"),
         },
     }, async (args) => runTool(() => client.post("/external/reports", args)));
 }
