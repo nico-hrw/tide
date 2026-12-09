@@ -63,7 +63,8 @@ export function SideCard({ main, panel, wide, children }: {
         <div
             data-popover-extra
             data-testid="event-side-card"
-            className="absolute z-10 overflow-y-auto overflow-x-hidden rounded-3xl border border-t2-line bg-t2-surface transition-[width,height] duration-[400ms] ease-[cubic-bezier(.3,.8,.3,1)]"
+            onMouseDown={(e) => e.stopPropagation()}
+            className="pointer-events-auto absolute z-10 overflow-y-auto overflow-x-hidden rounded-3xl border border-t2-line bg-t2-surface transition-[width,height] duration-[400ms] ease-[cubic-bezier(.3,.8,.3,1)]"
             style={{ ...POSITION[placement], width, height, maxHeight: 'calc(100vh - 16px)', boxShadow: DT.overlay.shadow }}
         >
             <div ref={content} key={panel} className={`animate-in fade-in slide-in-from-bottom-2 duration-300 ${wide ? 'p-4' : 'p-2.5'}`} style={{ width: width - 2 }}>

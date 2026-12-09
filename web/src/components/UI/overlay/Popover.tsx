@@ -95,6 +95,12 @@ export function Popover({ open, onClose, anchor, placement = 'below', autoClose 
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
       if (ref.current?.contains(target) || anchor?.contains(target)) return;
+      if (
+        target instanceof Element &&
+        target.closest('[role="dialog"], [role="alertdialog"], [data-popover-extra]')
+      ) {
+        return;
+      }
       onClose();
     };
     document.addEventListener('mousedown', onPointerDown);
@@ -107,7 +113,8 @@ export function Popover({ open, onClose, anchor, placement = 'below', autoClose 
     <div
       ref={ref}
       role="dialog"
-      className={`fixed z-[1000] text-t2-ink ${bare ? '' : 'border'}`}
+      onMouseDown={(e) => e.stopPropagation()}
+      className={`fixed z-[1000] pointer-events-auto text-t2-ink ${bare ? '' : 'border'}`}
       style={bare ? {
         top: pos?.top ?? 0,
         left: pos?.left ?? 0,
