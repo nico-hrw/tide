@@ -7,6 +7,9 @@ import { followActivityLink, type ActivityNavigationHandlers } from "@/lib/activ
 import type { ActivityLink } from "@/lib/activity/types";
 import { ActivityFeed } from "./ActivityFeed";
 import { NextEventWidget, TasksWidget } from "./HomeWidgets";
+import { MorningBriefingWidget } from "./MorningBriefingWidget";
+import { ProposalBatchReview } from "./ProposalBatchReview";
+import { useAIStore } from "@/store/useAIStore";
 import { fireConfetti } from "@/components/Layout/MobileHeaderWidgets";
 import {
     dailySentence, formatLongDate, homeGreeting, summarizeEvents, summarizeTasks, type HomeEvent,
@@ -21,7 +24,35 @@ export interface HomePageProps {
 /** Start page: greeting, current appointment, today's todos and the activity feed. */
 export default function HomePage({ userName, events, navigation }: HomePageProps) {
     const { tasks, notes, activeSafes, enabledExtensions } = useDataStore(useShallow((s) => ({ tasks: s.tasks, notes: s.notes, activeSafes: s.activeSafes, enabledExtensions: s.enabledExtensions })));
+    const {
+        batches,
+        latestReport,
+        fetchProposals,
+        fetchLatestReport,
+        acceptProposal,
+        rejectProposal,
+        acceptBatch,
+        rejectBatch,
+        deleteReport,
+    } = useAIStore(
+        useShallow((s) => ({
+            batches: s.batches,
+            latestReport: s.latestReport,
+            fetchProposals: s.fetchProposals,
+            fetchLatestReport: s.fetchLatestReport,
+            acceptProposal: s.acceptProposal,
+            rejectProposal: s.rejectProposal,
+            acceptBatch: s.acceptBatch,
+            rejectBatch: s.rejectBatch,
+            deleteReport: s.deleteReport,
+        })),
+    );
     const pluginSources = useMemo(() => (enabledExtensions.includes("mail") ? [{ source: "mail", label: "Mail" }] : []), [enabledExtensions]);
+
+    useEffect(() => {
+        void fetchProposals();
+        void fetchLatestReport();
+    }, [fetchProposals, fetchLatestReport]);
 
     // The current appointment and "today" change while the page stays open.
     const [now, setNow] = useState(() => new Date());
@@ -60,6 +91,16 @@ export default function HomePage({ userName, events, navigation }: HomePageProps
                     <NextEventWidget summary={eventSummary} now={now} onOpen={() => navigation.openView("calendar")} />
                     <TasksWidget summary={taskSummary} onOpen={() => navigation.openView("todos")} />
                 </div>
+
+                <MorningBriefingWidget report={latestReport} onDismiss={deleteReport} />
+                <ProposalBatchReview
+                    batches={batches}
+                    onAcceptProposal={acceptProposal}
+                    onRejectProposal={rejectProposal}
+                    onAcceptBatch={acceptBatch}
+                    onRejectBatch={rejectBatch}
+                    onOpenNote={navigation.openNote}
+                />
 
                 <ActivityFeed notes={notes} tasks={tasks} pluginSources={pluginSources} onFollow={follow} />
             </div>

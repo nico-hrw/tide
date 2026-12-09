@@ -239,6 +239,15 @@ func (h *ExternalHandler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 		ID: uuid.New().String(), OwnerID: userID, ParentID: parentID, Type: db.FileTypeEvent,
 		CreatedAt: now, UpdatedAt: now, Visibility: "private", PublicMeta: pubBytes, Metadata: metaBytes, Version: 2,
 	}
+	if requiresApproval(r, "events") {
+		p, err := stageProposal(r, h.Store, h.Broker, userID, "event", "create", nil, title, file)
+		if err != nil {
+			writeExternalError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to stage event proposal")
+			return
+		}
+		writeExternalJSON(w, http.StatusAccepted, map[string]interface{}{"status": "pending_approval", "proposal": p, "event": buildExternalEventResponse(file, metaMap)})
+		return
+	}
 	if err := h.Store.CreateFile(r.Context(), file); err != nil {
 		writeExternalError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to create event")
 		return
@@ -331,6 +340,15 @@ func (h *ExternalHandler) UpdateEvent(w http.ResponseWriter, r *http.Request) {
 		file.Version++
 	}
 	file.UpdatedAt = time.Now().UTC()
+	if requiresApproval(r, "events") {
+		p, err := stageProposal(r, h.Store, h.Broker, userID, "event", "update", &file.ID, title, file)
+		if err != nil {
+			writeExternalError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to stage event update proposal")
+			return
+		}
+		writeExternalJSON(w, http.StatusAccepted, map[string]interface{}{"status": "pending_approval", "proposal": p, "event": buildExternalEventResponse(file, metaMap)})
+		return
+	}
 	if err := h.Store.UpdateFile(r.Context(), file); err != nil {
 		writeExternalError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to update event")
 		return
@@ -344,6 +362,17 @@ func (h *ExternalHandler) UpdateEvent(w http.ResponseWriter, r *http.Request) {
 func (h *ExternalHandler) DeleteEvent(w http.ResponseWriter, r *http.Request) {
 	file, userID, ok := h.loadEventFile(w, r)
 	if !ok {
+		return
+	}
+	if requiresApproval(r, "events") {
+		metaMap := parseEventMetaMap(file)
+		title, _ := metaMap["title"].(string)
+		p, err := stageProposal(r, h.Store, h.Broker, userID, "event", "delete", &file.ID, title, map[string]interface{}{"id": file.ID, "title": title})
+		if err != nil {
+			writeExternalError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to stage event delete proposal")
+			return
+		}
+		writeExternalJSON(w, http.StatusAccepted, map[string]interface{}{"status": "pending_approval", "proposal": p})
 		return
 	}
 	if r.URL.Query().Get("permanent") == "true" {

@@ -29,6 +29,7 @@ import NoteHistoryTimeline, { timelineShiftClasses } from '@/components/Editor/N
 import NoteBreadcrumb from '@/components/Editor/NoteBreadcrumb';
 import { NoteLockPanel, useNoteIsLocked } from '@/components/Security/NoteLockPanel';
 import NoteVersionDiffView from '@/components/Editor/NoteVersionDiffView';
+import { NoteProposalBanner } from '@/components/Editor/NoteProposalBanner';
 import NoteSettingsMenuComponent from './NoteSettingsMenu';
 import { useVarSheetBindings } from '@/components/VarSheet/useVarSheetBindings';
 const NoteSettingsMenu = NoteSettingsMenuComponent as React.ComponentType<any>;
@@ -771,6 +772,12 @@ export function CanvasWorkspace(props: CanvasWorkspaceProps) {
                                         </div>
                                     ) : (
                                         <>
+                                            {activeNoteId && (
+                                                <NoteProposalBanner
+                                                    noteId={activeNoteId}
+                                                    currentContent={editorContent as Record<string, unknown> | null}
+                                                />
+                                            )}
                                             {isViewingVersion && (
                                                 <div className="flex-1 min-w-0">
                                                     <NoteVersionDiffView

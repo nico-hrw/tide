@@ -358,6 +358,14 @@ func (h *ExternalHandler) writeNotePayload(
 	w http.ResponseWriter, ctx context.Context, status int,
 	file *db.File, metaMap map[string]interface{}, title, content, encMessage string, encrypted bool,
 ) {
+	h.writeNotePayloadWithExtra(w, ctx, status, file, metaMap, title, content, encMessage, encrypted, nil)
+}
+
+func (h *ExternalHandler) writeNotePayloadWithExtra(
+	w http.ResponseWriter, ctx context.Context, status int,
+	file *db.File, metaMap map[string]interface{}, title, content, encMessage string, encrypted bool,
+	extra map[string]interface{},
+) {
 	safe := extractMetaString(metaMap, "safe")
 	if safe == "" {
 		safe = h.getFileSafe(ctx, file)
@@ -380,7 +388,34 @@ func (h *ExternalHandler) writeNotePayload(
 	if encMessage != "" {
 		payload["message"] = encMessage
 	}
+	for k, v := range extra {
+		payload[k] = v
+	}
 	writeExternalJSON(w, status, payload)
+}
+
+func (h *ExternalHandler) extractNoteAIPayload(ctx context.Context, file *db.File, metaMap map[string]interface{}) map[string]interface{} {
+	if aiAccess, _ := metaMap["ai_access"].(string); aiAccess == "deny" {
+		return nil
+	}
+	if len(file.AccessKeys) == 0 {
+		return nil
+	}
+	var akMap map[string]json.RawMessage
+	if err := json.Unmarshal(file.AccessKeys, &akMap); err != nil || len(akMap) == 0 {
+		return nil
+	}
+	for k, wrapped := range akMap {
+		if strings.HasPrefix(k, "ai:") {
+			return map[string]interface{}{
+				"key_slot":           k,
+				"workspace":          strings.TrimPrefix(k, "ai:"),
+				"wrapped_dek":        wrapped,
+				"content_ciphertext": h.getNoteContent(ctx, file),
+			}
+		}
+	}
+	return nil
 }
 
 func (h *ExternalHandler) emitNoteSSE(fileID, ownerID string, payload map[string]interface{}) {
@@ -397,6 +432,13 @@ func (h *ExternalHandler) GetNote(w http.ResponseWriter, r *http.Request) {
 	metaMap, isUnencrypted := parseNoteMeta(file)
 	title := extractNoteTitle(file, metaMap)
 	if !isUnencrypted {
+		aiPayload := h.extractNoteAIPayload(r.Context(), file, metaMap)
+		if aiPayload != nil {
+			h.writeNotePayloadWithExtra(w, r.Context(), http.StatusOK, file, metaMap, title, "", "", true, map[string]interface{}{
+				"ai_encrypted_payload": aiPayload,
+			})
+			return
+		}
 		const encMsg = "This note is end-to-end encrypted and cannot be decrypted without the user's private key"
 		h.writeNotePayload(w, r.Context(), http.StatusOK, file, metaMap, title, "", encMsg, true)
 		return
@@ -468,6 +510,19 @@ func (h *ExternalHandler) CreateNote(w http.ResponseWriter, r *http.Request) {
 		metaMap["color"] = color
 	}
 	metaBytes, _ := json.Marshal(metaMap)
+
+	if requiresApproval(r, "notes") {
+		p, err := stageProposal(r, h.Store, h.Broker, userID, "note", "create", nil, title, map[string]interface{}{
+			"title": title, "content": req.Content, "has_content": true,
+			"metadata": json.RawMessage(metaBytes), "public_meta": json.RawMessage(metaBytes), "parent_id": parentID,
+		})
+		if err != nil {
+			writeExternalError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to stage note proposal")
+			return
+		}
+		writeExternalJSON(w, http.StatusAccepted, map[string]interface{}{"status": "pending_approval", "proposal": p})
+		return
+	}
 
 	now := time.Now().UTC()
 	file := &db.File{
@@ -569,6 +624,34 @@ func (h *ExternalHandler) UpdateNote(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if requiresApproval(r, "notes") {
+		title := extractNoteTitle(file, metaMap)
+		var contentStr string
+		if hasContentUpdate {
+			if req.Content != nil {
+				contentStr = *req.Content
+			} else if isUnencrypted {
+				contentStr = h.getNoteContent(r.Context(), file)
+			}
+			if req.AppendContent != nil && *req.AppendContent != "" {
+				if contentStr != "" && !strings.HasSuffix(contentStr, "\n") {
+					contentStr += "\n"
+				}
+				contentStr += *req.AppendContent
+			}
+		}
+		p, err := stageProposal(r, h.Store, h.Broker, userID, "note", "update", &file.ID, title, map[string]interface{}{
+			"title": title, "content": contentStr, "has_content": hasContentUpdate,
+			"metadata": json.RawMessage(file.Metadata), "public_meta": json.RawMessage(file.PublicMeta), "parent_id": file.ParentID,
+		})
+		if err != nil {
+			writeExternalError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to stage note update proposal")
+			return
+		}
+		writeExternalJSON(w, http.StatusAccepted, map[string]interface{}{"status": "pending_approval", "proposal": p})
+		return
+	}
+
 	contentChanged := false
 	var updatedContent string
 	if hasContentUpdate && isUnencrypted {
@@ -620,6 +703,17 @@ func (h *ExternalHandler) DeleteNote(w http.ResponseWriter, r *http.Request) {
 	}
 	if file.OwnerID != userID && !store.CanAdmin(file.Permission) {
 		writeExternalError(w, http.StatusForbidden, "Forbidden", "Only the note owner can delete this note")
+		return
+	}
+	if requiresApproval(r, "notes") {
+		metaMap, _ := parseNoteMeta(file)
+		title := extractNoteTitle(file, metaMap)
+		p, err := stageProposal(r, h.Store, h.Broker, userID, "note", "delete", &file.ID, title, map[string]interface{}{"id": file.ID, "title": title})
+		if err != nil {
+			writeExternalError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to stage note delete proposal")
+			return
+		}
+		writeExternalJSON(w, http.StatusAccepted, map[string]interface{}{"status": "pending_approval", "proposal": p})
 		return
 	}
 	if r.URL.Query().Get("permanent") == "true" {

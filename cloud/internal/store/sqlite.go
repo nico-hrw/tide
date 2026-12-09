@@ -434,6 +434,9 @@ func (s *SQLiteStore) migrate() error {
 	if err := s.initMailRulesSchema(); err != nil {
 		return err
 	}
+	if err := s.initAISchema(); err != nil {
+		return err
+	}
 
 	return nil
 }
@@ -1934,10 +1937,14 @@ func (s *SQLiteStore) CreateAPIToken(ctx context.Context, token *db.APIToken) er
 	if err != nil {
 		scopesJSON = []byte("[]")
 	}
+	approvalJSON, err := json.Marshal(token.ApprovalMode)
+	if err != nil || len(token.ApprovalMode) == 0 {
+		approvalJSON = []byte("{}")
+	}
 
 	query := `
-		INSERT INTO api_tokens (id, user_id, name, token_hash, token_prefix, scopes, created_at, expires_at, last_used_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO api_tokens (id, user_id, name, token_hash, token_prefix, scopes, approval_mode, created_at, expires_at, last_used_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	_, err = s.DB.ExecContext(ctx, query,
 		token.ID,
@@ -1946,6 +1953,7 @@ func (s *SQLiteStore) CreateAPIToken(ctx context.Context, token *db.APIToken) er
 		token.TokenHash,
 		token.TokenPrefix,
 		string(scopesJSON),
+		string(approvalJSON),
 		token.CreatedAt,
 		token.ExpiresAt,
 		token.LastUsedAt,
@@ -1955,14 +1963,14 @@ func (s *SQLiteStore) CreateAPIToken(ctx context.Context, token *db.APIToken) er
 
 func (s *SQLiteStore) GetAPITokenByHash(ctx context.Context, tokenHash string) (*db.APIToken, error) {
 	query := `
-		SELECT id, user_id, name, token_hash, token_prefix, scopes, created_at, expires_at, last_used_at
+		SELECT id, user_id, name, token_hash, token_prefix, scopes, COALESCE(approval_mode, '{}'), created_at, expires_at, last_used_at
 		FROM api_tokens
 		WHERE token_hash = ?
 	`
 	row := s.readDB().QueryRowContext(ctx, query, tokenHash)
 
 	var t db.APIToken
-	var scopesStr string
+	var scopesStr, approvalStr string
 	err := row.Scan(
 		&t.ID,
 		&t.UserID,
@@ -1970,6 +1978,7 @@ func (s *SQLiteStore) GetAPITokenByHash(ctx context.Context, tokenHash string) (
 		&t.TokenHash,
 		&t.TokenPrefix,
 		&scopesStr,
+		&approvalStr,
 		&t.CreatedAt,
 		&t.ExpiresAt,
 		&t.LastUsedAt,
@@ -1984,12 +1993,15 @@ func (s *SQLiteStore) GetAPITokenByHash(ctx context.Context, tokenHash string) (
 	if err := json.Unmarshal([]byte(scopesStr), &t.Scopes); err != nil {
 		t.Scopes = []string{}
 	}
+	if err := json.Unmarshal([]byte(approvalStr), &t.ApprovalMode); err != nil || t.ApprovalMode == nil {
+		t.ApprovalMode = db.ApprovalModeMap{}
+	}
 	return &t, nil
 }
 
 func (s *SQLiteStore) ListAPITokensForUser(ctx context.Context, userID string) ([]*db.APIToken, error) {
 	query := `
-		SELECT id, user_id, name, token_prefix, scopes, created_at, expires_at, last_used_at
+		SELECT id, user_id, name, token_prefix, scopes, COALESCE(approval_mode, '{}'), created_at, expires_at, last_used_at
 		FROM api_tokens
 		WHERE user_id = ?
 		ORDER BY created_at DESC
@@ -2003,13 +2015,14 @@ func (s *SQLiteStore) ListAPITokensForUser(ctx context.Context, userID string) (
 	var tokens []*db.APIToken
 	for rows.Next() {
 		var t db.APIToken
-		var scopesStr string
+		var scopesStr, approvalStr string
 		if err := rows.Scan(
 			&t.ID,
 			&t.UserID,
 			&t.Name,
 			&t.TokenPrefix,
 			&scopesStr,
+			&approvalStr,
 			&t.CreatedAt,
 			&t.ExpiresAt,
 			&t.LastUsedAt,
@@ -2019,12 +2032,38 @@ func (s *SQLiteStore) ListAPITokensForUser(ctx context.Context, userID string) (
 		if err := json.Unmarshal([]byte(scopesStr), &t.Scopes); err != nil {
 			t.Scopes = []string{}
 		}
+		if err := json.Unmarshal([]byte(approvalStr), &t.ApprovalMode); err != nil || t.ApprovalMode == nil {
+			t.ApprovalMode = db.ApprovalModeMap{}
+		}
 		tokens = append(tokens, &t)
 	}
 	if tokens == nil {
 		tokens = []*db.APIToken{}
 	}
 	return tokens, nil
+}
+
+func (s *SQLiteStore) UpdateAPITokenConfig(ctx context.Context, tokenID, userID string, scopes []string, approvalMode db.ApprovalModeMap) error {
+	scopesJSON, err := json.Marshal(scopes)
+	if err != nil {
+		return err
+	}
+	approvalJSON, err := json.Marshal(approvalMode)
+	if err != nil || approvalMode == nil {
+		approvalJSON = []byte("{}")
+	}
+	res, err := s.DB.ExecContext(ctx,
+		`UPDATE api_tokens SET scopes = ?, approval_mode = ? WHERE id = ? AND user_id = ?`,
+		string(scopesJSON), string(approvalJSON), tokenID, userID,
+	)
+	if err != nil {
+		return err
+	}
+	rows, _ := res.RowsAffected()
+	if rows == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (s *SQLiteStore) DeleteAPIToken(ctx context.Context, tokenID, userID string) error {

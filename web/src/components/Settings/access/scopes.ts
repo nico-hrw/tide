@@ -31,6 +31,8 @@ export const SCOPE_DEFINITIONS: readonly ScopeDefinition[] = [
     { key: 'todos:write', group: 'todos', implemented: true },
     { key: 'activities:read', group: 'activities', implemented: true },
     { key: 'activities:write', group: 'activities', implemented: true },
+    { key: 'mail:read', group: 'activities', implemented: true },
+    { key: 'reports:write', group: 'activities', implemented: true },
     { key: 'folders:read', group: 'organization', implemented: true },
     { key: 'folders:write', group: 'organization', implemented: true },
     { key: 'tags:read', group: 'organization', implemented: true },

@@ -5,22 +5,38 @@ import { Button, ConfirmButton, Notice, StatusPill } from '../ui/Controls';
 import { cx } from '../ui/cx';
 import { useLocale, useT } from '../useT';
 import { NewTokenForm } from '../access/NewTokenForm';
+import { WorkspaceAIAccessSection } from '../access/WorkspaceAIAccessSection';
 import { describeScopes } from '../access/scopes';
 import { describeLastUsed, formatExpiry, isTokenExpired } from '../access/tokenFormat';
-import { useApiTokens, type APITokenItem, type CreatedTokenResponse, type CreateTokenInput } from '../access/useApiTokens';
+import { DEFAULT_APPROVAL_MODE, useApiTokens, type APITokenItem, type ApprovalModeMap, type ApprovalPolicy, type ApprovalResource, type CreatedTokenResponse, type CreateTokenInput } from '../access/useApiTokens';
 import { useScopeLabeler } from '../access/useScopeLabeler';
+import { bindTokenToAIWorkspaces, type AIWorkspaceKeyRecord } from '@/lib/aiWorkspaceCrypto';
+import { useDataStore } from '@/store/useDataStore';
 
 /** Oeffentliche API-Dokumentation (eigene Seite, ohne Login erreichbar). */
 export const API_DOCS_PATH = '/docs/api';
 
-function TokenRow({ token }: { token: APITokenItem }) {
+function TokenRow({ token, onUpdateApproval }: { token: APITokenItem; onUpdateApproval: (id: string, mode: ApprovalModeMap) => Promise<void> }) {
     const t = useT();
     const locale = useLocale();
     const labeler = useScopeLabeler();
+    const [savingApproval, setSavingApproval] = useState(false);
     const now = new Date();
     const expired = isTokenExpired(token.expires_at, now);
     const used = describeLastUsed(token.last_used_at, now, locale);
     const expiry = formatExpiry(token.expires_at, locale);
+    const mode: ApprovalModeMap = { ...DEFAULT_APPROVAL_MODE, ...(token.approval_mode ?? {}) };
+
+    const toggleResourceMode = async (res: ApprovalResource) => {
+        if (savingApproval) return;
+        const nextPolicy: ApprovalPolicy = mode[res] === 'confirm' ? 'auto' : 'confirm';
+        setSavingApproval(true);
+        try {
+            await onUpdateApproval(token.id, { ...mode, [res]: nextPolicy });
+        } finally {
+            setSavingApproval(false);
+        }
+    };
 
     const usedText =
         used.kind === 'never' ? t('access.usedNever')
@@ -42,6 +58,27 @@ function TokenRow({ token }: { token: APITokenItem }) {
                 <div className="mt-px text-[12.5px] text-t2-ink-3">
                     {t('access.lastUsed', { when: usedText })} {'·'} {expiryText}
                 </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {(['notes', 'events', 'todos'] as ApprovalResource[]).map((res) => {
+                        const isConfirm = mode[res] === 'confirm';
+                        return (
+                            <button
+                                key={res}
+                                type="button"
+                                disabled={savingApproval}
+                                onClick={() => void toggleResourceMode(res)}
+                                className={cx(
+                                    'rounded-ui px-2 py-0.5 text-[11.5px] ring-1 transition-colors',
+                                    isConfirm
+                                        ? 'bg-t2-accent/15 text-t2-ink ring-t2-accent/40'
+                                        : 'bg-t2-sub text-t2-ink-3 ring-t2-line hover:text-t2-ink',
+                                )}
+                            >
+                                {t(`access.approval.${res}`)}: {t(`access.approval.${mode[res]}`)}
+                            </button>
+                        );
+                    })}
+                </div>
             </div>
         </div>
     );
@@ -49,7 +86,9 @@ function TokenRow({ token }: { token: APITokenItem }) {
 
 export function AccessPage() {
     const t = useT();
-    const { tokens, loading, loadFailed, create, revoke } = useApiTokens();
+    const { tokens, loading, loadFailed, create, updateApprovalMode, revoke } = useApiTokens();
+    const privateKey = useDataStore((s) => s.privateKey);
+    const [workspaceKeys, setWorkspaceKeys] = useState<AIWorkspaceKeyRecord[]>([]);
     const [formOpen, setFormOpen] = useState(false);
     const [created, setCreated] = useState<CreatedTokenResponse | null>(null);
     const [copied, setCopied] = useState(false);
@@ -57,6 +96,13 @@ export function AccessPage() {
 
     const handleCreate = async (input: CreateTokenInput) => {
         const res = await create(input);
+        if (privateKey && workspaceKeys.length > 0) {
+            try {
+                await bindTokenToAIWorkspaces(res.id, res.token, privateKey, workspaceKeys);
+            } catch {
+                // Non-fatal: token is created even if workspace key binding fails
+            }
+        }
         setCreated(res);
         setFormOpen(false);
     };
@@ -138,10 +184,12 @@ export function AccessPage() {
                         ) : tokens.length === 0 ? (
                             <SettingsEmpty>{t('access.none')}</SettingsEmpty>
                         ) : (
-                            tokens.map((tok) => <TokenRow key={tok.id} token={tok} />)
+                            tokens.map((tok) => <TokenRow key={tok.id} token={tok} onUpdateApproval={updateApprovalMode} />)
                         )}
                     </SettingsCard>
                 </SettingsSection>
+
+                <WorkspaceAIAccessSection onKeysChanged={setWorkspaceKeys} />
 
                 <SettingsSection title={t('access.docs')} hint={t('access.docsHint')}>
                     <SettingsCard>

@@ -40,6 +40,9 @@ var SupportedScopes = map[string]string{
 	"settings:read":    "Einstellungen abfragen (Leserechte)",
 	"settings:write":   "Einstellungen ändern (Schreibrechte)",
 	"mail:read":        "Mail abfragen: Konten, Nachrichten, Ordner, Filter und Feed (nur Leserechte)",
+	"activities:read":  "Aktivitätsfeed & Benachrichtigungen lesen",
+	"activities:write": "Aktivitäten & Push-Benachrichtigungen senden",
+	"reports:write":    "Morgen-Berichte auf der Home-Seite erstellen",
 }
 
 type APITokenHandler struct {
@@ -55,24 +58,32 @@ func (h *APITokenHandler) RegisterRoutes(r chi.Router) {
 
 	r.Get("/", h.ListTokens)
 	r.Post("/", h.CreateToken)
+	r.Patch("/{tokenID}", h.UpdateToken)
 	r.Delete("/{tokenID}", h.DeleteToken)
 	r.Get("/scopes", h.ListScopes)
 }
 
 type CreateAPITokenRequest struct {
-	Name          string   `json:"name"`
-	Scopes        []string `json:"scopes"`
-	ExpiresInDays int      `json:"expires_in_days"` // 0 or omitted for no expiry
+	Name          string             `json:"name"`
+	Scopes        []string           `json:"scopes"`
+	ApprovalMode  db.ApprovalModeMap `json:"approval_mode"`
+	ExpiresInDays int                `json:"expires_in_days"` // 0 or omitted for no expiry
+}
+
+type UpdateAPITokenRequest struct {
+	Scopes       *[]string           `json:"scopes,omitempty"`
+	ApprovalMode *db.ApprovalModeMap `json:"approval_mode,omitempty"`
 }
 
 type CreateAPITokenResponse struct {
-	ID          string     `json:"id"`
-	Name        string     `json:"name"`
-	Token       string     `json:"token"` // Only shown once upon creation
-	TokenPrefix string     `json:"token_prefix"`
-	Scopes      []string   `json:"scopes"`
-	CreatedAt   time.Time  `json:"created_at"`
-	ExpiresAt   *time.Time `json:"expires_at"`
+	ID           string             `json:"id"`
+	Name         string             `json:"name"`
+	Token        string             `json:"token"` // Only shown once upon creation
+	TokenPrefix  string             `json:"token_prefix"`
+	Scopes       []string           `json:"scopes"`
+	ApprovalMode db.ApprovalModeMap `json:"approval_mode"`
+	CreatedAt    time.Time          `json:"created_at"`
+	ExpiresAt    *time.Time         `json:"expires_at"`
 }
 
 func (h *APITokenHandler) ListScopes(w http.ResponseWriter, r *http.Request) {
@@ -101,6 +112,9 @@ func (h *APITokenHandler) ListScopes(w http.ResponseWriter, r *http.Request) {
 		{Key: "workspaces:write", Description: SupportedScopes["workspaces:write"], Implemented: true},
 		{Key: "settings:read", Description: SupportedScopes["settings:read"], Implemented: true},
 		{Key: "settings:write", Description: SupportedScopes["settings:write"], Implemented: true},
+		{Key: "activities:read", Description: SupportedScopes["activities:read"], Implemented: true},
+		{Key: "activities:write", Description: SupportedScopes["activities:write"], Implemented: true},
+		{Key: "reports:write", Description: SupportedScopes["reports:write"], Implemented: true},
 		{Key: ScopeStorageExpand, Description: SupportedScopes[ScopeStorageExpand], Implemented: true},
 		{Key: "*", Description: "Vollzugriff auf die gesamte API (ausgenommen sensible Kontodaten wie PIN, E-Mail, Vault und API-Tokens sowie Mail, dafür ist der Scope mail:read nötig)", Implemented: true},
 	}
@@ -209,16 +223,18 @@ func (h *APITokenHandler) CreateToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tokenID := uuid.New().String()
+	approvalMode := normalizeApprovalMode(req.ApprovalMode)
 	tokenModel := &db.APIToken{
-		ID:          tokenID,
-		UserID:      userID,
-		Name:        name,
-		TokenHash:   tokenHash,
-		TokenPrefix: tokenPrefix,
-		Scopes:      validScopes,
-		CreatedAt:   time.Now(),
-		ExpiresAt:   expiresAt,
-		LastUsedAt:  nil,
+		ID:           tokenID,
+		UserID:       userID,
+		Name:         name,
+		TokenHash:    tokenHash,
+		TokenPrefix:  tokenPrefix,
+		Scopes:       validScopes,
+		ApprovalMode: approvalMode,
+		CreatedAt:    time.Now(),
+		ExpiresAt:    expiresAt,
+		LastUsedAt:   nil,
 	}
 
 	if err := h.Store.CreateAPIToken(r.Context(), tokenModel); err != nil {
@@ -227,18 +243,83 @@ func (h *APITokenHandler) CreateToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := CreateAPITokenResponse{
-		ID:          tokenID,
-		Name:        name,
-		Token:       fullToken,
-		TokenPrefix: tokenPrefix,
-		Scopes:      validScopes,
-		CreatedAt:   tokenModel.CreatedAt,
-		ExpiresAt:   expiresAt,
+		ID:           tokenID,
+		Name:         name,
+		Token:        fullToken,
+		TokenPrefix:  tokenPrefix,
+		Scopes:       validScopes,
+		ApprovalMode: approvalMode,
+		CreatedAt:    tokenModel.CreatedAt,
+		ExpiresAt:    expiresAt,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(resp)
+}
+
+func (h *APITokenHandler) UpdateToken(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value("user_id").(string)
+	if !ok || userID == "" {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	tokenID := chi.URLParam(r, "tokenID")
+	if tokenID == "" {
+		http.Error(w, "Missing token ID", http.StatusBadRequest)
+		return
+	}
+	var req UpdateAPITokenRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	tokens, err := h.Store.ListAPITokensForUser(r.Context(), userID)
+	if err != nil {
+		http.Error(w, "Failed to load tokens", http.StatusInternalServerError)
+		return
+	}
+	var target *db.APIToken
+	for _, t := range tokens {
+		if t.ID == tokenID {
+			target = t
+			break
+		}
+	}
+	if target == nil {
+		http.Error(w, "Token not found", http.StatusNotFound)
+		return
+	}
+	scopes := target.Scopes
+	if req.Scopes != nil {
+		scopes = *req.Scopes
+	}
+	approvalMode := normalizeApprovalMode(target.ApprovalMode)
+	if req.ApprovalMode != nil {
+		approvalMode = normalizeApprovalMode(*req.ApprovalMode)
+	}
+	if err := h.Store.UpdateAPITokenConfig(r.Context(), tokenID, userID, scopes, approvalMode); err != nil {
+		http.Error(w, "Failed to update token", http.StatusInternalServerError)
+		return
+	}
+	target.Scopes = scopes
+	target.ApprovalMode = approvalMode
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(target)
+}
+
+func normalizeApprovalMode(in db.ApprovalModeMap) db.ApprovalModeMap {
+	out := db.ApprovalModeMap{
+		"notes":  "auto",
+		"events": "auto",
+		"todos":  "auto",
+	}
+	for _, key := range []string{"notes", "events", "todos"} {
+		if v, ok := in[key]; ok && (v == "confirm" || v == "auto") {
+			out[key] = v
+		}
+	}
+	return out
 }
 
 func (h *APITokenHandler) DeleteToken(w http.ResponseWriter, r *http.Request) {
@@ -262,6 +343,7 @@ func (h *APITokenHandler) DeleteToken(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to delete token", http.StatusInternalServerError)
 		return
 	}
+	_ = h.Store.DeleteAITokenWorkspaceKeysByToken(r.Context(), tokenID, userID)
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte(`{"message": "Token revoked successfully"}`))

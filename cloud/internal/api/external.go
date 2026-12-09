@@ -176,6 +176,7 @@ func authenticatePAT(w http.ResponseWriter, r *http.Request, s *store.SQLiteStor
 	ctx := context.WithValue(r.Context(), "user_id", apiToken.UserID)
 	ctx = context.WithValue(ctx, "api_token_id", apiToken.ID)
 	ctx = context.WithValue(ctx, "token_scopes", apiToken.Scopes)
+	ctx = context.WithValue(ctx, "token_approval_mode", apiToken.ApprovalMode)
 	return r.WithContext(ctx), true
 }
 
@@ -328,6 +329,12 @@ func (h *ExternalHandler) RegisterRoutes(r chi.Router) {
 			h.Mail.RegisterReadRoutes(r)
 		})
 	}
+
+	aiHandler := NewAIHandler(h.Store, h.BlobStore, h.Broker)
+	r.With(auth("reports:write")).Post("/reports", aiHandler.CreateExternalReport)
+	r.With(auth("reports:write", "settings:read")).Get("/reports", aiHandler.ListReports)
+	r.With(auth("notes:read")).Get("/ai-keys", aiHandler.GetExternalAIKeys)
+	r.With(auth()).Get("/proposals", aiHandler.ListProposals)
 }
 
 type externalFileMeta struct {

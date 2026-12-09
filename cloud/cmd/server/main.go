@@ -443,6 +443,10 @@ func main() {
 			pushHandler.RegisterRoutes(r)
 		})
 		r.Route("/api-tokens", apiTokenHandler.RegisterRoutes)
+		r.Route("/ai", func(r chi.Router) {
+			r.Use(api.RateLimitMiddleware(apiLimiter))
+			api.NewAIHandler(sqliteStore, blobStore, broker).RegisterSessionRoutes(r)
+		})
 		r.Route("/external", func(r chi.Router) {
 			r.Use(api.RateLimitMiddleware(apiLimiter))
 			externalHandler.RegisterRoutes(r)

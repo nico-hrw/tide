@@ -174,17 +174,21 @@ type FileBackup struct {
 	UpdatedAt  time.Time       `json:"updated_at" db:"updated_at"`
 }
 
+// ApprovalModeMap stores per-resource approval policy ("auto" | "confirm") for an API token.
+type ApprovalModeMap map[string]string
+
 // APIToken represents a personal access token for external API access.
 type APIToken struct {
-	ID          string     `json:"id" db:"id"`
-	UserID      string     `json:"user_id" db:"user_id"`
-	Name        string     `json:"name" db:"name"`
-	TokenHash   string     `json:"-" db:"token_hash"`
-	TokenPrefix string     `json:"token_prefix" db:"token_prefix"`
-	Scopes      []string   `json:"scopes" db:"scopes"`
-	CreatedAt   time.Time  `json:"created_at" db:"created_at"`
-	ExpiresAt   *time.Time `json:"expires_at" db:"expires_at"`
-	LastUsedAt  *time.Time `json:"last_used_at" db:"last_used_at"`
+	ID           string          `json:"id" db:"id"`
+	UserID       string          `json:"user_id" db:"user_id"`
+	Name         string          `json:"name" db:"name"`
+	TokenHash    string          `json:"-" db:"token_hash"`
+	TokenPrefix  string          `json:"token_prefix" db:"token_prefix"`
+	Scopes       []string        `json:"scopes" db:"scopes"`
+	ApprovalMode ApprovalModeMap `json:"approval_mode" db:"approval_mode"`
+	CreatedAt    time.Time       `json:"created_at" db:"created_at"`
+	ExpiresAt    *time.Time      `json:"expires_at" db:"expires_at"`
+	LastUsedAt   *time.Time      `json:"last_used_at" db:"last_used_at"`
 }
 
 // ExternalEvent represents a calendar event returned to external API consumers.
@@ -288,5 +292,54 @@ type UserSettingsRecord struct {
 	ActiveWorkspaces []string               `json:"active_workspaces" db:"active_workspaces"`
 	Preferences      map[string]interface{} `json:"preferences" db:"preferences"`
 	UpdatedAt        time.Time              `json:"updated_at" db:"updated_at"`
+}
+
+// AIProposal represents a staged AI write operation awaiting user approval.
+type AIProposal struct {
+	ID           string          `json:"id" db:"id"`
+	UserID       string          `json:"user_id" db:"user_id"`
+	TokenID      string          `json:"token_id" db:"token_id"`
+	BatchID      string          `json:"batch_id" db:"batch_id"`
+	BatchTitle   string          `json:"batch_title" db:"batch_title"`
+	ResourceType string          `json:"resource_type" db:"resource_type"` // "note" | "event" | "todo"
+	Action       string          `json:"action" db:"action"`               // "create" | "update" | "delete"
+	TargetID     *string         `json:"target_id,omitempty" db:"target_id"`
+	Title        string          `json:"title" db:"title"`
+	Payload      json.RawMessage `json:"payload" db:"payload"`
+	Status       string          `json:"status" db:"status"` // "pending" | "accepted" | "rejected"
+	CreatedAt    time.Time       `json:"created_at" db:"created_at"`
+	ResolvedAt   *time.Time      `json:"resolved_at,omitempty" db:"resolved_at"`
+}
+
+// AIWorkspaceKey stores a Workspace AI Key (WAK) wrapped with the user's RSA public key.
+type AIWorkspaceKey struct {
+	UserID     string    `json:"user_id" db:"user_id"`
+	Workspace  string    `json:"workspace" db:"workspace"`
+	WrappedWAK string    `json:"wrapped_wak" db:"wrapped_wak"`
+	KeyVersion int       `json:"key_version" db:"key_version"`
+	CreatedAt  time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at" db:"updated_at"`
+}
+
+// AITokenWorkspaceKey stores a Workspace AI Key (WAK) wrapped for a specific API token.
+type AITokenWorkspaceKey struct {
+	TokenID    string    `json:"token_id" db:"token_id"`
+	UserID     string    `json:"user_id" db:"user_id"`
+	Workspace  string    `json:"workspace" db:"workspace"`
+	WrappedWAK string    `json:"wrapped_wak" db:"wrapped_wak"`
+	CreatedAt  time.Time `json:"created_at" db:"created_at"`
+}
+
+// AIReport stores a morning/periodic AI briefing report for the Home page.
+type AIReport struct {
+	ID         string          `json:"id" db:"id"`
+	UserID     string          `json:"user_id" db:"user_id"`
+	TokenID    string          `json:"token_id" db:"token_id"`
+	ReportDate string          `json:"report_date" db:"report_date"`
+	Title      string          `json:"title" db:"title"`
+	Summary    string          `json:"summary" db:"summary"`
+	Sections   json.RawMessage `json:"sections" db:"sections"`
+	Metadata   json.RawMessage `json:"metadata" db:"metadata"`
+	CreatedAt  time.Time       `json:"created_at" db:"created_at"`
 }
 

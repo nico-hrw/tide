@@ -10,6 +10,7 @@ import { useIslandStore } from '@/store/useIslandStore';
 import { useIslandSettingsStore } from '@/store/useIslandSettingsStore';
 import { useSocialStore } from '@/store/useSocialStore';
 import { useActivityStore } from '@/store/useActivityStore';
+import { useAIStore } from '@/store/useAIStore';
 import { isDeviceNotification, showDeviceNotification } from '@/lib/deviceNotify';
 import { decryptChatMessage, isE2EEMessage } from '@/lib/chatCrypto';
 import { applyServerSettings, applyServerWorkspaces, type ServerSettings } from '../lib/settingsSync';
@@ -338,6 +339,12 @@ export function useRealtimeSync({
                         }
 
                         void useDataStore.getState().fetchDirectory(null, data.type === 'file_updated' && isExternalApi);
+                    } else if (data.type === 'ai_proposal_created' && data.proposal) {
+                        useAIStore.getState().handleSSEProposalCreated(data.proposal);
+                    } else if (data.type === 'ai_proposal_resolved') {
+                        useAIStore.getState().handleSSEProposalResolved(data.id, data.batch_id);
+                    } else if (data.type === 'ai_report_created' && data.report) {
+                        useAIStore.getState().handleSSEReportCreated(data.report);
                     }
                 } catch (e) { console.error("SSE Parse Error", e); }
             };

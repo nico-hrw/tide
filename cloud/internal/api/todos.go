@@ -260,6 +260,16 @@ func (h *TodosHandler) Create(w http.ResponseWriter, r *http.Request) {
 		UpdatedAt:      now,
 	}
 
+	if requiresApproval(r, "todos") {
+		p, err := stageProposal(r, h.Store, h.Broker, userID, "todo", "create", nil, todo.Title, todo)
+		if err != nil {
+			writeTodoError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to stage todo proposal")
+			return
+		}
+		writeTodoJSON(w, http.StatusAccepted, map[string]interface{}{"status": "pending_approval", "proposal": p, "todo": todo})
+		return
+	}
+
 	if err := h.Store.CreateTodo(r.Context(), userID, todo); err != nil {
 		writeTodoError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to create todo")
 		return
@@ -422,6 +432,16 @@ func (h *TodosHandler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if requiresApproval(r, "todos") {
+		p, err := stageProposal(r, h.Store, h.Broker, userID, "todo", "update", &existing.ID, existing.Title, existing)
+		if err != nil {
+			writeTodoError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to stage todo update proposal")
+			return
+		}
+		writeTodoJSON(w, http.StatusAccepted, map[string]interface{}{"status": "pending_approval", "proposal": p, "todo": existing})
+		return
+	}
+
 	if err := h.Store.UpdateTodo(r.Context(), userID, existing); err != nil {
 		writeTodoError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to update todo")
 		return
@@ -446,6 +466,21 @@ func (h *TodosHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	todoID := chi.URLParam(r, "id")
 	if strings.TrimSpace(todoID) == "" {
 		writeTodoError(w, http.StatusBadRequest, "Bad Request", "Missing todo ID")
+		return
+	}
+
+	if requiresApproval(r, "todos") {
+		existing, _ := h.Store.GetTodoByID(r.Context(), userID, todoID)
+		title := todoID
+		if existing != nil && existing.Title != "" {
+			title = existing.Title
+		}
+		p, err := stageProposal(r, h.Store, h.Broker, userID, "todo", "delete", &todoID, title, map[string]interface{}{"id": todoID, "title": title})
+		if err != nil {
+			writeTodoError(w, http.StatusInternalServerError, "Internal Server Error", "Failed to stage todo delete proposal")
+			return
+		}
+		writeTodoJSON(w, http.StatusAccepted, map[string]interface{}{"status": "pending_approval", "proposal": p})
 		return
 	}
 

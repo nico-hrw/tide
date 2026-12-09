@@ -4,7 +4,7 @@ import { cx } from '../ui/cx';
 import { useT, useTDynamic } from '../useT';
 import { useReportBusy } from '../ui/busy';
 import { DEFAULT_EXPIRY_DAYS, DEFAULT_SCOPES, EXPIRY_CHOICES, groupScopes } from './scopes';
-import type { CreateTokenInput } from './useApiTokens';
+import { DEFAULT_APPROVAL_MODE, type ApprovalModeMap, type ApprovalPolicy, type ApprovalResource, type CreateTokenInput } from './useApiTokens';
 
 export interface NewTokenFormProps {
     onSubmit: (input: CreateTokenInput) => Promise<void>;
@@ -16,6 +16,7 @@ export function NewTokenForm({ onSubmit, onCancel }: NewTokenFormProps) {
     const td = useTDynamic();
     const [name, setName] = useState('');
     const [scopes, setScopes] = useState<string[]>([...DEFAULT_SCOPES]);
+    const [approvalMode, setApprovalMode] = useState<ApprovalModeMap>({ ...DEFAULT_APPROVAL_MODE });
     const [days, setDays] = useState<number>(DEFAULT_EXPIRY_DAYS);
     const [busy, setBusy] = useState(false);
     useReportBusy(busy);
@@ -30,7 +31,7 @@ export function NewTokenForm({ onSubmit, onCancel }: NewTokenFormProps) {
         setBusy(true);
         setError(null);
         try {
-            await onSubmit({ name: name.trim(), scopes, expiresInDays: days });
+            await onSubmit({ name: name.trim(), scopes, approvalMode, expiresInDays: days });
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));
         } finally {
@@ -80,6 +81,25 @@ export function NewTokenForm({ onSubmit, onCancel }: NewTokenFormProps) {
                                 </span>
                             </label>
                         ))}
+                    </div>
+                ))}
+            </fieldset>
+
+            <fieldset className="space-y-2 rounded-ui bg-t2-sub/50 p-3 ring-1 ring-t2-line">
+                <legend className="text-[13px] font-medium text-t2-ink">{t('access.approvalTitle')}</legend>
+                <p className="text-[12px] text-t2-ink-3">{t('access.approvalHint')}</p>
+                {(['notes', 'events', 'todos'] as ApprovalResource[]).map((res) => (
+                    <div key={res} className="flex items-center justify-between gap-3">
+                        <span className="text-[13px] text-t2-ink-2">{t(`access.approval.${res}`)}</span>
+                        <SelectField<ApprovalPolicy>
+                            label={t(`access.approval.${res}`)}
+                            value={approvalMode[res]}
+                            onChange={(val) => setApprovalMode((prev) => ({ ...prev, [res]: val }))}
+                            options={[
+                                { value: 'auto', label: t('access.approval.auto') },
+                                { value: 'confirm', label: t('access.approval.confirm') },
+                            ]}
+                        />
                     </div>
                 ))}
             </fieldset>
