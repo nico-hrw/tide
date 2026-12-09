@@ -56,7 +56,7 @@ function AIBubbleCard({
         <button
             type="button"
             onClick={handleClick}
-            className={`flex min-h-[156px] cursor-pointer flex-col justify-between rounded-[18px] px-5 py-4 text-left transition-transform duration-150 hover:-translate-y-0.5 ${TONE_CLASSES[tone]}`}
+            className={`flex min-h-[96px] cursor-pointer flex-col justify-between rounded-[14px] px-4 py-3.5 text-left transition-transform duration-150 hover:-translate-y-0.5 ${TONE_CLASSES[tone]}`}
             style={isHero ? { background: DT.heroGradient, boxShadow: DT.heroShadow, color: DT.heroInk } : undefined}
         >
             <span
@@ -65,7 +65,7 @@ function AIBubbleCard({
                 {bubble.kicker}
             </span>
             <div className="mt-2">
-                <div className="text-[19px] font-bold leading-[1.2] tracking-[-0.015em]">{bubble.title}</div>
+                <div className="text-[16px] font-bold leading-[1.2] tracking-[-0.015em]">{bubble.title}</div>
                 {bubble.subtitle && (
                     <div className={`mt-1.5 text-[12.5px] leading-snug ${isHero ? "opacity-90" : "text-t2-ink-2"}`}>
                         {bubble.subtitle}
@@ -197,7 +197,6 @@ export function HomeHero({
         );
     }
 
-    const subtitle = typeof report.metadata?.subtitle === "string" ? report.metadata.subtitle : null;
     const tasksNote = typeof report.metadata?.tasks_note === "string" ? report.metadata.tasks_note : null;
     const blocks: AIReportBlock[] = Array.isArray(report.metadata?.blocks) ? report.metadata.blocks : [];
     const paragraphs: string[] = Array.isArray(report.metadata?.paragraphs) ? report.metadata.paragraphs : [];
@@ -224,15 +223,7 @@ export function HomeHero({
                 {/* Left Column: Date, Greeting, Lead & Editorial Briefing Blocks */}
                 <div className="flex min-w-0 flex-col gap-7">
                     <div>
-                        <div className="flex flex-wrap items-center gap-x-2 text-[15px] text-t2-ink-3">
-                            <span>{formatLongDate(now)}</span>
-                            {subtitle && (
-                                <>
-                                    <span>·</span>
-                                    <span className="tabular-nums">{subtitle}</span>
-                                </>
-                            )}
-                        </div>
+                        <div className="text-[15px] text-t2-ink-3">{formatLongDate(now)}</div>
                         <h1 className="mt-2 text-[36px] font-bold leading-[1.1] tracking-[-0.025em] text-t2-ink sm:text-[44px]">
                             {homeGreeting(now)}
                             {userName ? (
@@ -322,8 +313,9 @@ export function HomeHero({
                     />
 
                     {importantList.length > 0 && (
-                        <div className="border-t border-t2-line pt-5 text-right">
+                        <div className="border-t border-t2-line pt-5">
                             <div className="mb-3 flex items-center justify-between">
+                                <span className="text-[13px] font-medium text-t2-ink-3">Wichtige Todos</span>
                                 <button
                                     type="button"
                                     onClick={() => onOpenView("todos")}
@@ -331,7 +323,6 @@ export function HomeHero({
                                 >
                                     Alle →
                                 </button>
-                                <span className="text-[13px] font-medium text-t2-ink-3">Wichtige Todos</span>
                             </div>
                             <ul className="space-y-2">
                                 {importantList.map((todo, i) => (
@@ -339,17 +330,17 @@ export function HomeHero({
                                         <button
                                             type="button"
                                             onClick={() => onOpenView("todos")}
-                                            className="group inline-flex w-full cursor-pointer items-baseline justify-end gap-2.5 text-right text-[14px] leading-snug text-t2-ink transition-colors hover:text-t2-accent"
+                                            className="group flex w-full cursor-pointer items-baseline justify-between gap-4 text-left text-[14px] leading-snug text-t2-ink transition-colors hover:text-t2-accent"
                                         >
+                                            <span className="min-w-0 truncate font-medium group-hover:underline">{todo.title}</span>
                                             {todo.due && (
                                                 <span
-                                                    className={`shrink-0 text-[12px] tabular-nums ${todo.overdue ? "" : "text-t2-ink-3"}`}
+                                                    className={`shrink-0 text-right text-[12px] tabular-nums ${todo.overdue ? "" : "text-t2-ink-3"}`}
                                                     style={todo.overdue ? { color: DT.briefing.overdueInk } : undefined}
                                                 >
                                                     {todo.due}
                                                 </span>
                                             )}
-                                            <span className="truncate font-medium group-hover:underline">{todo.title}</span>
                                         </button>
                                     </li>
                                 ))}

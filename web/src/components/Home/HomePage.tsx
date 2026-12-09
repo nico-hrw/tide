@@ -12,7 +12,7 @@ import { ProposalBatchReview } from "./ProposalBatchReview";
 import { selectImportantTasks, summarizeEvents, summarizeTasks, type HomeEvent } from "./homeSummary";
 
 const DEFAULT_DIAGONAL_GRADIENT =
-    "linear-gradient(135deg, rgba(59, 130, 246, 0.22) 0%, rgba(99, 102, 241, 0.16) 42%, rgba(251, 146, 60, 0.14) 76%, transparent 100%)";
+    "linear-gradient(135deg, rgba(59, 130, 246, 0.11) 0%, rgba(99, 102, 241, 0.08) 38%, rgba(251, 146, 60, 0.07) 68%, transparent 100%)";
 
 function buildLinearGradientStops(colors: readonly string[], angle: number, pct: number): string {
     if (colors.length === 1) {
@@ -32,14 +32,14 @@ export function buildDiagonalGradientStyle(gradient?: AIReportGradient): string 
     if (Array.isArray(gradient)) {
         const colors = gradient.filter((c): c is string => typeof c === "string" && c.trim().length > 0);
         if (colors.length === 0) return DEFAULT_DIAGONAL_GRADIENT;
-        return buildLinearGradientStops(colors, 135, 22);
+        return buildLinearGradientStops(colors, 135, 11);
     }
 
     const angle = typeof gradient.angle === "number" && Number.isFinite(gradient.angle) ? gradient.angle : 135;
     const opacity =
         typeof gradient.opacity === "number" && Number.isFinite(gradient.opacity)
-            ? Math.max(0.05, Math.min(0.6, gradient.opacity))
-            : 0.22;
+            ? Math.max(0.04, Math.min(0.35, gradient.opacity))
+            : 0.11;
     const pct = Math.round(opacity * 100);
     const colors = [gradient.from, gradient.via, gradient.to].filter((c): c is string => Boolean(c && c.trim()));
     if (colors.length === 0) return DEFAULT_DIAGONAL_GRADIENT;
@@ -108,15 +108,15 @@ export default function HomePage({ userName, events, navigation }: HomePageProps
             {/* Atmospheric watercolor gradient wash at the top, fading smoothly into the page */}
             <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-[360px]"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[680px]"
                 style={{
                     background: buildDiagonalGradientStyle(latestReport?.metadata?.gradient),
-                    maskImage: "linear-gradient(155deg, black 15%, transparent 88%)",
-                    WebkitMaskImage: "linear-gradient(155deg, black 15%, transparent 88%)",
+                    maskImage: "radial-gradient(ellipse 110% 90% at 15% 0%, black 0%, rgba(0,0,0,0.4) 45%, transparent 78%)",
+                    WebkitMaskImage: "radial-gradient(ellipse 110% 90% at 15% 0%, black 0%, rgba(0,0,0,0.4) 45%, transparent 78%)",
                 }}
             />
 
-            <div className="relative mx-auto max-w-[1200px] px-6 pb-16 pt-14 min-[1100px]:px-10 min-[1100px]:pt-16">
+            <div className="relative mx-auto max-w-[1200px] px-6 pb-16 pt-16 min-[1100px]:px-10 min-[1100px]:pt-20">
                 <HomeHero
                     userName={userName}
                     now={now}

@@ -14,7 +14,7 @@ const DEFAULT_CONFIG: AIBriefingConfig = {
     profile_context:
         "Student (u. a. InfoRecht, KLR, Software Engineering) + eigenes Projekt (Tide). Morgens eher ruhig, Nachmittage oft flexibel. Fokus auf Abgaben, Klausurvorbereitung und realistische Tagesplanung.",
     briefing_instructions:
-        "Schreibe locker, persönlich und wie ein aufmerksamer Freund (nicht wie ein trockener Statusbericht). Versuche Termine und Todos im Zusammenhang zu verstehen (z. B. Wege bündeln, Abgaben im Blick behalten, Zeit für Sport/Freizeit lassen). Hebe besondere Termine (auch in den nächsten Tagen) hervor und ordne Todos realistisch ein.",
+        "Schreibe kurz, ruhig und auf den Punkt — keine langen Fließtext-Absätze oder Floskeln (maximal 1–2 kurze Sätze pro Block, wie ein knapper Editorial-Überblick). Nutze strukturierte Blöcke mit Zeit-Labels (z. B. 'Morgen früh, 07:30') und kurzen Tags (Termin, Todo, Frist). Ordne Termine und Todos im Zusammenhang ein und betone nur das wirklich Wichtige.",
     include_mail_summary: false,
 };
 

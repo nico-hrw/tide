@@ -35,12 +35,12 @@ function parseBriefingTagTone(raw: string): BriefingTagTone {
     }
 }
 
-const KIND_DOT: Record<string, string> = {
-    event: "#2563eb",
-    todo: "#059669",
-    note: "#6366f1",
-    warn: "#d97706",
-    text: "#8c8c94",
+const PILL_CLASSES: Record<string, string> = {
+    event: "bg-blue-500/12 text-blue-700 hover:bg-blue-500/20 dark:bg-blue-400/15 dark:text-blue-300 dark:hover:bg-blue-400/25",
+    todo: "bg-emerald-500/12 text-emerald-700 hover:bg-emerald-500/20 dark:bg-emerald-400/15 dark:text-emerald-300 dark:hover:bg-emerald-400/25",
+    note: "bg-indigo-500/12 text-indigo-700 hover:bg-indigo-500/20 dark:bg-indigo-400/15 dark:text-indigo-300 dark:hover:bg-indigo-400/25",
+    warn: "bg-amber-500/15 text-amber-800 hover:bg-amber-500/25 dark:bg-amber-400/15 dark:text-amber-300 dark:hover:bg-amber-400/25",
+    text: "bg-t2-sub text-t2-ink hover:bg-t2-line",
 };
 
 function InlinePill({
@@ -54,15 +54,14 @@ function InlinePill({
     tooltip?: string;
     onClick?: () => void;
 }) {
-    const dotColor = KIND_DOT[kind] || KIND_DOT.text;
+    const pillClass = PILL_CLASSES[kind] ?? PILL_CLASSES.text;
     return (
         <span className="group/tip relative inline-flex align-baseline">
             <button
                 type="button"
                 onClick={onClick}
-                className="mx-0.5 inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] bg-t2-sub px-[7px] py-[1px] text-[13px] font-medium text-t2-ink transition-colors hover:bg-t2-line"
+                className={`mx-0.5 inline-flex cursor-pointer items-center rounded-[5px] px-[7px] py-[1px] text-[13px] font-medium transition-colors ${pillClass}`}
             >
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: dotColor }} />
                 <span>{label}</span>
             </button>
             {tooltip && (
