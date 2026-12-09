@@ -141,6 +141,12 @@
   --t2-stage: #EDEDF0;
   --t2-r: 10px;
   --t2-r-lg: 14px;
+  --t2-briefing-accent: #4338CA;
+  --t2-briefing-tag-bg: #ECEBE7;
+  --t2-briefing-tag-ink: #5B5B57;
+  --t2-briefing-todo-bg: #EEF0FD;
+  --t2-briefing-todo-ink: #4338CA;
+  --t2-briefing-overdue: #9A5B13;
 
   /* Terminfarben (Palette Nr. 1) */
   --cal-praktikum: #5C6E6C;
@@ -237,6 +243,12 @@
   --overlay-danger-hover: #F97066;
   --overlay-danger-text: #0B0B0D;
   --t2-stage: #050506;
+  --t2-briefing-accent: #818CF8;
+  --t2-briefing-tag-bg: #232329;
+  --t2-briefing-tag-ink: #A1A1AA;
+  --t2-briefing-todo-bg: rgba(99, 102, 241, 0.18);
+  --t2-briefing-todo-ink: #A5B4FC;
+  --t2-briefing-overdue: #F59E0B;
 
   --background: var(--t2-bg);
   --foreground: var(--t2-ink);

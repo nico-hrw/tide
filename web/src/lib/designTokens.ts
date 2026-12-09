@@ -25,6 +25,18 @@ export const DT = {
     heroShadow: '0 6px 18px rgba(43, 63, 97, 0.18)',
     heroInk: '#ffffff',
 
+    // Morning Briefing editorial tokens (light/dark via globals.css)
+    briefing: {
+        accent: 'var(--t2-briefing-accent)',
+        tagBg: 'var(--t2-briefing-tag-bg)',
+        tagInk: 'var(--t2-briefing-tag-ink)',
+        todoBg: 'var(--t2-briefing-todo-bg)',
+        todoInk: 'var(--t2-briefing-todo-ink)',
+        overdueInk: 'var(--t2-briefing-overdue)',
+        tagRadius: '4px',
+        cardRadius: '14px',
+    },
+
     // Elevation & Shadows
     shadowSm: '0 1px 2px 0 rgb(0 0 0 / 0.05)',
     shadowFloat: '0px 8px 24px rgba(0, 0, 0, 0.08)',

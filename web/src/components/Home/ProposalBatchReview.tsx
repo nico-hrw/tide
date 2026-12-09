@@ -59,6 +59,7 @@ export function ProposalBatchReview({
 
     return (
         <section
+            id="proposal-batch-review"
             aria-label="Vorgeschlagene KI-Änderungen"
             className="mb-6 rounded-[14px] border border-t2-line bg-t2-surface px-4 py-3.5 shadow-[0px_4px_16px_0px_rgba(17,24,39,0.06)]"
         >
@@ -80,7 +81,7 @@ export function ProposalBatchReview({
                     const isPackage = batch.count > 1 && batch.resource_type !== "note";
                     const title = batch.batch_title || `${RESOURCE_LABEL[batch.resource_type]}-Vorschläge`;
                     return (
-                        <div key={batch.batch_id} className="rounded-[10px] border border-t2-line-soft bg-t2-sub/40 p-3">
+                        <div key={batch.batch_id} id={`batch-${batch.batch_id}`} className="rounded-[10px] border border-t2-line-soft bg-t2-sub/40 p-3">
                             {isPackage && (
                                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-t2-line-soft pb-2">
                                     <span className="text-[12.5px] font-semibold text-t2-ink">

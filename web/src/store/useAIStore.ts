@@ -62,6 +62,25 @@ export interface AIReportBubble {
     id?: string;
 }
 
+export interface AIReportTag {
+    label: string;
+    tone?: 'neutral' | 'todo' | 'event' | 'warn' | 'accent';
+}
+
+export interface AIReportBlock {
+    label?: string;
+    text: string;
+    divider?: boolean;
+    tags?: AIReportTag[];
+}
+
+export interface AIReportSuggestion {
+    label: string;
+    count?: number | string;
+    kind?: 'event' | 'todo' | 'note';
+    id?: string;
+}
+
 export interface AIReport {
     id: string;
     user_id: string;
@@ -73,7 +92,10 @@ export interface AIReport {
     metadata: {
         subtitle?: string;
         paragraphs?: string[];
+        blocks?: AIReportBlock[];
+        tasks_note?: string;
         bubbles?: AIReportBubble[];
+        suggestions?: AIReportSuggestion[];
         sources?: AIReportSource[];
         [key: string]: unknown;
     };

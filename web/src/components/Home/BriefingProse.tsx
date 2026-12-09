@@ -1,6 +1,39 @@
 "use client";
 
 import React from "react";
+import { DT } from "@/lib/designTokens";
+
+export type BriefingTagTone = "neutral" | "todo" | "event" | "warn" | "accent";
+
+export function BriefingTag({ label, tone = "neutral" }: { label: string; tone?: BriefingTagTone }) {
+    const isTodo = tone === "todo" || tone === "accent";
+    return (
+        <span
+            className="ml-2 inline-block align-[1px] text-[11px] font-semibold tracking-[0.01em]"
+            style={{
+                borderRadius: DT.briefing.tagRadius,
+                padding: "2px 7px",
+                backgroundColor: isTodo ? DT.briefing.todoBg : DT.briefing.tagBg,
+                color: isTodo ? DT.briefing.todoInk : DT.briefing.tagInk,
+            }}
+        >
+            {label}
+        </span>
+    );
+}
+
+function parseBriefingTagTone(raw: string): BriefingTagTone {
+    switch (raw) {
+        case "neutral":
+        case "todo":
+        case "event":
+        case "warn":
+        case "accent":
+            return raw;
+        default:
+            return "neutral";
+    }
+}
 
 const KIND_DOT: Record<string, string> = {
     event: "#2563eb",
@@ -56,6 +89,16 @@ export function renderBriefingProse(
             const colonIdx = head.indexOf(":");
             const kind = colonIdx >= 0 ? head.slice(0, colonIdx).trim() : "text";
             const refOrLabel = colonIdx >= 0 ? head.slice(colonIdx + 1).trim() : head.trim();
+
+            if (kind === "tag") {
+                const tagColonIdx = refOrLabel.indexOf(":");
+                if (tagColonIdx >= 0) {
+                    const tone = parseBriefingTagTone(refOrLabel.slice(0, tagColonIdx).trim());
+                    const tagLabel = refOrLabel.slice(tagColonIdx + 1).trim();
+                    return <BriefingTag key={idx} label={tagLabel} tone={tone} />;
+                }
+                return <BriefingTag key={idx} label={refOrLabel} tone="neutral" />;
+            }
 
             let label = refOrLabel;
             let tooltip: string | undefined;

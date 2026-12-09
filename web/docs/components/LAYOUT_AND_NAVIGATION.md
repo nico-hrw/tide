@@ -6,7 +6,7 @@
 
 | Module | File | Role |
 |--------|------|------|
-| designTokens | `web/src/lib/designTokens.ts` | **Single source for all visual constants** — `DT.glass(isDark)`, `DT.chip(active, isDark)`, `DT.radius`, `DT.blur`, `DT.accent`, `DT.cardBg`, `DT.mutedText`, `DT.primaryText`, `DT.heroGradient` / `DT.heroShadow` / `DT.heroInk` (Home hero card). Import from here; **never hardcode blur/radius/color values inline** in new components. |
+| designTokens | `web/src/lib/designTokens.ts` | **Single source for all visual constants** — `DT.glass(isDark)`, `DT.chip(active, isDark)`, `DT.radius`, `DT.blur`, `DT.accent`, `DT.cardBg`, `DT.mutedText`, `DT.primaryText`, `DT.heroGradient` / `DT.heroShadow` / `DT.heroInk` (Home hero card), and `DT.briefing` (Morning Briefing editorial tokens). Import from here; **never hardcode blur/radius/color values inline** in new components. |
 
 
 ## Dashboard & Orchestration
@@ -47,8 +47,11 @@ The Home page is the landing view on app start and via the "Home" row in the sid
 
 | Component / Module | File | Role |
 |--------------------|------|------|
-| HomePage | `web/src/components/Home/HomePage.tsx` | Page layout (centered column, ~1/6 white space on top): greeting, date, daily sentence, the two widgets, `ActivityFeed`. Re-evaluates "now" every minute. |
-| HomeWidgets | `web/src/components/Home/HomeWidgets.tsx` | `NextEventWidget` (hero, gradient from `DT.heroGradient`: current appointment, small "Als nächstes" line) and `TasksWidget` ("x/y Aufgaben heute", progress bar, small "n überfällig"). |
+| HomePage | `web/src/components/Home/HomePage.tsx` | Page layout (max-w-1200px centered column, atmospheric top gradient): loads `batches` and `latestReport` from `useAIStore`, composes `HomeHero`, `ProposalBatchReview`, and `ActivityFeed`. Re-evaluates "now" every minute. |
+| HomeHero | `web/src/components/Home/HomeHero.tsx` | Hero header: standard greeting, date, daily sentence, and widget pair by default; when `latestReport` is present, renders the two-column Morning Briefing editorial layout with flexible agent-driven `blocks`, `paragraphs`, `sections`, `tasks_note`, `suggestions`, optional `bubbles`, live `KI-Vorschläge` batches, sources drawer, and dismiss action. |
+| BriefingProse | `web/src/components/Home/BriefingProse.tsx` | `renderBriefingProse` (inline `[[kind:...|label|tooltip]]` pills, `==`/`++`/`--`/`**` highlights, and `[[tag:...]]`) plus `BriefingTag` (`neutral`, `todo`, `event`, `warn`, `accent` tones styled via `DT.briefing`). |
+| ProposalBatchReview | `web/src/components/Home/ProposalBatchReview.tsx` | Interactive review card (`#proposal-batch-review`) for pending AI proposal batches (`create`/`update`/`delete` on notes, events, todos), supporting per-item and batch-level accept/reject actions. |
+| HomeWidgets | `web/src/components/Home/HomeWidgets.tsx` | `NextEventWidget` (hero, gradient from `DT.heroGradient`: current appointment, small "Als nächstes" line) and `TasksWidget` (`"card"` and `"editorial"` variants + optional `note`, "x/y Aufgaben heute", progress bar, overdue status). |
 | homeSummary | `web/src/components/Home/homeSummary.ts` | Pure logic: `summarizeEvents`, `summarizeTasks` (respects active workspaces), `greetingFor`, `dailySentence`, `formatEventRange`. Vitest: `Home/__tests__/`. |
 | ActivityFeed | `web/src/components/Home/ActivityFeed.tsx` | Heading, underline tabs per source (from `/activities/sources`) plus local "Notizen"/"Aufgaben", day-grouped list, "Ältere anzeigen", unread header. Merges server entries with locally derived ones. |
 | ActivityItem | `web/src/components/Home/ActivityItem.tsx` | One card: avatar only when an `actor` exists, title/summary/time; click expands body, attachments, links, meta line and text actions; cards without extra content jump to their primary link. The day label (`heute`, `gestern`, `1.`/`DI`, `27.`/`NOV`) sits outside left of the first card of a day (`min-[1330px]`, inside the left padding below). |

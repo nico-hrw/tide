@@ -37,9 +37,52 @@ export function NextEventWidget({ summary, now, onOpen }: { summary: EventSummar
 }
 
 /** "3/5 Aufgaben heute" with a progress bar and, small, how many are overdue. */
-export function TasksWidget({ summary, onOpen }: { summary: TaskSummary; onOpen?: () => void }) {
+export function TasksWidget({
+    summary,
+    onOpen,
+    variant = "card",
+    note,
+}: {
+    summary: TaskSummary;
+    onOpen?: () => void;
+    variant?: "card" | "editorial";
+    note?: string | null;
+}) {
     const { done, total, overdue } = summary;
     const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+    if (variant === "editorial") {
+        return (
+            <section aria-label="Aufgaben heute">
+                <button
+                    type="button"
+                    onClick={onOpen}
+                    className="cursor-pointer text-left text-[13px] font-medium text-t2-ink-3 hover:text-t2-ink transition-colors"
+                >
+                    Aufgaben heute
+                </button>
+                <div className="mt-2 flex items-baseline gap-2 tabular-nums">
+                    <span className="text-[56px] font-bold leading-none tracking-[-0.03em] text-t2-ink">{done}</span>
+                    <span className="text-[28px] font-medium leading-none text-t2-ink-3">/ {total}</span>
+                </div>
+                <div
+                    className="mt-3.5 h-1 overflow-hidden rounded-[2px] bg-t2-line"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={pct}
+                >
+                    <div className="h-full transition-all" style={{ width: `${pct}%`, backgroundColor: DT.briefing.accent }} />
+                </div>
+                <div
+                    className={`mt-2.5 text-[14px] font-medium${overdue === 0 ? " text-t2-ink-3" : ""}`}
+                    style={{ color: overdue > 0 ? DT.briefing.overdueInk : undefined }}
+                >
+                    {overdue > 0 ? `${overdue} überfällig` : "Nichts überfällig"}
+                </div>
+                {note && <p className="mt-3 text-[14px] leading-[1.55] text-t2-ink-2">{note}</p>}
+            </section>
+        );
+    }
     return (
         <section aria-label="Aufgaben heute" className="flex min-h-[184px] flex-col justify-between rounded-[14px] border border-t2-line bg-t2-surface px-4 py-3.5 shadow-[0px_4px_16px_0px_rgba(17,24,39,0.06)]">
             <header className="flex items-center justify-between">
