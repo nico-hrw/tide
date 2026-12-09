@@ -111,10 +111,36 @@ export function registerAITools(server: McpServer, client: TideClient) {
                 })
               )
               .optional(),
+            important_todos: z
+              .array(
+                z.union([
+                  z.string(),
+                  z.object({
+                    title: z.string(),
+                    meta: z.string().optional(),
+                    due: z.string().optional(),
+                    overdue: z.boolean().optional(),
+                    id: z.string().optional(),
+                  }),
+                ])
+              )
+              .optional(),
+            gradient: z
+              .union([
+                z.array(z.string()),
+                z.object({
+                  from: z.string().optional(),
+                  via: z.string().optional(),
+                  to: z.string().optional(),
+                  angle: z.number().optional(),
+                  opacity: z.number().optional(),
+                }),
+              ])
+              .optional(),
           })
           .passthrough()
           .optional()
-          .describe("Optional metadata: subtitle, concise paragraphs, colored focus bubbles, sources dropdown, and optional layout building blocks (blocks, tasks_note, suggestions)"),
+          .describe("Optional metadata: subtitle, concise paragraphs, colored focus bubbles, sources dropdown, optional layout building blocks (blocks, tasks_note, suggestions, important_todos), and gradient (AI-chosen diagonal background colors)"),
       },
     },
     async (args) => runTool(() => client.post("/external/reports", args))

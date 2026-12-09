@@ -12,10 +12,18 @@ import type {
     AIReportSection,
     AIReportSource,
     AIReportSuggestion,
+    AIReportTodoItem,
 } from "@/store/useAIStore";
 import { BriefingTag, renderBriefingProse } from "./BriefingProse";
 import { NextEventWidget, TasksWidget } from "./HomeWidgets";
-import { dailySentence, formatLongDate, homeGreeting, type EventSummary, type TaskSummary } from "./homeSummary";
+import {
+    dailySentence,
+    formatLongDate,
+    homeGreeting,
+    type EventSummary,
+    type ImportantTaskItem,
+    type TaskSummary,
+} from "./homeSummary";
 import { fireConfetti } from "@/components/Layout/MobileHeaderWidgets";
 
 const TONE_CLASSES: Record<NonNullable<AIReportBubble["tone"]>, string> = {
@@ -118,6 +126,7 @@ interface HomeHeroProps {
     now: Date;
     eventSummary: EventSummary;
     taskSummary: TaskSummary;
+    importantTasks?: ImportantTaskItem[];
     report: AIReport | null;
     batches?: AIProposalBatch[];
     onDismissReport: (id: string) => Promise<void>;
@@ -130,6 +139,7 @@ export function HomeHero({
     now,
     eventSummary,
     taskSummary,
+    importantTasks = [],
     report,
     batches = [],
     onDismissReport,
@@ -198,27 +208,31 @@ export function HomeHero({
         : [];
     const sources: AIReportSource[] = Array.isArray(report.metadata?.sources) ? report.metadata.sources : [];
     const hasBodyContent = blocks.length > 0 || paragraphs.length > 0 || sections.length > 0;
+    const importantList =
+        Array.isArray(report.metadata?.important_todos) && report.metadata.important_todos.length > 0
+            ? report.metadata.important_todos.map((item: string | AIReportTodoItem) =>
+                  typeof item === "string"
+                      ? { title: item, overdue: false }
+                      : { id: item.id, title: item.title, due: item.due ?? item.meta, overdue: Boolean(item.overdue) }
+              )
+            : importantTasks;
 
     return (
         <header className="mb-8">
-            {/* Top Header Bar (Kopfzeile) */}
-            <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 text-[14px] font-semibold tracking-[-0.01em] text-t2-ink">
-                    <span
-                        className="inline-block h-2 w-2 rounded-full"
-                        style={{ backgroundColor: DT.briefing.accent }}
-                    />
-                    <span>{report.title || "Morning Briefing"}</span>
-                </div>
-                {subtitle && <div className="tabular-nums text-[14px] text-t2-ink-3">{subtitle}</div>}
-            </div>
-
             {/* 2-Column Editorial Grid */}
             <div className="grid grid-cols-1 items-start gap-10 min-[960px]:grid-cols-[1fr_340px] min-[960px]:gap-[72px]">
                 {/* Left Column: Date, Greeting, Lead & Editorial Briefing Blocks */}
                 <div className="flex min-w-0 flex-col gap-7">
                     <div>
-                        <div className="text-[15px] text-t2-ink-3">{formatLongDate(now)}</div>
+                        <div className="flex flex-wrap items-center gap-x-2 text-[15px] text-t2-ink-3">
+                            <span>{formatLongDate(now)}</span>
+                            {subtitle && (
+                                <>
+                                    <span>·</span>
+                                    <span className="tabular-nums">{subtitle}</span>
+                                </>
+                            )}
+                        </div>
                         <h1 className="mt-2 text-[36px] font-bold leading-[1.1] tracking-[-0.025em] text-t2-ink sm:text-[44px]">
                             {homeGreeting(now)}
                             {userName ? (
@@ -298,14 +312,50 @@ export function HomeHero({
                     )}
                 </div>
 
-                {/* Right Column: Editorial Tasks, Optional Bubbles & KI-Vorschläge */}
-                <div className="flex flex-col gap-10">
+                {/* Right Column: Editorial Tasks, Important Todos, Optional Bubbles & KI-Vorschläge */}
+                <div className="flex flex-col gap-8">
                     <TasksWidget
                         summary={taskSummary}
                         variant="editorial"
                         note={tasksNote}
                         onOpen={() => onOpenView("todos")}
                     />
+
+                    {importantList.length > 0 && (
+                        <div className="border-t border-t2-line pt-5 text-right">
+                            <div className="mb-3 flex items-center justify-between">
+                                <button
+                                    type="button"
+                                    onClick={() => onOpenView("todos")}
+                                    className="cursor-pointer text-[12px] font-medium text-t2-ink-3 transition-colors hover:text-t2-ink"
+                                >
+                                    Alle →
+                                </button>
+                                <span className="text-[13px] font-medium text-t2-ink-3">Wichtige Todos</span>
+                            </div>
+                            <ul className="space-y-2">
+                                {importantList.map((todo, i) => (
+                                    <li key={todo.id ?? `imp-todo-${i}`}>
+                                        <button
+                                            type="button"
+                                            onClick={() => onOpenView("todos")}
+                                            className="group inline-flex w-full cursor-pointer items-baseline justify-end gap-2.5 text-right text-[14px] leading-snug text-t2-ink transition-colors hover:text-t2-accent"
+                                        >
+                                            {todo.due && (
+                                                <span
+                                                    className={`shrink-0 text-[12px] tabular-nums ${todo.overdue ? "" : "text-t2-ink-3"}`}
+                                                    style={todo.overdue ? { color: DT.briefing.overdueInk } : undefined}
+                                                >
+                                                    {todo.due}
+                                                </span>
+                                            )}
+                                            <span className="truncate font-medium group-hover:underline">{todo.title}</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
 
                     {customBubbles.length > 0 && (
                         <div className="grid grid-cols-1 gap-3.5">

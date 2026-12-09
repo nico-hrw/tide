@@ -3,13 +3,48 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useDataStore } from "@/store/useDataStore";
-import { useAIStore } from "@/store/useAIStore";
+import { useAIStore, type AIReportGradient } from "@/store/useAIStore";
 import { followActivityLink, type ActivityNavigationHandlers } from "@/lib/activity/navigate";
 import type { ActivityLink } from "@/lib/activity/types";
 import { ActivityFeed } from "./ActivityFeed";
 import { HomeHero } from "./HomeHero";
 import { ProposalBatchReview } from "./ProposalBatchReview";
-import { summarizeEvents, summarizeTasks, type HomeEvent } from "./homeSummary";
+import { selectImportantTasks, summarizeEvents, summarizeTasks, type HomeEvent } from "./homeSummary";
+
+const DEFAULT_DIAGONAL_GRADIENT =
+    "linear-gradient(135deg, rgba(59, 130, 246, 0.22) 0%, rgba(99, 102, 241, 0.16) 42%, rgba(251, 146, 60, 0.14) 76%, transparent 100%)";
+
+function buildLinearGradientStops(colors: readonly string[], angle: number, pct: number): string {
+    if (colors.length === 1) {
+        return `linear-gradient(${angle}deg, color-mix(in srgb, ${colors[0]} ${pct}%, transparent) 0%, transparent 78%)`;
+    }
+    const stops = colors.map((c, i) => {
+        const stopPct = Math.round((i / (colors.length - 1)) * 78);
+        return `color-mix(in srgb, ${c} ${pct}%, transparent) ${stopPct}%`;
+    });
+    return `linear-gradient(${angle}deg, ${stops.join(", ")}, transparent 100%)`;
+}
+
+/** Builds a diagonal CSS linear-gradient wash from an optional AI report gradient config or color list. */
+export function buildDiagonalGradientStyle(gradient?: AIReportGradient): string {
+    if (!gradient) return DEFAULT_DIAGONAL_GRADIENT;
+
+    if (Array.isArray(gradient)) {
+        const colors = gradient.filter((c): c is string => typeof c === "string" && c.trim().length > 0);
+        if (colors.length === 0) return DEFAULT_DIAGONAL_GRADIENT;
+        return buildLinearGradientStops(colors, 135, 22);
+    }
+
+    const angle = typeof gradient.angle === "number" && Number.isFinite(gradient.angle) ? gradient.angle : 135;
+    const opacity =
+        typeof gradient.opacity === "number" && Number.isFinite(gradient.opacity)
+            ? Math.max(0.05, Math.min(0.6, gradient.opacity))
+            : 0.22;
+    const pct = Math.round(opacity * 100);
+    const colors = [gradient.from, gradient.via, gradient.to].filter((c): c is string => Boolean(c && c.trim()));
+    if (colors.length === 0) return DEFAULT_DIAGONAL_GRADIENT;
+    return buildLinearGradientStops(colors, angle, pct);
+}
 
 export interface HomePageProps {
     userName?: string;
@@ -65,6 +100,7 @@ export default function HomePage({ userName, events, navigation }: HomePageProps
 
     const eventSummary = useMemo(() => summarizeEvents(events, now), [events, now]);
     const taskSummary = useMemo(() => summarizeTasks(tasks, activeSafes, now), [tasks, activeSafes, now]);
+    const importantTasks = useMemo(() => selectImportantTasks(tasks, activeSafes, now, 4), [tasks, activeSafes, now]);
     const follow = (link: ActivityLink) => { followActivityLink(link, navigation); };
 
     return (
@@ -72,12 +108,11 @@ export default function HomePage({ userName, events, navigation }: HomePageProps
             {/* Atmospheric watercolor gradient wash at the top, fading smoothly into the page */}
             <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-[240px]"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[360px]"
                 style={{
-                    background:
-                        "radial-gradient(ellipse 65% 95% at 18% 0%, rgba(59, 130, 246, 0.22), transparent 68%), radial-gradient(ellipse 55% 90% at 82% 5%, rgba(251, 146, 60, 0.16), transparent 66%), radial-gradient(ellipse 60% 80% at 50% 0%, rgba(99, 102, 241, 0.18), transparent 72%)",
-                    maskImage: "linear-gradient(to bottom, black 25%, transparent 100%)",
-                    WebkitMaskImage: "linear-gradient(to bottom, black 25%, transparent 100%)",
+                    background: buildDiagonalGradientStyle(latestReport?.metadata?.gradient),
+                    maskImage: "linear-gradient(155deg, black 15%, transparent 88%)",
+                    WebkitMaskImage: "linear-gradient(155deg, black 15%, transparent 88%)",
                 }}
             />
 
@@ -87,6 +122,7 @@ export default function HomePage({ userName, events, navigation }: HomePageProps
                     now={now}
                     eventSummary={eventSummary}
                     taskSummary={taskSummary}
+                    importantTasks={importantTasks}
                     report={latestReport}
                     batches={batches}
                     onDismissReport={deleteReport}

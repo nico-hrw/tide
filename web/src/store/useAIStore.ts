@@ -81,6 +81,24 @@ export interface AIReportSuggestion {
     id?: string;
 }
 
+export interface AIReportTodoItem {
+    title: string;
+    meta?: string;
+    due?: string;
+    overdue?: boolean;
+    id?: string;
+}
+
+export interface AIReportGradientConfig {
+    from?: string;
+    via?: string;
+    to?: string;
+    angle?: number;
+    opacity?: number;
+}
+
+export type AIReportGradient = string[] | AIReportGradientConfig;
+
 export interface AIReport {
     id: string;
     user_id: string;
@@ -97,6 +115,8 @@ export interface AIReport {
         bubbles?: AIReportBubble[];
         suggestions?: AIReportSuggestion[];
         sources?: AIReportSource[];
+        important_todos?: Array<string | AIReportTodoItem>;
+        gradient?: AIReportGradient;
         [key: string]: unknown;
     };
     created_at: string;

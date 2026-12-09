@@ -84,6 +84,48 @@ export function summarizeTasks(tasks: readonly TaskItem[], activeSafes: readonly
     return { done, total, overdue };
 }
 
+export interface ImportantTaskItem {
+    id: string;
+    title: string;
+    due?: string;
+    overdue: boolean;
+}
+
+/** Picks up to `limit` open tasks (overdue first, then due today) from active safes. */
+export function selectImportantTasks(
+    tasks: readonly TaskItem[],
+    activeSafes: readonly string[],
+    now: Date = new Date(),
+    limit: number = 4,
+): ImportantTaskItem[] {
+    const today = startOfDay(now);
+    const items: Array<ImportantTaskItem & { sortTime: number }> = [];
+
+    for (const t of tasks) {
+        if (t.isCompleted || t.isArchived || !todoVisibleInSafes(t, activeSafes)) continue;
+        const date = parseDateSafe(t.dueDate);
+        if (!date) continue;
+        const day = startOfDay(date);
+        const overdue = isBefore(day, today);
+        const isToday = isSameDay(day, today);
+        if (!overdue && !isToday) continue;
+        items.push({
+            id: t.id,
+            title: t.title || 'Ohne Titel',
+            due: overdue ? format(date, 'd. MMM', { locale: de }) : 'Heute',
+            overdue,
+            sortTime: date.getTime(),
+        });
+    }
+
+    items.sort((a, b) => {
+        if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
+        return a.sortTime - b.sortTime;
+    });
+
+    return items.slice(0, limit).map(({ id, title, due, overdue }) => ({ id, title, due, overdue }));
+}
+
 export function greetingFor(now: Date = new Date()): string {
     const h = now.getHours();
     if (h < 5) return 'Gute Nacht';
