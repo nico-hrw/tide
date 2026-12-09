@@ -106,8 +106,8 @@ export function ActivityItem({ activity: a, dayLabel, onFollow, onSetRead, onArc
     };
 
     return (
-        <div className="relative mb-2 pl-[84px] min-[1330px]:pl-0">
-            <div className="absolute left-0 top-0 w-[72px] min-[1330px]:right-full min-[1330px]:left-auto min-[1330px]:mr-4"><DayLabel label={dayLabel} /></div>
+        <div className="relative mb-2 pl-[84px] min-[1460px]:pl-0">
+            <div className="absolute left-0 top-0 w-[72px] min-[1460px]:right-full min-[1460px]:left-auto min-[1460px]:mr-4"><DayLabel label={dayLabel} /></div>
             <article
                 role={interactive ? "button" : undefined}
                 tabIndex={interactive ? 0 : undefined}

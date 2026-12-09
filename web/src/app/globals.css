@@ -147,6 +147,14 @@
   --t2-briefing-todo-bg: #EEF0FD;
   --t2-briefing-todo-ink: #4338CA;
   --t2-briefing-overdue: #9A5B13;
+  --t2-briefing-pill-event-bg: rgba(59, 130, 246, 0.14);
+  --t2-briefing-pill-event-ink: #1D4ED8;
+  --t2-briefing-pill-todo-bg: rgba(16, 185, 129, 0.14);
+  --t2-briefing-pill-todo-ink: #047857;
+  --t2-briefing-pill-note-bg: rgba(99, 102, 241, 0.14);
+  --t2-briefing-pill-note-ink: #4338CA;
+  --t2-briefing-pill-warn-bg: rgba(245, 158, 11, 0.16);
+  --t2-briefing-pill-warn-ink: #B45309;
 
   /* Terminfarben (Palette Nr. 1) */
   --cal-praktikum: #5C6E6C;
@@ -249,6 +257,14 @@
   --t2-briefing-todo-bg: rgba(99, 102, 241, 0.18);
   --t2-briefing-todo-ink: #A5B4FC;
   --t2-briefing-overdue: #F59E0B;
+  --t2-briefing-pill-event-bg: rgba(96, 165, 250, 0.18);
+  --t2-briefing-pill-event-ink: #93C5FD;
+  --t2-briefing-pill-todo-bg: rgba(52, 211, 153, 0.18);
+  --t2-briefing-pill-todo-ink: #6EE7B7;
+  --t2-briefing-pill-note-bg: rgba(129, 140, 248, 0.18);
+  --t2-briefing-pill-note-ink: #A5B4FC;
+  --t2-briefing-pill-warn-bg: rgba(251, 191, 36, 0.18);
+  --t2-briefing-pill-warn-ink: #FCD34D;
 
   --background: var(--t2-bg);
   --foreground: var(--t2-ink);

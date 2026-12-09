@@ -116,7 +116,7 @@ export default function HomePage({ userName, events, navigation }: HomePageProps
                 }}
             />
 
-            <div className="relative mx-auto max-w-[1200px] px-6 pb-16 pt-16 min-[1100px]:px-10 min-[1100px]:pt-20">
+            <div className="relative mx-auto max-w-[1200px] px-6 pb-16 pt-16 min-[1100px]:px-14 min-[1100px]:pt-20">
                 <HomeHero
                     userName={userName}
                     now={now}

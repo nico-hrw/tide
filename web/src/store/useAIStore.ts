@@ -57,7 +57,7 @@ export interface AIReportBubble {
     kicker: string;
     title: string;
     subtitle?: string;
-    tone?: 'hero' | 'indigo' | 'amber' | 'emerald' | 'rose' | 'neutral';
+    tone?: 'hero' | 'indigo' | 'amber' | 'emerald' | 'rose' | 'neutral' | 'praktikum' | 'studium' | 'social' | 'uni' | 'geb';
     kind?: 'event' | 'todo' | 'note';
     id?: string;
 }

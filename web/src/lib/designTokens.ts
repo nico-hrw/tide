@@ -35,6 +35,13 @@ export const DT = {
         overdueInk: 'var(--t2-briefing-overdue)',
         tagRadius: '4px',
         cardRadius: '14px',
+        pills: {
+            event: { bg: 'var(--t2-briefing-pill-event-bg)', ink: 'var(--t2-briefing-pill-event-ink)' },
+            todo:  { bg: 'var(--t2-briefing-pill-todo-bg)',  ink: 'var(--t2-briefing-pill-todo-ink)' },
+            note:  { bg: 'var(--t2-briefing-pill-note-bg)',  ink: 'var(--t2-briefing-pill-note-ink)' },
+            warn:  { bg: 'var(--t2-briefing-pill-warn-bg)',  ink: 'var(--t2-briefing-pill-warn-ink)' },
+            text:  { bg: 'var(--t2-sub)',                    ink: 'var(--t2-ink)' },
+        },
     },
 
     // Elevation & Shadows

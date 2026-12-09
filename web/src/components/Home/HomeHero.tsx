@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { ChevronDown, ChevronUp, Database, X } from "lucide-react";
-import { DT } from "@/lib/designTokens";
+import { calendarPalette, DT } from "@/lib/designTokens";
 import type {
     AIProposalBatch,
     AIReport,
@@ -26,13 +26,21 @@ import {
 } from "./homeSummary";
 import { fireConfetti } from "@/components/Layout/MobileHeaderWidgets";
 
-const TONE_CLASSES: Record<NonNullable<AIReportBubble["tone"]>, string> = {
-    hero: "border-0 text-white",
-    indigo: "border border-indigo-500/20 bg-indigo-500/10 text-t2-ink",
-    amber: "border border-amber-500/25 bg-amber-500/10 text-t2-ink",
-    emerald: "border border-emerald-500/25 bg-emerald-500/10 text-t2-ink",
-    rose: "border border-rose-500/25 bg-rose-500/10 text-t2-ink",
-    neutral: "border border-t2-line bg-t2-surface text-t2-ink",
+const BUBBLE_PALETTE: Record<
+    NonNullable<AIReportBubble["tone"]>,
+    { background: string; color: string; border?: string }
+> = {
+    hero:      { background: DT.heroGradient, color: DT.heroInk },
+    praktikum: { background: calendarPalette.praktikum.bg, color: calendarPalette.praktikum.ink },
+    studium:   { background: calendarPalette.studium.bg,   color: calendarPalette.studium.ink },
+    social:    { background: calendarPalette.social.bg,    color: calendarPalette.social.ink },
+    uni:       { background: calendarPalette.uni.bg,       color: calendarPalette.uni.ink },
+    geb:       { background: calendarPalette.geb.bg,       color: calendarPalette.geb.ink },
+    indigo:    { background: calendarPalette.praktikum.bg, color: calendarPalette.praktikum.ink },
+    emerald:   { background: calendarPalette.studium.bg,   color: calendarPalette.studium.ink },
+    amber:     { background: calendarPalette.social.bg,    color: calendarPalette.social.ink },
+    rose:      { background: calendarPalette.uni.bg,       color: calendarPalette.uni.ink },
+    neutral:   { background: "var(--t2-surface)",          color: "var(--t2-ink)", border: "1px solid var(--t2-line)" },
 };
 
 function AIBubbleCard({
@@ -44,8 +52,8 @@ function AIBubbleCard({
     onOpenNote?: (id: string) => void;
     onOpenView?: (view: "calendar" | "todos") => void;
 }) {
-    const tone = bubble.tone ?? "indigo";
-    const isHero = tone === "hero";
+    const tone = bubble.tone ?? "praktikum";
+    const palette = BUBBLE_PALETTE[tone] ?? BUBBLE_PALETTE.praktikum;
     const handleClick = () => {
         if (bubble.kind === "note" && bubble.id) onOpenNote?.(bubble.id);
         else if (bubble.kind === "event") onOpenView?.("calendar");
@@ -56,18 +64,21 @@ function AIBubbleCard({
         <button
             type="button"
             onClick={handleClick}
-            className={`flex min-h-[96px] cursor-pointer flex-col justify-between rounded-[14px] px-4 py-3.5 text-left transition-transform duration-150 hover:-translate-y-0.5 ${TONE_CLASSES[tone]}`}
-            style={isHero ? { background: DT.heroGradient, boxShadow: DT.heroShadow, color: DT.heroInk } : undefined}
+            className="flex min-h-[96px] cursor-pointer flex-col justify-between rounded-[14px] px-4 py-3.5 text-left transition-transform duration-150 hover:-translate-y-0.5"
+            style={{
+                background: palette.background,
+                color: palette.color,
+                border: palette.border ?? "none",
+                boxShadow: tone === "hero" ? DT.heroShadow : undefined,
+            }}
         >
-            <span
-                className={`block text-[11px] font-bold uppercase tracking-[0.06em] ${isHero ? "opacity-85" : "text-t2-ink-3"}`}
-            >
+            <span className="block text-[11px] font-bold uppercase tracking-[0.06em] opacity-80">
                 {bubble.kicker}
             </span>
             <div className="mt-2">
                 <div className="text-[16px] font-bold leading-[1.2] tracking-[-0.015em]">{bubble.title}</div>
                 {bubble.subtitle && (
-                    <div className={`mt-1.5 text-[12.5px] leading-snug ${isHero ? "opacity-90" : "text-t2-ink-2"}`}>
+                    <div className="mt-1.5 text-[12.5px] leading-snug opacity-85">
                         {bubble.subtitle}
                     </div>
                 )}
