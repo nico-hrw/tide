@@ -20,7 +20,7 @@ Note: `sys/android/` is the gitignored native Jetpack Compose client (`com.tide.
 ## Token-Saving Search & Ignore Rules
 
 - **Never** search, glob, or edit inside `tide-dev/`, `.claude/worktrees/`, `.agent_comm/`, `backups/`, `docs/inspo/`, `docs/mockups/`, `node_modules/`, or `.next/`.
-- **Never** full-read `web/docs/COMPONENTS.md` (118 KB) or `docs/API.md` (55 KB) — grep headings (`^## `) and read targeted line ranges, or use `tide-docs-nav`.
+- **Never** full-read `docs/API.md` (55 KB, auto-generated) — read the relevant modular source in `web/src/lib/apiDocs/content*.ts` or grep headings (`^## `). Use `web/docs/COMPONENTS.md` as an index to `web/docs/components/*.md`, or use `tide-docs-nav`.
 
 ## Project Skills (`.agents/skills/`)
 
@@ -58,7 +58,7 @@ One-liner (Web + Cloud): `cd web && npx tsc --noEmit && cd ../cloud && go build 
 7. **`designTokens` for all visuals.** Never hardcode colors, blur values, or radii.
 8. **Keep files under 500 lines.** If a file grows past this, flag it for splitting.
 9. **No `any` in new code.** Existing `any` errors are grandfathered; don't add more.
-10. **Update docs when changing components.** `web/docs/COMPONENTS.md` is the component register.
+10. **Update docs when changing components.** `web/docs/COMPONENTS.md` indexes `web/docs/components/*.md`.
 
 ## What NOT to touch (without explicit instruction)
 

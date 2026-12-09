@@ -12,8 +12,9 @@ description: >-
 
 1. **Ignore duplicate/noisy directories** during search and glob:
    - `tide-dev/` (separate `dev` worktree), `.claude/worktrees/`, `.agent_comm/`, `backups/`, `docs/inspo/`, `docs/mockups/`, `node_modules/`, `.next/`.
-2. **Never full-read oversized docs:**
-   - `web/docs/COMPONENTS.md` (118 KB) and `docs/API.md` (55 KB) must **only** be searched by heading (`^## `) and read in targeted line ranges.
+2. **Never full-read oversized generated docs:**
+   - `docs/API.md` (55 KB) is auto-generated from `web/src/lib/apiDocs/content*.ts`. Read the matching modular TypeScript file below or grep `^## ` headings.
+   - `web/docs/COMPONENTS.md` is a slim index pointing to 6 thematic files in `web/docs/components/`.
 3. **Read only the matching row** from the tables below.
 
 ## Web (`web/docs/`)
@@ -21,7 +22,13 @@ description: >-
 | Topic | File |
 |-------|------|
 | Overview, conventions, design system, notes | `web/docs/ARCHITECTURE.md`, `web/docs/CONVENTIONS.md`, `web/docs/DESIGN_SYSTEM.md`, `web/docs/NOTE_SPECIFICATION.md` |
-| Component register (118 KB — grep headings!) | `web/docs/COMPONENTS.md` |
+| Component index (slim router) | `web/docs/COMPONENTS.md` |
+| Components: Layout, Dashboard, Navigation | `web/docs/components/LAYOUT_AND_NAVIGATION.md` |
+| Components: Editor, Canvas, Bundles | `web/docs/components/EDITOR_AND_CANVAS.md` |
+| Components: Calendar, Google Sync, Todos | `web/docs/components/CALENDAR_AND_TODOS.md` |
+| Components: Smart Island, Mail, Extensions | `web/docs/components/SMART_ISLAND_AND_EXTENSIONS.md` |
+| Components: Chat, Social, Sharing, Settings, Auth | `web/docs/components/SOCIAL_SHARING_AND_AUTH.md` |
+| Components: Stores, Libs, Offline, Go Handlers | `web/docs/components/STATE_LIBS_AND_BACKEND.md` |
 | Calendar (desktop, mobile touch, iCal) | `web/docs/calendar/DESKTOP_CALENDAR_ENGINE.md`, `web/docs/calendar/MOBILE_TOUCH_GESTURES.md`, `web/docs/calendar/RECURRENCE_AND_ICAL.md` |
 | Canvas & Pencil ink | `web/docs/canvas/XYFLOW_CANVAS_ARCHITECTURE.md`, `web/docs/canvas/PENCIL_INK_AND_SIDECARS.md` |
 | E2EE, keys, sharing, vault/PIN | `web/docs/crypto/E2EE_KEY_HIERARCHY.md`, `web/docs/crypto/COLLABORATIVE_CRDT_E2EE.md`, `web/docs/crypto/SHARING_AND_RE_ENCRYPTION.md`, `web/docs/crypto/VAULT_AND_PIN_SECURITY.md` |
@@ -54,7 +61,13 @@ description: >-
 
 ## Cross-Repo & Other Modules
 
-- **Full API Registry (55 KB — grep headings!):** `docs/API.md`
+- **Full API Registry (`docs/API.md`, 55 KB — auto-generated, do not full-read):** Read the modular source under `web/src/lib/apiDocs/`:
+  - Overview, Auth, Rights, Errors, Limits, Encryption: `web/src/lib/apiDocs/content.ts`
+  - Notes: `web/src/lib/apiDocs/contentNotes.ts`
+  - Events: `web/src/lib/apiDocs/contentEvents.ts`
+  - Todos: `web/src/lib/apiDocs/contentTodos.ts`
+  - Folders, Tags, Workspaces: `web/src/lib/apiDocs/contentOrganization.ts`
+  - Settings & Token Info: `web/src/lib/apiDocs/contentSettings.ts`
 - **Local Dev / Docker / Worktrees:** `README-DEV.md`
 - **MCP Server Tools:** `mcp/README.md`
 - **Android WebView & JS Bridge:** `android/README.md`

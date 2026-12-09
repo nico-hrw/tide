@@ -35,7 +35,7 @@ Local dev (PowerShell): `$env:PORT="3001"; $env:BACKEND_PORT="8081"; npm run dev
 - Always use `apiFetch` (`web/src/lib/api.ts`), never raw `fetch` in components.
 - Always use `designTokens.ts`, never hardcode colors, blur values, or radii.
 - Never add new `any` types; keep files under 500 lines.
-- Update `web/docs/COMPONENTS.md` (via targeted edit) when changing components.
+- Update the matching module under `web/docs/components/*.md` (indexed in `web/docs/COMPONENTS.md`) when changing components.
 - Do not modify `web/src/app/layout.tsx` PWA metadata or `web/public/manifest.json` without explicit instruction.
 
 ## Known Gotchas
@@ -50,5 +50,5 @@ Local dev (PowerShell): `$env:PORT="3001"; $env:BACKEND_PORT="8081"; npm run dev
 
 ## Docs & Skills
 
-- Docs live in `web/docs/` (see `tide-docs-nav` skill for topic routing; never full-read `web/docs/COMPONENTS.md`).
+- Docs live in `web/docs/` (see `tide-docs-nav` skill for topic routing; `web/docs/COMPONENTS.md` is a slim index to `web/docs/components/*.md`).
 - For debugging pitfalls, use `tide-gotchas`.
