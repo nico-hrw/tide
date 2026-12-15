@@ -107,7 +107,7 @@ export default function EventPopover({
     const [color, setColor] = useState(event.color || CALENDAR_CATEGORIES[0].key);
     const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>(getEventGroupIds(event));
     const [workspace, setWorkspace] = useState({ safe: event.safe || 'main', linkedSafes: event.linkedSafes ?? [] });
-    const [side, setSide] = useState<SidePanel | null>("actions");
+    const [side, setSide] = useState<SidePanel | null>(null);
     const [mainCard, setMainCard] = useState<HTMLDivElement | null>(null);
     // Shown at once, so quick picks (hour, then minute) build on each other before the store has the change.
     const [times, setTimes] = useState(() => ({ start: new Date(event.start), end: new Date(event.end) }));
@@ -156,7 +156,7 @@ export default function EventPopover({
         setFreq(parts.freq);
         setIntervalVal(parts.interval);
         setRecurrenceEnd(event.recurrence_end || '');
-        setSide("actions");
+        setSide(null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [event.id]);
 
@@ -268,7 +268,7 @@ export default function EventPopover({
     if (typeof document === 'undefined') return null;
     const category = resolveCategory(color);
     const accent = { bg: category.bg, ink: category.ink };
-    const done = () => setSide("actions");
+    const done = () => setSide(null);
 
     const sidePanel = side === "date" ? (
         <DatePanel key="date" label="Datum" value={times.start} fallback={times.start} accent={accent} autoFocusInput
@@ -321,25 +321,25 @@ export default function EventPopover({
                         <div
                             id="active-event-popover"
                             ref={setMainCard}
-                            className="flex w-[376px] max-w-[calc(100vw-24px)] flex-col gap-4 overflow-y-auto rounded-[32px] border border-t2-line bg-t2-surface p-5"
+                            className="flex w-[320px] max-w-[calc(100vw-24px)] flex-col gap-2.5 overflow-y-auto rounded-[24px] border border-t2-line bg-t2-surface p-3.5"
                             style={{ maxHeight: 'calc(100vh - 16px)', boxShadow: DT.overlay.shadow }}
                         >
                             <div className="shrink-0">
-                                <div className="relative rounded-[22px] pb-[22px] pl-[22px] pr-3.5 pt-3.5 transition-colors duration-[350ms]" style={{ background: category.bg, color: category.ink }}>
+                                <div className="relative rounded-[18px] pb-3.5 pl-4 pr-2.5 pt-2.5 transition-colors duration-[350ms]" style={{ background: category.bg, color: category.ink }}>
                                     <EventRing remaining={timer.remaining} ceiling={timer.ceiling} onClose={handleClose} />
                                     <div className="flex items-center gap-0.5">
                                         <button type="button" aria-label="Datum ändern" disabled={isOccurrence} onClick={() => setSide("date")}
-                                            className="mr-auto h-9 text-xs font-extrabold uppercase tracking-[0.08em] enabled:cursor-pointer">
+                                            className="mr-auto h-8 text-xs font-extrabold uppercase tracking-[0.08em] enabled:cursor-pointer">
                                             {format(times.start, "EEEEEE · d. MMMM", { locale: de })}
                                         </button>
                                         <button type="button" aria-label="Optionen" title="Optionen" aria-expanded={side !== null}
                                             onClick={() => setSide(side === "actions" ? null : "actions")}
-                                            className="grid h-9 w-9 place-items-center rounded-full hover:bg-black/10 cursor-pointer">
+                                            className="grid h-8 w-8 place-items-center rounded-full hover:bg-black/10 cursor-pointer">
                                             <MoreHorizontal size={18} />
                                         </button>
                                         <span className="w-[38px] shrink-0" />
                                     </div>
-                                    <div className="mt-2 flex items-start gap-2.5 pr-2.5">
+                                    <div className="mt-1 flex items-start gap-2.5 pr-2.5">
                                         {isTask && (
                                             <button type="button" role="checkbox" aria-checked={isCompleted} aria-label="Erledigt" onClick={() => setIsCompleted(!isCompleted)}
                                                 className="mt-1 grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[7px] border-2 border-current cursor-pointer">
@@ -355,7 +355,7 @@ export default function EventPopover({
                                             onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))}
                                             onBlur={() => handleSave()}
                                             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
-                                            className={`max-h-24 w-full min-w-0 resize-none [field-sizing:content] break-words border-none bg-transparent p-0 text-[23px] font-extrabold leading-snug outline-none placeholder:opacity-60 focus:ring-0 ${isCancelled || isCompleted ? 'line-through' : ''}`}
+                                            className={`max-h-24 w-full min-w-0 resize-none [field-sizing:content] break-words border-none bg-transparent p-0 text-[18px] font-extrabold leading-snug outline-none placeholder:opacity-60 focus:ring-0 ${isCancelled || isCompleted ? 'line-through' : ''}`}
                                             style={{ color: category.ink }}
                                             placeholder="Was passiert?"
                                         />
@@ -377,7 +377,7 @@ export default function EventPopover({
                                 {isCancelled && <span className="text-[11px] font-bold uppercase tracking-wider text-t2-now">Abgesagt</span>}
                             </div>
 
-                            <div className="rounded-[20px] border border-t2-line px-3.5">
+                            <div className="rounded-[16px] border border-t2-line px-3">
                                 <WorkspaceRow
                                     safe={workspace.safe}
                                     onChange={(safe) => { const next = { safe, linkedSafes: workspace.linkedSafes }; setWorkspace(next); handleSave(next); }}
@@ -409,7 +409,7 @@ export default function EventPopover({
                                 placeholder="Notiz schreiben …"
                                 rows={2}
                                 toastZIndex={1100}
-                                className="w-full shrink-0 resize-none rounded-[20px] bg-t2-sub px-[18px] py-3.5 text-[13px] leading-relaxed text-t2-ink outline-none placeholder:text-t2-ink-3 focus:ring-1 focus:ring-t2-accent"
+                                className="w-full shrink-0 resize-none rounded-[16px] bg-t2-sub px-3.5 py-2.5 text-[12.5px] leading-relaxed text-t2-ink outline-none placeholder:text-t2-ink-3 focus:ring-1 focus:ring-t2-accent"
                             />
                         </div>
                         {side && (

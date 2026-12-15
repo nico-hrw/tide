@@ -3,9 +3,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DT } from '@/lib/designTokens';
 
-const GAP = 12;
-const WIDE = 280;
-const NARROW = 220;
+const GAP = 8;
+const WIDE = 244;
+const NARROW = 184;
 const MARGIN = 8;
 
 type Placement = 'right' | 'left' | 'over';
@@ -67,7 +67,7 @@ export function SideCard({ main, panel, wide, children }: {
             className="pointer-events-auto absolute z-10 overflow-y-auto overflow-x-hidden rounded-3xl border border-t2-line bg-t2-surface transition-[width,height] duration-[400ms] ease-[cubic-bezier(.3,.8,.3,1)]"
             style={{ ...POSITION[placement], width, height, maxHeight: 'calc(100vh - 16px)', boxShadow: DT.overlay.shadow }}
         >
-            <div ref={content} key={panel} className={`animate-in fade-in slide-in-from-bottom-2 duration-300 ${wide ? 'p-4' : 'p-2.5'}`} style={{ width: width - 2 }}>
+            <div ref={content} key={panel} className={`animate-in fade-in slide-in-from-bottom-2 duration-300 ${wide ? 'p-3' : 'p-2'}`} style={{ width: width - 2 }}>
                 {children}
             </div>
         </div>

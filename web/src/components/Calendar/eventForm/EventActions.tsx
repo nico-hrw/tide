@@ -4,7 +4,7 @@ import React from 'react';
 import { Ban, Eye, EyeOff, Globe, Share2, SquareCheck, Star, Trash2 } from 'lucide-react';
 import { DT } from '@/lib/designTokens';
 
-const ROW = 'group flex h-12 w-full items-center gap-3 rounded-2xl px-1.5 text-left text-[13px] font-bold text-t2-ink enabled:cursor-pointer enabled:hover:bg-t2-sub disabled:opacity-40';
+const ROW = 'group flex h-9 w-full items-center gap-3 rounded-2xl px-1.5 text-left text-[13px] font-bold text-t2-ink enabled:cursor-pointer enabled:hover:bg-t2-sub disabled:opacity-40';
 
 /** One option: the icon turns into its colour while hovered or switched on. */
 function Action({ icon, label, color, on, onClick, danger, disabled, title }: {

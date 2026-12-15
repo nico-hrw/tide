@@ -41,6 +41,16 @@ function advanceRecurrenceDate(current: Date, freq: string, interval: number): b
   return false;
 }
 
+function isFullDaySpan(start: Date, end: Date): boolean {
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return false;
+  if (start.getHours() !== 0 || start.getMinutes() !== 0) return false;
+  if (isSameDay(start, end)) {
+    return end.getHours() === 23 && end.getMinutes() === 59;
+  }
+  const durationMs = end.getTime() - start.getTime();
+  return durationMs >= 23 * 3_600_000 + 55 * 60_000 && end.getHours() === 0 && end.getMinutes() === 0;
+}
+
 export function expandMobileEvents(
   events: CalendarEvent[],
   activeDate: Date | string,
@@ -75,8 +85,14 @@ export function expandMobileEvents(
       if (dayOverrides.end) end.setTime(new Date(dayOverrides.end).getTime());
     }
 
+    const rawFlags = evt as CalendarEvent & { isAllDay?: boolean; is_all_day?: boolean; all_day?: boolean };
+    const normalizedAllDay = Boolean(
+      rawFlags.allDay || rawFlags.isAllDay || rawFlags.is_all_day || rawFlags.all_day || isFullDaySpan(start, end)
+    );
+
     expanded.push({
       ...evt,
+      allDay: normalizedAllDay,
       is_cancelled: cancelled,
       effect: themeEffectFor(evt),
       id: start.getTime() === new Date(evt.start).getTime() ? evt.id : `${evt.id}_${start.getTime()}`,

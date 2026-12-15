@@ -47,7 +47,7 @@ function useOutsideClose(open: boolean, close: () => void) {
 export function AllDaySwitch({ allDay, timeLabel, disabled, onAllDay, onTime }: {
     allDay: boolean; timeLabel: string; disabled?: boolean; onAllDay: () => void; onTime: () => void;
 }) {
-    const seg = (on: boolean) => `h-9 flex-1 whitespace-nowrap rounded-full text-[13px] font-bold disabled:opacity-50 cursor-pointer ${on ? "bg-t2-ink text-t2-bg" : "text-t2-ink-2"}`;
+    const seg = (on: boolean) => `h-7 flex-1 whitespace-nowrap rounded-full text-[13px] font-bold disabled:opacity-50 cursor-pointer ${on ? "bg-t2-ink text-t2-bg" : "text-t2-ink-2"}`;
     return (
         <div role="radiogroup" aria-label="Zeit" className="flex rounded-full bg-t2-sub p-1">
             <button type="button" role="radio" aria-checked={allDay} disabled={disabled} onClick={onAllDay} className={seg(allDay)}>Ganztägig</button>
@@ -70,7 +70,7 @@ export function WorkspaceRow({ safe, onChange }: { safe: string; onChange: (safe
     return (
         <div ref={ref} className="relative">
             <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((v) => !v)}
-                className="flex h-[46px] w-full items-center gap-2.5 text-left text-[13px] text-t2-ink cursor-pointer">
+                className="flex h-[38px] w-full items-center gap-2.5 text-left text-[13px] text-t2-ink cursor-pointer">
                 <Folder size={16} className="shrink-0 text-t2-ink-3" aria-hidden="true" />
                 <span className="mr-auto font-bold">Workspace</span>
                 <span className="truncate font-semibold text-t2-ink-2">{workspaceLabel(home)}</span>
@@ -137,7 +137,7 @@ export function SeriesRows({ freq, interval, endIso, onFreq, onInterval, onEnd, 
     };
     return (
         <div>
-            <div ref={ref} className="relative flex h-[46px] items-center gap-2.5 text-[13px]">
+            <div ref={ref} className="relative flex h-[38px] items-center gap-2.5 text-[13px]">
                 <Repeat size={16} className="shrink-0 text-t2-ink-3" aria-hidden="true" />
                 <span className="mr-auto font-bold text-t2-ink">Serie</span>
                 <button type="button" aria-label="Wiederholung" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((v) => !v)}

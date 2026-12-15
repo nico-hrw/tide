@@ -165,9 +165,10 @@ export function useCalendarActions({
                 const dataState = useDataStore.getState();
                 const safe = extraMeta.safe ?? createTargetSafe(dataState.defaultSafe, dataState.activeSafes);
                 const linkedSafes = extraMeta.linkedSafes ?? [];
-                const meta: Record<string, unknown> = { ...extraMeta, safe, linkedSafes, title, start: start.toISOString(), end: end.toISOString(), allDay: isAllDay };
+                const resolvedAllDay = Boolean(isAllDay || extraMeta.allDay);
+                const meta: Record<string, unknown> = { ...extraMeta, safe, linkedSafes, title, start: start.toISOString(), end: end.toISOString(), allDay: resolvedAllDay };
                 // RSA-OAEP only fits ~190 bytes: keep secured_meta small, the rest goes to `metadata` / the AES blob.
-                const securedMeta = await cryptoLib.encryptMetadata(buildSecuredEventMeta({ title, start: meta.start as string, end: meta.end as string, allDay: isAllDay }), publicKey);
+                const securedMeta = await cryptoLib.encryptMetadata(buildSecuredEventMeta({ title, start: meta.start as string, end: meta.end as string, allDay: resolvedAllDay }), publicKey);
                 const bodyPayload: Record<string, unknown> = { type: "event", parent_id: null, public_meta: {} };
 
                 try {
@@ -191,7 +192,7 @@ export function useCalendarActions({
                         const applySetEvents = setEvents ?? storeState.setEvents;
                         const createdEvent: DataItem = {
                             ...extraMeta, id: newFile.id, type: "event", title,
-                            start: meta.start as string, end: meta.end as string, allDay: isAllDay,
+                            start: meta.start as string, end: meta.end as string, allDay: resolvedAllDay,
                             is_task: extraMeta.is_task, linkedTaskId: extraMeta.linkedTaskId,
                             safe, linkedSafes,
                         };
