@@ -3,6 +3,7 @@ import { Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, NodeViewProps } from '@tiptap/react';
 import { format } from 'date-fns';
 import { useDataStore } from '@/store/useDataStore';
+import { resolveCategoryForPalette } from '@/lib/calendarColors';
 
 // ── Node View ──────────────────────────────────────────────────────────────────
 
@@ -11,13 +12,19 @@ const CalendarEventNodeView: React.FC<NodeViewProps> = ({ node }) => {
     
     // Dynamically fetch event data from the global store
     const liveEvent = useDataStore((s) => s.events.find(e => e.id === eventId)) as any;
+    const eventMentionStyle = useDataStore((s) => s.eventMentionStyle) || 'blue';
+    const calendarColorPalette = useDataStore((s) => s.calendarColorPalette);
 
     const isDeleted = !liveEvent && !node.attrs.title;
     const title = liveEvent?.title || node.attrs.title || 'Termin';
     const start = liveEvent?.start || node.attrs.start || '';
     const end = liveEvent?.end || node.attrs.end || '';
-    const color = isDeleted ? '#94a3b8' : (liveEvent?.color || node.attrs.color || '#6366f1');
-    const accentColor = color;
+    const rawColor: string | undefined = liveEvent?.color || node.attrs.color;
+    const accentColor = isDeleted
+        ? '#94a3b8'
+        : eventMentionStyle === 'calendar' && rawColor
+        ? resolveCategoryForPalette(rawColor, calendarColorPalette).hex
+        : '#3b82f6';
 
     const formatTime = (iso: string) => {
         try {

@@ -93,6 +93,7 @@ export interface NotesSlice {
     noteLayout: NoteLayout;
     noteMargin: NoteMargin;
     noteCaretPositions: Record<string, { from: number; to: number }>;
+    journalWorkspaces: string[];
 
     setNotes: (notes: DataItem[]) => void;
     setOrderedNoteIds: (ids: string[]) => void;
@@ -102,6 +103,7 @@ export interface NotesSlice {
         layout: NoteLayout | ((prev: NoteLayout) => NoteLayout)
     ) => void;
     setNoteMargin: (margin: NoteMargin) => void;
+    setJournalWorkspaces: (workspaces: string[]) => void;
     setNoteCaretPosition: (
         noteId: string,
         pos: { from: number; to: number }
@@ -109,12 +111,14 @@ export interface NotesSlice {
     createNote: (
         title: string,
         initialContent?: unknown,
-        parentIdOverride?: string | null
+        parentIdOverride?: string | null,
+        extraMeta?: Record<string, unknown>
     ) => Promise<string>;
     createCanvasNote: (title: string) => Promise<string>;
     createFolder: (
         name: string,
-        parentId?: string | null
+        parentId?: string | null,
+        extraMeta?: Record<string, unknown>
     ) => Promise<string>;
     insertMentionIntoNote: (
         noteId: string,

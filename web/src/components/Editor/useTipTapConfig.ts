@@ -29,6 +29,7 @@ import { Anchor } from '../extensions/Anchor';
 import { ResizableImage } from '../extensions/ResizableImage';
 import { DateMentionExtension } from '../extensions/DateMentionExtension';
 import { TaskMentionExtension } from '../extensions/TaskMentionExtension';
+import { JournalTaskListExtension } from '../extensions/JournalTaskListExtension';
 import { CalendarEventMentionExtension } from '../extensions/CalendarEventMentionExtension';
 import { ViewMentionExtension } from '../extensions/ViewMentionExtension';
 import McpVisualExtension from '../extensions/McpVisualExtension';
@@ -272,7 +273,7 @@ export function useTipTapConfig({
             }).configure({ suggestion: { ...mentionSuggestion, allowSpaces: true } }),
             InlineCommentNode, MathBlock, InlineMath,
             BlockId.configure({ onBlocksDeleted: (ids) => onBlocksDeletedRef.current?.(ids) }),
-            Anchor, DateMentionExtension, TaskMentionExtension, CalendarEventMentionExtension, ViewMentionExtension, ResizableImage,
+            Anchor, DateMentionExtension, TaskMentionExtension, JournalTaskListExtension, CalendarEventMentionExtension, ViewMentionExtension, ResizableImage,
             Table.configure({ resizable: true, renderWrapper: true }), TableRow, TableHeaderAligned, TableCellAligned,
             TableFormulas.configure({
                 getScope: (doc) => scopeForDoc(doc, () => getVariableRegistry().definitions(), noteSheet(activeTabIdRef.current)),

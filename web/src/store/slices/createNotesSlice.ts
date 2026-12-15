@@ -34,6 +34,30 @@ function getInitialNoteMargin(): NoteMargin {
     return 'normal';
 }
 
+function normalizeJournalWorkspaces(workspaces: unknown[]): string[] {
+    return Array.from(
+        new Set(
+            workspaces
+                .filter((w): w is string => typeof w === 'string')
+                .map((w) => w.trim())
+                .filter(Boolean)
+                .map((w) => (w === 'Standard' ? 'main' : w))
+        )
+    );
+}
+
+function getInitialJournalWorkspaces(): string[] {
+    if (typeof window === 'undefined') return ['main'];
+    try {
+        const raw = localStorage.getItem('tide_journal_workspaces');
+        if (!raw) return ['main'];
+        const parsed: unknown = JSON.parse(raw);
+        return Array.isArray(parsed) ? normalizeJournalWorkspaces(parsed) : ['main'];
+    } catch {
+        return ['main'];
+    }
+}
+
 export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
     notes: loadCachedNotes(),
     orderedNoteIds: loadCachedOrderedNoteIds(),
@@ -42,6 +66,7 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
     noteLayout: getInitialNoteLayout(),
     noteMargin: getInitialNoteMargin(),
     noteCaretPositions: {},
+    journalWorkspaces: getInitialJournalWorkspaces(),
 
     setNotes: (notes: DataItem[]) => {
         saveNotesToOfflineCache(notes);
@@ -81,6 +106,19 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
         set({ noteMargin: margin });
     },
 
+    setJournalWorkspaces: (workspaces: string[]) => {
+        const next = normalizeJournalWorkspaces(workspaces);
+        if (typeof window !== 'undefined') {
+            try {
+                localStorage.setItem('tide_journal_workspaces', JSON.stringify(next));
+            } catch {
+                // Ignore storage errors (e.g. quota exceeded)
+            }
+        }
+        pushSettingsPatch({ notes: { journal_workspaces: next } });
+        set({ journalWorkspaces: next });
+    },
+
     setNoteCaretPosition: (noteId: string, pos: { from: number; to: number }) =>
         set((s) => ({
             noteCaretPositions: { ...s.noteCaretPositions, [noteId]: pos },
@@ -89,7 +127,8 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
     createNote: async (
         title: string,
         initialContent?: unknown,
-        parentIdOverride?: string | null
+        parentIdOverride?: string | null,
+        extraMeta?: Record<string, unknown>
     ): Promise<string> => {
         const state = get();
         const targetParentId =
@@ -98,6 +137,7 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
                 : state.activeParentId || null;
         // The workspace the user is in (default one if active); unchanged when none is active.
         const defaultSafe = createTargetSafe(state.defaultSafe, state.activeSafes);
+        const resolvedSafe = typeof extraMeta?.safe === 'string' ? extraMeta.safe : defaultSafe;
         if (!state.privateKey || !state.publicKey) {
             const fallbackId = crypto.randomUUID();
             set((s) => {
@@ -108,7 +148,8 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
                         title,
                         type: 'note',
                         parent_id: targetParentId,
-                        safe: defaultSafe,
+                        safe: resolvedSafe,
+                        ...(extraMeta ? { metadata: { title, safe: resolvedSafe, ...extraMeta } } : {}),
                     },
                 ];
                 saveNotesToOfflineCache(nextNotes);
@@ -151,6 +192,8 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
                 state.publicKey
             );
 
+            const mergedMetadata = { ...v2Result.metadata, title, safe: defaultSafe, ...extraMeta };
+
             const res = await apiFetch('/api/v1/files', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -165,7 +208,7 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
                     secured_meta: securedMeta,
                     visibility: 'private',
                     version: 2,
-                    metadata: { ...v2Result.metadata, title, safe: defaultSafe },
+                    metadata: mergedMetadata,
                     access_keys: accessKeysMap,
                 }),
             });
@@ -188,8 +231,9 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
                 title,
                 type: 'note',
                 parent_id: targetParentId,
-                safe: defaultSafe,
+                safe: resolvedSafe,
                 isLocked: false,
+                metadata: mergedMetadata,
             };
 
             set((s) => {
@@ -203,7 +247,8 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
                             title,
                             isLocked: false,
                             parent_id: targetParentId,
-                            safe: defaultSafe,
+                            safe: resolvedSafe,
+                            ...extraMeta,
                         },
                     },
                 };
@@ -213,7 +258,15 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
             console.error('Failed to create note on server', e);
             const fallbackId = crypto.randomUUID();
             set((s) => {
-                const nextNotes: DataItem[] = [...s.notes, { id: fallbackId, title, type: 'note' }];
+                const nextNotes: DataItem[] = [
+                    ...s.notes,
+                    {
+                        id: fallbackId,
+                        title,
+                        type: 'note',
+                        ...(extraMeta ? { metadata: { title, ...extraMeta } } : {}),
+                    },
+                ];
                 saveNotesToOfflineCache(nextNotes);
                 return { notes: nextNotes };
             });
@@ -312,12 +365,15 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
 
     createFolder: async (
         name: string,
-        parentId?: string | null
+        parentId?: string | null,
+        extraMeta?: Record<string, unknown>
     ): Promise<string> => {
         const state = get();
         const folderColor = '#3b82f6';
         const targetParentId =
             parentId !== undefined ? parentId : state.activeParentId || null;
+        const folderMetadata = { title: name, color: folderColor, ...extraMeta };
+        const extraSafe = typeof extraMeta?.safe === 'string' ? extraMeta.safe : undefined;
 
         if (!state.privateKey || !state.publicKey) {
             const fallbackId = crypto.randomUUID();
@@ -327,6 +383,8 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
                 type: 'folder',
                 parent_id: targetParentId,
                 color: folderColor,
+                ...(extraMeta ? { metadata: folderMetadata } : {}),
+                ...(extraSafe ? { safe: extraSafe } : {}),
             };
             set((s) => {
                 const nextNotes: DataItem[] = [...s.notes, fallbackFolder];
@@ -348,7 +406,7 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
                     type: 'folder',
                     parent_id: targetParentId,
                     public_meta: {},
-                    metadata: { title: name, color: folderColor },
+                    metadata: folderMetadata,
                     secured_meta: securedMeta,
                     visibility: 'private',
                 }),
@@ -368,6 +426,8 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
                 visibility: 'private',
                 parent_id: targetParentId,
                 color: folderColor,
+                metadata: folderMetadata,
+                ...(extraSafe ? { safe: extraSafe } : {}),
             };
 
             set((s) => {
@@ -377,7 +437,7 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
                     notes: nextNotes,
                     metadataCache: {
                         ...s.metadataCache,
-                        [newFolder.id]: { title: name, color: folderColor, parent_id: targetParentId },
+                        [newFolder.id]: { title: name, color: folderColor, parent_id: targetParentId, ...extraMeta },
                     },
                 };
             });
@@ -392,6 +452,8 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
                 type: 'folder',
                 parent_id: targetParentId,
                 color: folderColor,
+                ...(extraMeta ? { metadata: folderMetadata } : {}),
+                ...(extraSafe ? { safe: extraSafe } : {}),
             };
             set((s) => {
                 const nextNotes = [...s.notes, fallbackFolder];

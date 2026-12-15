@@ -283,6 +283,43 @@ function CollaborativeEditor(props: EditorProps) {
 
     useNoteLinkRecorder(editor, activeTabId, isNoteTab);
 
+    const storeActiveNoteId = useDataStore((s) => s.activeNoteId);
+    const activeNoteId = activeTabId && !activeTabId.startsWith('quicknote:')
+        ? activeTabId
+        : storeActiveNoteId;
+    const journalTaskListCheckedRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (!editor || editor.isDestroyed || !isEditable || !activeNoteId) return;
+        if (isNoteTab && (!activeDek || !provider || !isSynced)) return;
+        if (provider && !contentInitialized.current) return;
+
+        const note = useDataStore.getState().notes.find((n) => n.id === activeNoteId);
+        const meta = note?.metadata as { journalDate?: unknown } | undefined;
+        const journalDate = typeof meta?.journalDate === 'string' ? meta.journalDate : '';
+        if (!journalDate) return;
+
+        const checkKey = `${activeNoteId}:${journalDate}`;
+        if (journalTaskListCheckedRef.current === checkKey) return;
+        journalTaskListCheckedRef.current = checkKey;
+
+        let hasJournalTaskList = false;
+        editor.state.doc.descendants((node) => {
+            if (node.type.name === 'journalTaskList') {
+                hasJournalTaskList = true;
+                return false;
+            }
+            return true;
+        });
+
+        if (!hasJournalTaskList) {
+            editor.chain().insertContentAt(0, {
+                type: 'journalTaskList',
+                attrs: { journalDate },
+            }).run();
+        }
+    }, [editor, isEditable, activeNoteId, isNoteTab, activeDek, provider, isSynced]);
+
     useEffect(() => {
         (window as any).__tideEditor = editor;
         return () => {

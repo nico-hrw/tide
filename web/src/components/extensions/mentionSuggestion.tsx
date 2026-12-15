@@ -7,7 +7,7 @@ import { useDataStore } from '@/store/useDataStore';
 import type { ContactItem } from '@/store/slices/types';
 import { useLinkStore } from '@/store/useLinkStore';
 import { Fragment, forwardRef, useEffect, useImperativeHandle, useMemo, useState, useRef } from 'react';
-import { FileText, Calendar as CalendarIcon, CheckSquare, Plus, ChevronRight, ArrowLeft, Paperclip } from 'lucide-react';
+import { FileText, Calendar as CalendarIcon, CheckSquare, Plus, ChevronRight, ArrowLeft, Paperclip, Folder } from 'lucide-react';
 import { getKnownQuicknotes, saveKnownQuicknote } from '@/lib/quicknotesApi';
 import { format } from 'date-fns';
 import { buildViewItems, capSuggestionItems } from './viewSuggestion';
@@ -17,6 +17,13 @@ import { buildContactItems, effectiveFilter, ensureContactsLoaded, resetContacts
 import { mentionFileIdOf, startContactMentionShare } from '@/lib/mentionShare';
 import { MentionContactRow, MentionMenuChrome, MentionMenuFooter, MentionSectionHeader } from './MentionMenuChrome';
 import { actionQueryFor, buildTagRows, cleanActionLabelQuery, filterByTagQuery, queryAfterTagPick } from './tagSuggestion';
+import {
+    buildSafeTopFolderItems,
+    computeTabCompletedQuery,
+    itemMatchesSafe,
+    normalizeSafeName,
+    resolvePathSuggestions,
+} from './mentionPathUtils';
 
 export function ensureSafeIsActive(safeName?: string | null) {
     if (!safeName) return;
@@ -134,10 +141,12 @@ type MentionSuggestionItem =
           dueDate?: string;
           scheduledDate?: string;
           pathSegments?: string[];
+          baseParentId?: string | null;
           cleanNoteTitle?: string;
           safe?: string;
           colors?: string[];
           tagMode?: boolean;
+          pathCompletion?: string;
       };
 
 // Displayed order == keyboard order: items flattened through the type groups.
@@ -196,6 +205,17 @@ const MentionList = forwardRef((props: any, ref) => {
         itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' });
     }, [selectedIndex, activeGroup]);
 
+    const applyTabCompletion = (item: MentionSuggestionItem) => {
+        const completedQuery = computeTabCompletedQuery(item);
+        if (completedQuery && props.editor && props.range) {
+            props.editor
+                .chain()
+                .focus()
+                .insertContentAt({ from: props.range.from, to: props.range.to }, '@' + completedQuery)
+                .run();
+        }
+    };
+
     const selectItem = async (item: MentionSuggestionItem, index?: number) => {
         if (!item) return;
 
@@ -203,6 +223,11 @@ const MentionList = forwardRef((props: any, ref) => {
             prevGroupIndexRef.current = index !== undefined ? index : selectedIndex;
             setActiveGroup(item as EventGroupItem);
             setSelectedIndex(0);
+            return;
+        }
+
+        if (item.type === 'folder') {
+            applyTabCompletion(item);
             return;
         }
 
@@ -278,20 +303,26 @@ const MentionList = forwardRef((props: any, ref) => {
             if (isCreatingRef.current) return;
             isCreatingRef.current = true;
             try {
-                const pathSegments: string[] = (item as any).pathSegments || [];
+                const pathSegments: string[] = ('pathSegments' in item && item.pathSegments) ? item.pathSegments : [];
+                const baseParentId: string | null = ('baseParentId' in item && item.baseParentId !== undefined)
+                    ? (item.baseParentId ?? null)
+                    : null;
                 const cleanNoteTitle: string =
-                    (item as any).cleanNoteTitle ||
+                    ('cleanNoteTitle' in item && item.cleanNoteTitle) ||
                     ('title' in item ? item.title : undefined) ||
                     'Untitled';
+                const targetSafe = ('safe' in item && item.safe) ? normalizeSafeName(item.safe) : undefined;
+                const extraMeta = targetSafe ? { safe: targetSafe } : undefined;
 
-                let currentParentId: string | null = null;
+                let currentParentId: string | null = baseParentId;
                 for (const segment of pathSegments) {
                     const currentNotes = useDataStore.getState().notes || [];
                     const existingFolder = currentNotes.find(
-                        (f: any) =>
+                        (f) =>
                             f &&
                             f.type === 'folder' &&
                             !f.isGroup &&
+                            (!targetSafe || itemMatchesSafe(f, targetSafe)) &&
                             (f.parent_id || null) === (currentParentId || null) &&
                             f.title?.trim().toLowerCase() === segment.trim().toLowerCase()
                     );
@@ -301,15 +332,32 @@ const MentionList = forwardRef((props: any, ref) => {
                     } else {
                         const createFolder = useDataStore.getState().createFolder;
                         if (typeof createFolder === 'function') {
-                            currentParentId = await createFolder(segment, currentParentId);
+                            currentParentId = await createFolder(segment, currentParentId, extraMeta);
                         }
                     }
                 }
 
                 const finalFolderId = currentParentId;
-                const newNoteId = await useDataStore.getState().createNote(cleanNoteTitle, undefined, finalFolderId);
+                const newNoteId = await useDataStore.getState().createNote(cleanNoteTitle, undefined, finalFolderId, extraMeta);
 
-                props.command({ id: newNoteId, label: cleanNoteTitle, type: 'note', isGhost: false });
+                if (targetSafe) {
+                    const store = useDataStore.getState();
+                    const activeNoteId = store.activeNoteId;
+                    const currentNote = store.notes?.find((n) => n.id === activeNoteId);
+                    const rawCurrentSafe = currentNote?.safe || currentNote?.metadata?.safe || store.activeSafes?.[0] || 'main';
+                    const currentSafe = normalizeSafeName(String(rawCurrentSafe));
+                    if (targetSafe.toLowerCase() !== currentSafe.toLowerCase() && typeof store.linkNoteToSafe === 'function') {
+                        store.linkNoteToSafe(newNoteId, currentSafe);
+                    }
+                }
+
+                props.command({
+                    id: newNoteId,
+                    label: targetSafe ? `${targetSafe}:${cleanNoteTitle}` : cleanNoteTitle,
+                    type: 'note',
+                    isGhost: false,
+                    ...(targetSafe ? { safe: targetSafe } : {}),
+                });
             } catch (err) {
                 console.error('Failed to create path note:', err);
             } finally {
@@ -438,11 +486,27 @@ const MentionList = forwardRef((props: any, ref) => {
                 }
                 return false;
             }
-            if (event.key === 'Enter' || event.key === 'Tab') {
+            if (event.key === 'Tab') {
                 const item = currentList[selectedIndex];
                 if (item) {
                     if ('isGroup' in item && item.isGroup) {
                         selectItem(item, selectedIndex);
+                        return 'prevent_close';
+                    }
+                    applyTabCompletion(item);
+                    return 'prevent_close';
+                }
+                return false;
+            }
+            if (event.key === 'Enter') {
+                const item = currentList[selectedIndex];
+                if (item) {
+                    if ('isGroup' in item && item.isGroup) {
+                        selectItem(item, selectedIndex);
+                        return 'prevent_close';
+                    }
+                    if (item.type === 'folder') {
+                        applyTabCompletion(item);
                         return 'prevent_close';
                     }
                     selectItem(item);
@@ -611,15 +675,21 @@ const MentionList = forwardRef((props: any, ref) => {
                                         <div className="font-medium truncate flex-1">{item.label || item.title}</div>
                                         <Plus size={14} className="text-t2-ink-3  flex-shrink-0" />
                                     </>
-                                ) : item.safe && item.type === 'note' ? (
+                                ) : item.safe && (item.type === 'note' || item.type === 'folder') ? (
                                     <>
                                         <div className="flex items-center gap-1.5 truncate flex-1 min-w-0">
                                             <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-t2-sub text-t2-accent  font-semibold tracking-wide shrink-0">
                                                 {item.safe}
                                             </span>
-                                            <span className="font-medium truncate">{item.title || item.label}</span>
+                                            <span className="font-medium truncate">
+                                                {item.label?.startsWith('/') ? item.label : (item.title || item.label)}
+                                            </span>
                                         </div>
-                                        <NoteIcon size={14} className="text-t2-ink-3  shrink-0" />
+                                        {item.type === 'folder' ? (
+                                            <Folder size={14} className="text-t2-ink-3 shrink-0" />
+                                        ) : (
+                                            <NoteIcon size={14} className="text-t2-ink-3  shrink-0" />
+                                        )}
                                     </>
                                 ) : (
                                     <>
@@ -627,6 +697,7 @@ const MentionList = forwardRef((props: any, ref) => {
                                         {item.type && (
                                             <div className="flex-shrink-0 text-t2-ink-3 ">
                                                 {item.type === 'note' && <NoteIcon size={14} />}
+                                                {item.type === 'folder' && <Folder size={14} />}
                                                 {item.type === 'file' && <Paperclip size={14} />}
                                                 {item.type === 'action' && <Plus size={14} />}
                                             </div>
@@ -747,38 +818,51 @@ export default {
             return true;
         });
 
+        const allFolders = files.filter((f) => f && f.type === 'folder' && !f.isGroup);
+        const colonIdx = query.indexOf(':');
+        const slashIdx = query.indexOf('/');
+
         // 2.4 Cross-Safe @-Links (@safeName:query)
-        if (query.includes(':')) {
-            const colonIdx = query.indexOf(':');
-            let targetSafe = query.substring(0, colonIdx).trim();
-            if (targetSafe.toLowerCase() === 'standard') {
-                targetSafe = 'main';
-            }
+        if (colonIdx !== -1 && (slashIdx === -1 || colonIdx < slashIdx)) {
+            const rawSafe = query.substring(0, colonIdx).trim();
             const subQuery = query.substring(colonIdx + 1).trim();
 
-            if (targetSafe) {
-                const safeFilteredFiles = filteredFiles.filter((f: any) => {
-                    const noteSafe = (f.safe || f.metadata?.safe || 'main').trim();
-                    const normNoteSafe = noteSafe.toLowerCase() === 'standard' ? 'main' : noteSafe.toLowerCase();
-                    return normNoteSafe === targetSafe.toLowerCase();
-                });
+            if (rawSafe) {
+                const targetSafe = normalizeSafeName(rawSafe);
+                const safeFilteredFiles = filteredFiles.filter((f) => itemMatchesSafe(f, targetSafe));
+                const safeFolders = allFolders.filter((f) => itemMatchesSafe(f, targetSafe));
+
+                if (subQuery.includes('/')) {
+                    return resolvePathSuggestions({
+                        query: subQuery,
+                        notes: safeFilteredFiles,
+                        folders: safeFolders,
+                        activeNoteId: state.activeNoteId,
+                        allNotes: files,
+                        targetSafe,
+                    });
+                }
 
                 const lowSub = subQuery.toLowerCase();
+                const matchedTopFolders = buildSafeTopFolderItems(safeFolders, targetSafe, subQuery);
                 const matchedNotes = lowSub
-                    ? safeFilteredFiles.filter((f: any) => (f.title || f.id).toLowerCase().includes(lowSub))
+                    ? safeFilteredFiles.filter((f) => (f.title || f.id).toLowerCase().includes(lowSub))
                     : safeFilteredFiles;
 
-                const suggestionItems: MentionSuggestionItem[] = matchedNotes.slice(0, 6).map((f: any) => ({
-                    id: f.id,
-                    label: `[Workspace: ${targetSafe}] ${f.title || f.id}`,
-                    title: f.title || f.id,
-                    safe: targetSafe,
-                    type: 'note',
-                    isGhost: false,
-                }));
+                const suggestionItems: MentionSuggestionItem[] = [
+                    ...matchedTopFolders,
+                    ...matchedNotes.slice(0, 6).map((f) => ({
+                        id: f.id,
+                        label: `[Workspace: ${targetSafe}] ${f.title || f.id}`,
+                        title: f.title || f.id,
+                        safe: targetSafe,
+                        type: 'note',
+                        isGhost: false,
+                    })),
+                ];
 
                 const hasExactMatch = matchedNotes.some(
-                    (f: any) => (f.title || '').trim().toLowerCase() === lowSub
+                    (f) => (f.title || '').trim().toLowerCase() === lowSub
                 );
 
                 if (!hasExactMatch) {
@@ -799,73 +883,13 @@ export default {
 
         // 2.5 Path Support in Links (Feature B)
         if (query.includes('/')) {
-            const cleanPath = query.trim().replace(/^\/+/, '');
-            const parts = cleanPath.split('/');
-            const cleanNoteTitle = parts[parts.length - 1].trim();
-            const folderSegments = parts.slice(0, -1).map(s => s.trim()).filter(Boolean);
-
-            const allFolders = files.filter((f: any) => f && f.type === 'folder' && !f.isGroup);
-            const folderMap = new Map<string, any>(allFolders.map((f: any) => [f.id, f]));
-
-            const getFolderPathSegments = (parentId?: string | null): string[] => {
-                const segs: string[] = [];
-                let cur = parentId;
-                const seen = new Set<string>();
-                while (cur && folderMap.has(cur) && !seen.has(cur)) {
-                    seen.add(cur);
-                    const folder = folderMap.get(cur);
-                    if (folder?.title) {
-                        segs.unshift(folder.title);
-                    }
-                    cur = folder?.parent_id || null;
-                }
-                return segs;
-            };
-
-            const matchedPathNotes = filteredFiles
-                .filter((f: any) => {
-                    const noteFolderSegs = getFolderPathSegments(f.parent_id);
-                    const notePathString = '/' + [...noteFolderSegs, f.title].join('/');
-                    const matchBySegments =
-                        folderSegments.length === 0 ||
-                        (noteFolderSegs.length >= folderSegments.length &&
-                            folderSegments.every((seg, idx) =>
-                                noteFolderSegs[idx]?.toLowerCase().includes(seg.toLowerCase())
-                            ));
-                    const matchByTitle =
-                        !cleanNoteTitle || (f.title || '').toLowerCase().includes(cleanNoteTitle.toLowerCase());
-                    return (
-                        (matchBySegments && matchByTitle) ||
-                        notePathString.toLowerCase().includes(cleanPath.toLowerCase())
-                    );
-                })
-                .slice(0, 5)
-                .map((f: any) => {
-                    const noteFolderSegs = getFolderPathSegments(f.parent_id);
-                    const displayPath = '/' + [...noteFolderSegs, f.title].join('/');
-                    return {
-                        id: f.id,
-                        label: displayPath,
-                        title: f.title,
-                        type: 'note',
-                        isGhost: false,
-                    };
-                });
-
-            const displayCreateTitle = cleanNoteTitle || 'Untitled';
-            const normalizedCreatePath = '/' + [...folderSegments, displayCreateTitle].join('/');
-            const createItem: MentionSuggestionItem = {
-                id: 'NEW_PATH_NOTE',
-                label: `[+] Erstellen: ${normalizedCreatePath}`,
-                title: displayCreateTitle,
-                query: query,
-                type: 'action',
-                isGhost: false,
-                pathSegments: folderSegments,
-                cleanNoteTitle: displayCreateTitle,
-            };
-
-            return [...matchedPathNotes, createItem];
+            return resolvePathSuggestions({
+                query,
+                notes: filteredFiles,
+                folders: allFolders,
+                activeNoteId: state.activeNoteId,
+                allNotes: files,
+            });
         }
 
         // 3. Search Matching
@@ -1138,7 +1162,7 @@ export default {
             const label = props.cleanNoteTitle || props.label || 'Untitled';
             editor.chain().focus().deleteRange(range).insertContent({
                 type: 'mention',
-                attrs: { id: props.id, label: label, type: 'note', isGhost: false }
+                attrs: { id: props.id, label: label, type: 'note', isGhost: false, safe: props.safe }
             }).run();
         } else if (props.id === 'NEW_SAFE_NOTE') {
             const label = props.label || 'Untitled';

@@ -251,7 +251,7 @@ export function DashboardDesktopContent(props: DashboardDesktopContentProps) {
             />
 
             {/* Main Workspace Body */}
-            <div className="flex-1 min-h-0 relative overflow-hidden flex flex-col">
+            <div className="flex-1 min-h-0 relative overflow-hidden flex flex-col" style={{ contain: 'layout style' }}>
                 <div className={`absolute inset-0 z-10 bg-[var(--background)] ${activeTabId === "home" ? "block" : "hidden"}`}>
                     {activeTabId === "home" && <HomePage userName={homeUserName} events={events} navigation={homeNavigation} />}
                 </div>

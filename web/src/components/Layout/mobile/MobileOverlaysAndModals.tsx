@@ -406,7 +406,25 @@ export const MobileOverlaysAndModals: React.FC<MobileOverlaysAndModalsProps> = (
             onClose={onCloseCreateModal}
             onSaveEvent={(start, end, meta) => onNewEvent?.(start, end, meta)}
             onSaveTodo={async (taskDraft) => {
-              await useDataStore.getState().addTask({ ...taskDraft, isCompleted: false });
+              const { subtasks, ...mainDraft } = taskDraft;
+              const store = useDataStore.getState();
+              const createdId = await store.addTask({ ...mainDraft, isCompleted: false });
+              if (subtasks && subtasks.length > 0 && !mainDraft.parentId) {
+                for (let i = 0; i < subtasks.length; i++) {
+                  await store.addTask({
+                    title: subtasks[i],
+                    parentId: createdId,
+                    isCompleted: false,
+                    status: 'todo',
+                    priority: mainDraft.priority ?? 'medium',
+                    tags: mainDraft.tags ? [...mainDraft.tags] : [],
+                    dueDate: mainDraft.dueDate,
+                    scheduledDate: mainDraft.scheduledDate,
+                    safe: mainDraft.safe,
+                    order: i,
+                  });
+                }
+              }
             }}
           />
         )}

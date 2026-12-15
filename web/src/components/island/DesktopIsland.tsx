@@ -44,6 +44,13 @@ function DesktopPanel({ rect, selectedDate, onSelectDate }: { rect: Rect } & Pic
 
     const interactive = model.state !== 'capture';
     const label = text.tr(model.state === 'rest' ? 'monthOverview' : model.state === 'day' ? 'dayOverview' : 'quickCapture');
+    const openCalendar = () => {
+        if (onSelectDate) {
+            onSelectDate(selectedDate ?? new Date());
+        } else {
+            window.dispatchEvent(new CustomEvent('tide:navigate', { detail: { tab: 'calendar' } }));
+        }
+    };
 
     return (
         <div
@@ -57,8 +64,8 @@ function DesktopPanel({ rect, selectedDate, onSelectDate }: { rect: Rect } & Pic
                 tabIndex={interactive ? 0 : undefined}
                 aria-label={label}
                 aria-expanded={interactive ? model.expanded : undefined}
-                onClick={interactive ? model.tap : undefined}
-                onKeyDown={interactive ? onActivateKey(model.tap) : undefined}
+                onClick={interactive ? openCalendar : undefined}
+                onKeyDown={interactive ? onActivateKey(openCalendar) : undefined}
                 // Own fill (slightly darker than the sidebar), set inline so no theme or utility class can turn it transparent
                 style={{ maxHeight: 'calc(100dvh - 24px)', background: 'color-mix(in srgb, var(--t2-ink) 7%, var(--t2-surface))' }}
                 className={`pointer-events-auto absolute bottom-0 left-0 origin-bottom-left overflow-hidden rounded-[18px] text-left text-t2-ink shadow-[0_0_0_1.5px_var(--t2-line),var(--shadow-float)] will-change-transform ${

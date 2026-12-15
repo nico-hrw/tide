@@ -196,10 +196,37 @@ export default function Sidebar({
 
     const userProfile = propProfile || sidebarUserProfile;
     const activeSafes = useDataStore((s) => s.activeSafes);
+    const journalWorkspaces = useDataStore((s) => s.journalWorkspaces);
+
+    const journalFolder = useMemo(
+        () => files.find((f) => f.type === 'folder' && (f.metadata?.journalRole === 'root' || (f.parent_id === null && f.title === 'Journal'))),
+        [files]
+    );
+    const showJournal = Boolean(
+        journalFolder && activeSafes.some((s) => journalWorkspaces.includes(s === 'Standard' ? 'main' : s))
+    );
 
     const safeFilteredFiles = useMemo(() => {
         return filterFilesBySafe(files, activeSafes);
     }, [files, activeSafes]);
+
+    const sidebarFiles = useMemo(() => {
+        if (!showJournal || !journalFolder) return safeFilteredFiles;
+        const journalIds = new Set<string>([journalFolder.id]);
+        let added = true;
+        while (added) {
+            added = false;
+            for (const f of files) {
+                if (f.parent_id && journalIds.has(f.parent_id) && !journalIds.has(f.id)) {
+                    journalIds.add(f.id);
+                    added = true;
+                }
+            }
+        }
+        const safeIds = new Set(safeFilteredFiles.map((f) => f.id));
+        const extraJournalItems = files.filter((f) => journalIds.has(f.id) && !safeIds.has(f.id));
+        return extraJournalItems.length > 0 ? [...safeFilteredFiles, ...extraJournalItems] : safeFilteredFiles;
+    }, [showJournal, journalFolder, files, safeFilteredFiles]);
 
     const topLevelItems = useMemo(() => {
         return safeFilteredFiles?.filter(f => f.parent_id === null && f.type !== 'event' && f.type !== 'canvas-asset' && (!(f as any).share_status || (f as any).share_status === 'owner')) || [];
@@ -215,7 +242,10 @@ export default function Sidebar({
     const pendingShareCount = sharedWithMeItems.filter(f => (f as any).share_status === 'pending').length;
     const [isSharedFolderOpen, setIsSharedFolderOpen] = useState(true);
     const orderedItems = useMemo(() => {
-        const sorted = [...topLevelItems].sort((a, b) => {
+        const filteredTopLevel = journalFolder
+            ? topLevelItems.filter((item) => item.id !== journalFolder.id)
+            : topLevelItems;
+        const sorted = [...filteredTopLevel].sort((a, b) => {
             const indexA = orderedNoteIds.indexOf(a.id);
             const indexB = orderedNoteIds.indexOf(b.id);
             if (indexA !== -1 && indexB !== -1) return indexA - indexB;
@@ -232,7 +262,7 @@ export default function Sidebar({
             return a.id.localeCompare(b.id);
         });
         return Array.from(new Map(sorted.map(item => [item.id, item])).values());
-    }, [topLevelItems, orderedNoteIds]);
+    }, [topLevelItems, orderedNoteIds, journalFolder]);
 
     const handleReorder = (newItems: DecryptedFile[]) => {
         const newIds = newItems.map(i => i.id);
@@ -431,7 +461,8 @@ export default function Sidebar({
                 }}
             >
                 <SidebarNavTree
-                    files={safeFilteredFiles}
+                    files={sidebarFiles}
+                    journalFolder={showJournal ? journalFolder : undefined}
                     onDeleteNote={onDeleteNote}
                     onRenameNote={onRenameNote}
                     onToggleVisibility={onToggleVisibility}

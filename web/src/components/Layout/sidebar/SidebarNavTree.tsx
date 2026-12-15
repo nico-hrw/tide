@@ -8,6 +8,7 @@ import { useDataStore } from "@/store/useDataStore";
 import { useHiddenExternal, RELATED_FOLDER_ID } from "@/lib/hiddenExternal";
 
 type NavTreeProps = Pick<SidebarProps, 'files' | 'onDeleteNote' | 'onRenameNote' | 'onToggleVisibility' | 'onShare' | 'editingFileId' | 'onRenameSubmit' | 'onCreateFolder' | 'onMoveItem' | 'hiddenThemeIds' | 'onToggleThemeVisibility' | 'enabledExtensions' | 'activeTabId' | 'openTabs'> & {
+    journalFolder?: DecryptedFile;
     myId: string;
     sharedWithMeItems: DecryptedFile[];
     pendingShareCount: number;
@@ -24,7 +25,7 @@ type NavTreeProps = Pick<SidebarProps, 'files' | 'onDeleteNote' | 'onRenameNote'
 };
 
 export default function SidebarNavTree({
-    files, onDeleteNote, onRenameNote, onToggleVisibility, onShare, editingFileId, onRenameSubmit, onCreateFolder, onMoveItem,
+    files, journalFolder, onDeleteNote, onRenameNote, onToggleVisibility, onShare, editingFileId, onRenameSubmit, onCreateFolder, onMoveItem,
     hiddenThemeIds, onToggleThemeVisibility, enabledExtensions, activeTabId, openTabs, myId, sharedWithMeItems, pendingShareCount,
     isSharedFolderOpen, setIsSharedFolderOpen, orderedItems, dropIndicator, setDropIndicator, orderedNoteIds, setOrderedNoteIds,
     handleReorder, handleProtectedSelect, handleContextMenu,
@@ -103,6 +104,42 @@ export default function SidebarNavTree({
 
     return (
                 <div className="space-y-0.5">
+                    {journalFolder && (
+                        <div className="mb-1">
+                            <FolderItem
+                                key={journalFolder.id}
+                                folder={journalFolder}
+                                allFiles={files}
+                                level={0}
+                                viewMode={'files'}
+                                onSelect={handleProtectedSelect}
+                                onDelete={onDeleteNote}
+                                onRename={onRenameNote}
+                                onVisibility={onToggleVisibility}
+                                onShare={onShare}
+                                editingId={editingFileId}
+                                onRenameSubmit={onRenameSubmit}
+                                onCreateFolder={onCreateFolder}
+                                onMoveItem={onMoveItem}
+                                onDragStart={(e, id) => {
+                                    e.dataTransfer.setData("text/plain", id);
+                                    e.dataTransfer.effectAllowed = "move";
+                                }}
+                                hiddenThemeIds={hiddenThemeIds}
+                                onToggleThemeVisibility={(id) => onToggleThemeVisibility && onToggleThemeVisibility(id)}
+                                enabledExtensions={enabledExtensions}
+                                myId={myId}
+                                onContextMenu={handleContextMenu}
+                                dropIndicator={dropIndicator}
+                                setDropIndicator={setDropIndicator}
+                                orderedNoteIds={orderedNoteIds}
+                                setOrderedNoteIds={setOrderedNoteIds}
+                                handleReorder={handleReorder}
+                                activeTabId={activeTabId}
+                                openTabs={openTabs}
+                            />
+                        </div>
+                    )}
                     {relatedFolderVisible && (
                         <div className="mb-1 relative group/rel">
                             <button

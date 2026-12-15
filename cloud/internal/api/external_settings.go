@@ -93,17 +93,18 @@ type UserSettingsPayload struct {
 		NavigationMode string `json:"navigation_mode"`
 	} `json:"appearance"`
 	Notes struct {
-		NoteLayout          string `json:"note_layout"`
-		NoteMargin          string `json:"note_margin"`
-		PaperPattern        string `json:"paper_pattern"`
-		ShowPageBreaks      bool   `json:"show_page_breaks"`
-		HeadingNumbering    bool   `json:"heading_numbering"`
-		A4SideBorders       bool   `json:"a4_side_borders"`
-		AnimatedEmoji       bool   `json:"animated_emoji"`
-		GraphAnimation      bool   `json:"graph_animation"`
-		DateDetectionMode   string `json:"date_detection_mode"`
-		EventMentionStyle   string `json:"event_mention_style"`
-		EventMentionPreview string `json:"event_mention_preview"`
+		NoteLayout          string   `json:"note_layout"`
+		NoteMargin          string   `json:"note_margin"`
+		PaperPattern        string   `json:"paper_pattern"`
+		ShowPageBreaks      bool     `json:"show_page_breaks"`
+		HeadingNumbering    bool     `json:"heading_numbering"`
+		A4SideBorders       bool     `json:"a4_side_borders"`
+		AnimatedEmoji       bool     `json:"animated_emoji"`
+		GraphAnimation      bool     `json:"graph_animation"`
+		DateDetectionMode   string   `json:"date_detection_mode"`
+		EventMentionStyle   string   `json:"event_mention_style"`
+		EventMentionPreview string   `json:"event_mention_preview"`
+		JournalWorkspaces   []string `json:"journal_workspaces"`
 	} `json:"notes"`
 	Calendar struct {
 		ScrollMode      string `json:"scroll_mode"`
@@ -126,6 +127,7 @@ func defaultUserSettingsPayload() UserSettingsPayload {
 	p.Notes.NoteLayout, p.Notes.NoteMargin, p.Notes.PaperPattern, p.Notes.ShowPageBreaks, p.Notes.AnimatedEmoji = "normal", "normal", "blanko", true, true
 	p.Notes.GraphAnimation = true
 	p.Notes.DateDetectionMode, p.Notes.EventMentionStyle, p.Notes.EventMentionPreview = "auto", "calendar", "hover"
+	p.Notes.JournalWorkspaces = []string{"main"}
 	p.Calendar.ScrollMode, p.Calendar.OverlapMode, p.Calendar.ColorPalette, p.Calendar.WeekStartsOn, p.Calendar.HolidayPackage = "infinite", "stack", "classic-tide", 1, "DE"
 	p.Extensions.Enabled = []string{}
 	si := &p.Extensions.SmartIsland
@@ -243,6 +245,19 @@ func validateSettingsPatch(raw map[string]interface{}, bodyBytes []byte) error {
 			return errors.New("invalid value for calendar.week_starts_on; allowed: 0, 1")
 		}
 	}
+	if n, ok := raw["notes"].(map[string]interface{}); ok {
+		if v, exists := n["journal_workspaces"]; exists {
+			arr, ok := v.([]interface{})
+			if !ok {
+				return errors.New("notes.journal_workspaces must be an array of strings")
+			}
+			for _, elem := range arr {
+				if _, ok := elem.(string); !ok {
+					return errors.New("notes.journal_workspaces must be an array of strings")
+				}
+			}
+		}
+	}
 	if ext, ok := raw["extensions"].(map[string]interface{}); ok {
 		if v, exists := ext["enabled"]; exists && v == nil {
 			return errors.New("extensions.enabled must be an array of strings")
@@ -306,6 +321,9 @@ func (h *ExternalHandler) buildUserSettingsPayload(ctx context.Context, userID s
 	}
 	if exts, err := h.Store.GetUserExtensions(ctx, userID); err == nil && exts != nil {
 		payload.Extensions.Enabled = exts
+	}
+	if payload.Notes.JournalWorkspaces == nil {
+		payload.Notes.JournalWorkspaces = []string{}
 	}
 	if payload.Extensions.Enabled == nil {
 		payload.Extensions.Enabled = []string{}

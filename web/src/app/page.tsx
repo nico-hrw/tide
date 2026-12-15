@@ -59,6 +59,7 @@ interface ExtendedDecryptedFile extends DecryptedFile {
 }
 
 import { clearMentionShares } from "@/store/useMentionShareStore";
+import { ensureJournalSynced } from "@/lib/journalManager";
 const RAIL_WIDTH = 56;
 import { handleSignOut } from "@/components/Layout/sidebar/SidebarUserMenu";
 import { useBackLayer } from "@/lib/useBackLayer";
@@ -118,6 +119,7 @@ export default function Dashboard() {
     const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
     const [scheduleInitialStart, setScheduleInitialStart] = useState<Date | null>(null);
     const [activeEventId, setActiveEventId] = useState<string | null>(null);
+    const [selectedTodoId, setSelectedTodoId] = useState<string | null>(null);
     const [, setMinimizedEventIds] = useState<string[]>([]);
     const syncingTaskIdsRef = useRef<Set<string>>(new Set());
     const mobileRenameTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -315,8 +317,26 @@ export default function Dashboard() {
             if (avatarMenuRef.current && !avatarMenuRef.current.contains(e.target as Node)) setIsAvatarMenuOpen(false);
         };
         document.addEventListener("mousedown", handleClick);
-        return () => document.removeEventListener("mousedown", handleClick);
+        return () => { document.removeEventListener("mousedown", handleClick); };
     }, []);
+
+    useEffect(() => {
+        const handleSelectTodo = (e: Event) => {
+            const detail = (e as CustomEvent<{ id?: string; taskId?: string }>).detail;
+            const nextId = detail?.id ?? detail?.taskId ?? null;
+            if (nextId) setSelectedTodoId(nextId);
+        };
+        window.addEventListener("tide:select-todo", handleSelectTodo);
+        return () => window.removeEventListener("tide:select-todo", handleSelectTodo);
+    }, []);
+
+    useEffect(() => {
+        if (!myId || !publicKey) return;
+        void ensureJournalSynced();
+        const onFocus = () => { void ensureJournalSynced(); };
+        window.addEventListener("focus", onFocus);
+        return () => window.removeEventListener("focus", onFocus);
+    }, [myId, publicKey]);
 
     const handleEventCreateRef = useRef(handleEventCreate);
     handleEventCreateRef.current = handleEventCreate;
@@ -441,7 +461,7 @@ export default function Dashboard() {
         isSidebarOpen, toggleSidebarCollapse, openTabs, setOpenTabs, activeTabId, setActiveTabId,
         handleTabSelect, handleTabClose, handleNewNote, switchTab, userProfile, myId, privateKey, publicKey,
         isAvatarMenuOpen, setIsAvatarMenuOpen, avatarMenuRef, navigationMode, enabledExtensions,
-        setSettingsModalOpen, selectedTodoId: null, handleToggleTodos, calendarDate, handleDateSelect,
+        setSettingsModalOpen, selectedTodoId, handleToggleTodos, calendarDate, handleDateSelect,
         calendarViewMode, setCalendarViewMode, filteredCalendarEvents, events, activeEventId, setActiveEventId,
         setMinimizedEventIds, calendarDropActive, setCalendarDropActive, draggedText, setDraggedText,
         handleEventCreate, handleEventUpdate, handleDeleteEvent, handleEventRename, handleEventSave,

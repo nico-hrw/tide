@@ -5,7 +5,7 @@ import { useDataStore } from '@/store/useDataStore';
 import { pruneTagFilter } from '@/lib/tagFilter';
 import { defaultTagIds } from '@/lib/tagPrompt';
 import { MobileEditEventSheet, type MobileEditEventSheetProps } from './MobileEventEditSheet';
-import { MobileTodoCreateSheet } from './MobileTodoCreateSheet';
+import { MobileTodoCreateSheet, type TodoCreatePayload } from './MobileTodoCreateSheet';
 import { DRAFT_DEFAULT_TITLE, DRAFT_EVENT_COLOR } from './quickEditState';
 
 export interface MobileCreateModalProps {
@@ -28,20 +28,7 @@ export interface MobileCreateModalProps {
       recurrence_end?: string;
     }
   ) => void;
-  onSaveTodo?: (task: {
-    title: string;
-    description?: string;
-    priority?: 'low' | 'medium' | 'high';
-    dueDate?: string;
-    scheduledDate?: string;
-    color?: string;
-    safe?: string;
-    tags?: string[];
-    recurrence?: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
-    recurrence_rule?: string;
-    recurrence_end?: string;
-    showInCalendar?: boolean;
-  }) => Promise<void> | void;
+  onSaveTodo?: (task: TodoCreatePayload) => Promise<void> | void;
 }
 
 type EventSaveMeta = Parameters<NonNullable<MobileCreateModalProps['onSaveEvent']>>[2];

@@ -86,6 +86,9 @@ function MobilePanel() {
     const focus = model.state === 'running' ? model.running?.event : model.state === 'next' ? model.next?.event : null;
     const pal = focus ? paletteFor(focus.color) : null;
     const interactive = model.state !== 'capture';
+    const openCalendar = () => {
+        window.dispatchEvent(new CustomEvent('tide:navigate', { detail: { tab: 'calendar' } }));
+    };
 
     const cardWidth = 'w-[min(318px,calc(100vw-28px))]';
     const sizeClass = open
@@ -101,8 +104,8 @@ function MobilePanel() {
                 tabIndex={interactive ? 0 : undefined}
                 aria-label={text.tr(model.state === 'rest' ? 'monthOverview' : 'dayOverview')}
                 aria-expanded={interactive ? open : undefined}
-                onClick={interactive ? model.tap : undefined}
-                onKeyDown={interactive ? onActivateKey(model.tap) : undefined}
+                onClick={interactive ? openCalendar : undefined}
+                onKeyDown={interactive ? onActivateKey(openCalendar) : undefined}
                 style={!open && pal ? { background: pal.bg, color: pal.ink } : undefined}
                 className={`absolute right-0 top-0 origin-top-right select-none overflow-hidden text-left will-change-transform ${sizeClass} ${
                     open

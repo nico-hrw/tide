@@ -36,7 +36,7 @@ export function timelineWrapperClasses(): string {
 export function timelinePlacementClasses({ open }: { open: boolean }): { wrapper: string; panel: string } {
     return {
         wrapper: timelineWrapperClasses(),
-        panel: `t2-vtl absolute right-4 top-20 w-56 overflow-hidden z-30 bg-t2-surface border border-t2-line shadow-md rounded-xl px-3 pt-3 ${
+        panel: `t2-vtl absolute right-4 top-20 w-56 overflow-hidden z-30 bg-t2-surface px-3 pt-3 ${
             open ? "open pointer-events-auto" : ""
         }`,
     };

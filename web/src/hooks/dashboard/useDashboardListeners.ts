@@ -498,9 +498,14 @@ export function useDashboardListeners({
     // 13. Note navigation listener
     useEffect(() => {
         const handleNavigate = (e: Event) => {
-            const { noteId, tab } = (e as CustomEvent<{ noteId?: string; tab?: string }>).detail || {};
+            const { noteId, tab, taskId } = (e as CustomEvent<{ noteId?: string; tab?: string; taskId?: string }>).detail || {};
             if (tab === "todos") {
                 (switchTabRef?.current ?? latestSwitchTabRef.current)("todos", "todos", "Todos");
+                if (taskId) {
+                    window.dispatchEvent(new CustomEvent("tide:select-todo", { detail: { id: taskId, taskId } }));
+                }
+            } else if (tab === "calendar") {
+                (switchTabRef?.current ?? latestSwitchTabRef.current)("calendar", "calendar", "Calendar");
             } else if (tab === "mail") {
                 (switchTabRef?.current ?? latestSwitchTabRef.current)("mail", "mail", "Mail");
             } else if (noteId) {

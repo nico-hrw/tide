@@ -22,10 +22,10 @@ export function NextEventWidget({ summary, now, onOpen }: { summary: EventSummar
                     <span className="mt-2 block text-[14px] opacity-95">{formatEventRange(featured, now)}</span>
                 </button>
             ) : (
-                <div>
+                <button type="button" onClick={onOpen} className="cursor-pointer text-left text-inherit">
                     <span className="block text-[12px] font-semibold uppercase tracking-[0.04em] opacity-85">Termine</span>
                     <span className="mt-2 block text-[26px] font-bold leading-[1.2]">Nichts anstehend</span>
-                </div>
+                </button>
             )}
             {following && (
                 <div className="mt-auto border-t border-white/30 pt-2 text-[11px] opacity-80">

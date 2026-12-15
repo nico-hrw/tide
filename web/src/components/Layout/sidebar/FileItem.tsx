@@ -123,7 +123,6 @@ export const FileItem = ({ file, level, onSelect, onDelete, onRename, onVisibili
         <motion.div
             ref={tileRef}
             data-note-tile={file.id}
-            layout
             initial={{ opacity: 0, x: -8 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ type: 'spring', stiffness: 350, damping: 40, mass: 0.8, delay: (index || 0) * 0.03 }}
@@ -235,7 +234,7 @@ export const FileItem = ({ file, level, onSelect, onDelete, onRename, onVisibili
                     onSelect(file.id, file.title);
                 }
             }}
-            className={`group flex items-center justify-between w-full px-2 py-1 min-h-[28px] rounded-lg cursor-pointer transition-all duration-150
+            className={`group flex items-center justify-between w-full px-2 py-1 min-h-[28px] rounded-lg cursor-pointer transition-colors duration-150
                 ${isCalendarDropTarget ? 'ring-2 ring-t2-accent bg-t2-sub ' : ''}
                 ${highlight.isSelectingLink ? 'cursor-crosshair bg-t2-sub shadow-[inset_0_0_0_1px_var(--t2-line)] hover:bg-t2-hover hover:shadow-[inset_0_0_0_1.5px_var(--t2-ink)]' : ''}
                 ${isActive

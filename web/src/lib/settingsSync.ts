@@ -24,6 +24,7 @@ export interface ServerNotesSettings {
     show_page_breaks?: boolean; heading_numbering?: boolean; heading_collapse_default?: boolean; a4_side_borders?: boolean;
     animated_emoji?: boolean; graph_animation?: boolean; date_detection_mode?: 'auto' | 'manual';
     event_mention_style?: EventMentionStyle; event_mention_preview?: EventMentionPreview;
+    journal_workspaces?: string[];
 }
 
 export interface ServerCalendarSettings {
@@ -126,6 +127,7 @@ export function applyServerSettings(settings: ServerSettings, options?: { preser
             if (n.animated_emoji !== undefined) setAnimatedEmojiEnabled(n.animated_emoji);
             if (n.graph_animation !== undefined) store.setGraphAnimation(n.graph_animation);
             if (n.date_detection_mode !== undefined) safeSetStorage('tide_date_detection_mode', n.date_detection_mode);
+            if (n.journal_workspaces !== undefined) store.setJournalWorkspaces(n.journal_workspaces);
         }
         const c = settings.calendar;
         if (c) {

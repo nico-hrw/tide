@@ -1,4 +1,4 @@
-import { Plus, Folder, FolderOpen, Trash, Edit2, Share, Eye, EyeOff, ChevronRight, ChevronDown, MessageSquare, User, Lock, Pin, Users, Puzzle, Globe, Check, Loader2, X, FileText } from "lucide-react";
+import { Plus, Folder, FolderOpen, Book, BookOpen, Trash, Edit2, Share, Eye, EyeOff, ChevronRight, ChevronDown, MessageSquare, User, Lock, Pin, Users, Puzzle, Globe, Check, Loader2, X, FileText } from "lucide-react";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { motion, Reorder, AnimatePresence } from "framer-motion";
 import { Tab } from '@/components/Layout/TabList';
@@ -9,6 +9,12 @@ import { apiFetch } from "@/lib/api";
 import { isItemUnlocked } from "@/lib/pinSecurity";
 import type { DecryptedFile, ContextMenuEvent } from "./types";
 import { FileItem, AnimatedLinkingText, isTouchDevice } from "./FileItem";
+
+interface JournalMetadata {
+    journalRole?: string;
+    journalDate?: string;
+    journalKey?: string;
+}
 
 export interface FolderItemProps {
     folder: DecryptedFile;
@@ -42,8 +48,60 @@ export interface FolderItemProps {
 
 export const FolderItem = ({ folder, allFiles, level, onSelect, onDelete, onRename, onVisibility, onShare, editingId, onRenameSubmit, onCreateFolder, onMoveItem, onDragStart, onContextMenu, viewMode, enabledExtensions, myId, index, dropIndicator, setDropIndicator, orderedNoteIds, setOrderedNoteIds, handleReorder, activeTabId, openTabs }: FolderItemProps) => {
     const [isLoading, setIsLoading] = useState(false);
+    const folderMeta = (folder.metadata ?? undefined) as JournalMetadata | undefined;
+    const isJournalRoot = folder.type === 'folder' && (folderMeta?.journalRole === 'root' || (folder.parent_id === null && folder.title === 'Journal'));
+    const journalRole = typeof folderMeta?.journalRole === 'string' ? folderMeta.journalRole : undefined;
+    const isJournalArchiveContainer =
+        journalRole === 'archive' || journalRole === 'year' || journalRole === 'month' || journalRole === 'week';
+
     const children = useMemo(() => allFiles.filter(f => f.parent_id === folder.id), [allFiles, folder.id]);
     const sortedChildren = useMemo(() => {
+        if (isJournalRoot) {
+            return [...children].sort((a, b) => {
+                const metaA = (a.metadata ?? undefined) as JournalMetadata | undefined;
+                const metaB = (b.metadata ?? undefined) as JournalMetadata | undefined;
+                const roleA = metaA?.journalRole;
+                const roleB = metaB?.journalRole;
+                const rankA = roleA === 'day' ? 0 : roleA === 'archive' ? 1 : 2;
+                const rankB = roleB === 'day' ? 0 : roleB === 'archive' ? 1 : 2;
+                if (rankA !== rankB) return rankA - rankB;
+
+                if (rankA === 0) {
+                    const dateA = typeof metaA?.journalDate === 'string' ? metaA.journalDate : '';
+                    const dateB = typeof metaB?.journalDate === 'string' ? metaB.journalDate : '';
+                    if (dateA && dateB && dateA !== dateB) {
+                        return dateA.localeCompare(dateB, undefined, { numeric: true });
+                    }
+                    if (dateA && !dateB) return -1;
+                    if (!dateA && dateB) return 1;
+                }
+
+                return a.id.localeCompare(b.id);
+            });
+        }
+
+        if (isJournalArchiveContainer) {
+            return [...children].sort((a, b) => {
+                const metaA = (a.metadata ?? undefined) as JournalMetadata | undefined;
+                const metaB = (b.metadata ?? undefined) as JournalMetadata | undefined;
+                const keyA =
+                    (typeof metaA?.journalKey === 'string' && metaA.journalKey) ||
+                    (typeof metaA?.journalDate === 'string' && metaA.journalDate) ||
+                    '';
+                const keyB =
+                    (typeof metaB?.journalKey === 'string' && metaB.journalKey) ||
+                    (typeof metaB?.journalDate === 'string' && metaB.journalDate) ||
+                    '';
+                if (keyA && keyB && keyA !== keyB) {
+                    return keyB.localeCompare(keyA, undefined, { numeric: true });
+                }
+                if (keyA && !keyB) return -1;
+                if (!keyA && keyB) return 1;
+
+                return b.title.localeCompare(a.title, undefined, { numeric: true }) || a.id.localeCompare(b.id);
+            });
+        }
+
         return [...children].sort((a, b) => {
             // Folders first
             if (a.type === 'folder' && b.type !== 'folder') return -1;
@@ -68,7 +126,7 @@ export const FolderItem = ({ folder, allFiles, level, onSelect, onDelete, onRena
             // Tiebreaker
             return a.id.localeCompare(b.id);
         });
-    }, [children, orderedNoteIds]);
+    }, [children, orderedNoteIds, isJournalRoot, isJournalArchiveContainer]);
     const { highlight } = useHighlight();
     const { fetchDirectory, loadedDirectories, openFolderIds, toggleFolder } = useDataStore();
     const isOpen = openFolderIds.has(folder.id);
@@ -133,11 +191,10 @@ export const FolderItem = ({ folder, allFiles, level, onSelect, onDelete, onRena
         <div>
             <motion.div
                 data-folder-id={folder.id}
-                layout
                 initial={{ opacity: 0, x: -8 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ type: 'spring', stiffness: 350, damping: 40, mass: 0.8, delay: (index || 0) * 0.03 }}
-                draggable={!isTouchDevice}
+                draggable={!isTouchDevice && !isJournalRoot}
                 style={{
                     WebkitTouchCallout: 'none',
                     userSelect: 'none',
@@ -208,7 +265,7 @@ export const FolderItem = ({ folder, allFiles, level, onSelect, onDelete, onRena
                     if (id && id !== folder.id && !isDescendant(id, folder.id)) onMoveItem?.(id, folder.id);
                 } : undefined}
                 onClick={handleToggle}
-                className={`group flex items-center justify-between w-full px-2 py-1 min-h-[28px] rounded-lg cursor-pointer transition-all duration-150 hover:bg-t2-hover interactive-hover`}
+                className={`group flex items-center justify-between w-full px-2 py-1 min-h-[28px] rounded-lg cursor-pointer transition-colors duration-150 hover:bg-t2-hover interactive-hover`}
             >
                 <div className="flex items-center gap-1.5 truncate flex-1">
                     <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0 text-t2-ink-3  group-hover:text-t2-ink-2  transition-colors">
@@ -221,6 +278,12 @@ export const FolderItem = ({ folder, allFiles, level, onSelect, onDelete, onRena
                     <div className="relative shrink-0 flex items-center justify-center">
                         {isLoading ? (
                             <Loader2 size={15} className="text-t2-ink-3 animate-spin shrink-0" />
+                        ) : isJournalRoot ? (
+                            isOpen ? (
+                                <BookOpen size={15} className="text-t2-ink-3 shrink-0" />
+                            ) : (
+                                <Book size={15} className="text-t2-ink-3 shrink-0" />
+                            )
                         ) : isOpen ? (
                             <FolderOpen size={15} className="text-t2-ink-3  shrink-0" />
                         ) : (
@@ -292,10 +355,8 @@ export const FolderItem = ({ folder, allFiles, level, onSelect, onDelete, onRena
                     ) : (
                         <>
                             {sortedChildren.map((f, i) => (
-                            <motion.div
-                                layout
+                            <div
                                 key={f.id}
-                                transition={{ layout: { type: 'spring', stiffness: 350, damping: 40, mass: 0.8 } }}
                                 className={
                                     dropIndicator?.id === f.id && dropIndicator.zone === 'top'
                                         ? 'shadow-[inset_0_2px_0_0_#60a5fa] rounded-t'
@@ -435,7 +496,7 @@ export const FolderItem = ({ folder, allFiles, level, onSelect, onDelete, onRena
                                         openTabs={openTabs}
                                     />
                                 )}
-                            </motion.div>
+                            </div>
                         ))}
                     </>
                     )}
