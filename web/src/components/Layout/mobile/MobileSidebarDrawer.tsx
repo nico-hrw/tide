@@ -2,9 +2,8 @@
 
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FolderPlus, GraduationCap, LogOut, Plus, Settings, Smile } from 'lucide-react';
+import { FolderPlus, LogOut, Mail, Plus, Search, Settings } from 'lucide-react';
 import { useDataStore } from '@/store/useDataStore';
-import { setAnimatedEmojiEnabled, useAnimatedEmojiEnabled } from '@/lib/animatedEmoji';
 import { workspaceLabel, workspaceTone } from '@/lib/workspaceColor';
 import Avatar from '@/components/Profile/Avatar';
 import { handleSignOut } from '../sidebar/SidebarUserMenu';
@@ -14,9 +13,9 @@ export interface MobileSidebarDrawerProps {
   onClose: () => void;
   onNewNote: () => void;
   onNewFolder?: () => void;
-  onOpenExams: () => void;
+  onOpenMail: () => void;
+  onOpenSearch: () => void;
   onOpenSettings: () => void;
-  enabledExtensions?: string[];
   displayName?: string;
   avatarSeed?: string;
   avatarStyle?: 'notionists' | 'openPeeps';
@@ -52,19 +51,16 @@ export const MobileSidebarDrawer: React.FC<MobileSidebarDrawerProps> = ({
   onClose,
   onNewNote,
   onNewFolder,
-  onOpenExams,
+  onOpenMail,
+  onOpenSearch,
   onOpenSettings,
-  enabledExtensions,
   displayName,
   avatarSeed,
   avatarStyle = 'notionists',
 }) => {
-  const storeExtensions = useDataStore((s) => s.enabledExtensions);
-  const resolvedExtensions = enabledExtensions ?? storeExtensions;
   const availableSafes = useDataStore((s) => s.availableSafes);
   const activeSafes = useDataStore((s) => s.activeSafes);
   const toggleSafe = useDataStore((s) => s.toggleSafe);
-  const animatedEmojiOn = useAnimatedEmojiEnabled();
 
   const act = (fn: () => void) => () => { onClose(); fn(); };
 
@@ -132,27 +128,12 @@ export const MobileSidebarDrawer: React.FC<MobileSidebarDrawerProps> = ({
               label="Neuer Ordner"
               onClick={act(() => (onNewFolder ? onNewFolder() : window.dispatchEvent(new CustomEvent('mobile_new_folder'))))}
             />
-            {resolvedExtensions.includes('job_planner') && (
-              <SheetRow icon={<GraduationCap size={18} />} label="Job & Uni" onClick={act(onOpenExams)} />
-            )}
+            <SheetRow icon={<Mail size={18} />} label="Mails" onClick={act(onOpenMail)} />
 
             <div className="mx-3 my-1.5 h-px bg-t2-line-soft" role="separator" />
 
             <SheetRow icon={<Settings size={18} />} label="Einstellungen" onClick={act(onOpenSettings)} />
-            <SheetRow
-              icon={<Smile size={18} />}
-              label="Animierte Emojis"
-              onClick={() => setAnimatedEmojiEnabled(!animatedEmojiOn)}
-              right={
-                <span
-                  role="switch"
-                  aria-checked={animatedEmojiOn}
-                  className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${animatedEmojiOn ? 'bg-t2-ink' : 'bg-t2-line'}`}
-                >
-                  <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-t2-surface shadow transition-transform ${animatedEmojiOn ? 'translate-x-5' : ''}`} />
-                </span>
-              }
-            />
+            <SheetRow icon={<Search size={18} />} label="Suche" onClick={act(onOpenSearch)} />
 
             <div className="mx-3 my-1.5 h-px bg-t2-line-soft" role="separator" />
 

@@ -65,11 +65,10 @@ export default function MobileLayout({
 }: MobileLayoutProps) {
   const weekStartsOn = useWeekStartsOn();
   const tasks = useDataStore((s) => s.tasks);
-  const enabledExtensions = useDataStore((s) => s.enabledExtensions);
   const setSettingsOpen = useDataStore((s) => s.setSettingsModalOpen);
   const theme = useDataStore((s) => s.theme);
 
-  const [ui, setUi] = useState({ sidebar: false, search: false, editingNote: false, exams: false, newEventSheet: false });
+  const [ui, setUi] = useState({ sidebar: false, search: false, editingNote: false, exams: false, mail: false, newEventSheet: false });
   const [isSharedFolderOpen, setIsSharedFolderOpen] = useState(true);
   const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false);
   const [activeDate, setActiveDate] = useState(() => new Date());
@@ -361,8 +360,10 @@ export default function MobileLayout({
       <MobileSidebarDrawer
         isOpen={ui.sidebar} onClose={() => setUi((p) => ({ ...p, sidebar: false }))}
         onNewNote={() => { onNewNote(); setUi((p) => ({ ...p, editingNote: true })); }}
-        onNewFolder={onNewFolder} onOpenExams={() => setUi((p) => ({ ...p, exams: true }))}
-        onOpenSettings={() => setSettingsOpen(true)} enabledExtensions={enabledExtensions}
+        onNewFolder={onNewFolder}
+        onOpenMail={() => setUi((p) => ({ ...p, mail: true }))}
+        onOpenSearch={() => setUi((p) => ({ ...p, search: true }))}
+        onOpenSettings={() => setSettingsOpen(true)}
         displayName={displayName}
         avatarSeed={userProfile ? (userProfile.avatar_seed || userProfile.id || userProfile.user_id || '') + (userProfile.avatar_salt || '') : undefined}
       />
@@ -422,6 +423,7 @@ export default function MobileLayout({
         isEditingNote={ui.editingNote} activeNoteId={activeNoteId} activeNoteTitle={activeNoteTitle} editorElement={editorElement}
         onCloseEditor={() => { setUi((p) => ({ ...p, editingNote: false })); onNoteSelect?.('', ''); }} onNoteRename={onNoteRename}
         isExamsOpen={ui.exams} onCloseExams={() => setUi((p) => ({ ...p, exams: false }))}
+        isMailOpen={ui.mail} onCloseMail={() => setUi((p) => ({ ...p, mail: false }))}
         isSearchOpen={ui.search}
         onCloseSearch={() => setUi((p) => ({ ...p, search: false }))} searchQuery={searchQuery} onSearchQueryChange={setSearchQuery}
         searchEvents={searchEvents} searchTodos={searchTodos} searchNotes={searchNotes} expandedEvents={expandedEvents}

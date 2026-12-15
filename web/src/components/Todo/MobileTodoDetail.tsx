@@ -38,7 +38,7 @@ export function MobileTodoDetail({ task, parent, onBack, onOpenSubtask }: {
   const toggleAll = () => {
     if (!children.length) { void toggleTaskWithUndo(task.id); return; }
     const target = children.some((c) => !c.isCompleted);
-    children.forEach((c) => { if (c.isCompleted !== !target) void toggleTaskWithUndo(c.id); });
+    children.forEach((c) => { if (c.isCompleted !== target) void toggleTaskWithUndo(c.id); });
   };
 
   const submit = async () => {

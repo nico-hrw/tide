@@ -251,17 +251,12 @@ export function useCalendarActions({
                 const event = ((events ?? storeState.events).find((e) => e.id === id) ?? storeState.events.find((e) => e.id === id)) as CalendarEventRecord | undefined;
                 if (!event) return;
 
-                const meta: Record<string, unknown> = {
-                    title: newTitle, start: event.start, end: event.end, color: event.color,
-                    description: event.description, allDay: event.allDay, isGroup: event.isGroup,
-                    effect: event.effect, recurrence_rule: event.recurrence_rule,
-                    recurrence_end: event.recurrence_end, tags: event.tags, is_important: event.is_important,
-                };
-                const securedMeta = await cryptoLib.encryptMetadata(meta, publicKey);
+                const meta = buildEventMeta(event, { title: newTitle });
+                const securedMeta = await cryptoLib.encryptMetadata({ title: newTitle }, publicKey);
                 await apiFetch(`/api/v1/files/${id}`, {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ secured_meta: securedMeta, metadata: { ...(event.metadata || {}), title: newTitle } }),
+                    body: JSON.stringify({ secured_meta: securedMeta, metadata: { ...(event.metadata || {}), ...meta } }),
                 });
             } catch (e) {
                 console.error(e);
@@ -335,6 +330,10 @@ export function useCalendarActions({
                             const createdId = await handleEventCreate(newStart, newEnd, !!(updates.allDay ?? event.allDay), {
                                 title: event.title, description: event.description, color: event.color, effect: event.effect,
                                 groupIds: event.groupIds, parent_id: event.parent_id ?? null, is_important: event.is_important, tags: event.tags,
+                                ...(event.is_task ? { is_task: true } : {}),
+                                ...(occurrenceDateKey && event.completed_dates?.includes(occurrenceDateKey) ? { is_completed: true } : event.is_completed ? { is_completed: true } : {}),
+                                ...(event.safe ? { safe: event.safe } : {}),
+                                ...(event.linkedSafes ? { linkedSafes: event.linkedSafes } : {}),
                                 // The split-off copy keeps the lock, or it would be auto-shared at once.
                                 ...(event.private === true ? { private: true } : {}),
                                 ...rest,

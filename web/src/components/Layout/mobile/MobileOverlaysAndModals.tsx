@@ -68,6 +68,7 @@ const LoadingOverlay = () => (
 );
 
 const JobPlanner = dynamic(() => import('../../JobPlanner/JobPlanner'), { loading: LoadingOverlay });
+const MobileMailView = dynamic(() => import('../../Mail/MobileMailView'), { loading: LoadingOverlay });
 
 export interface MobileOverlaysAndModalsProps {
   isEditingNote: boolean;
@@ -78,6 +79,8 @@ export interface MobileOverlaysAndModalsProps {
   onNoteRename?: (id: string, title: string) => void;
   isExamsOpen: boolean;
   onCloseExams: () => void;
+  isMailOpen?: boolean;
+  onCloseMail?: () => void;
   isSearchOpen: boolean;
   onCloseSearch: () => void;
   searchQuery: string;
@@ -136,6 +139,7 @@ export const MobileOverlaysAndModals: React.FC<MobileOverlaysAndModalsProps> = (
   const {
     isEditingNote, activeNoteId, activeNoteTitle, editorElement, onCloseEditor, onNoteRename,
     isExamsOpen, onCloseExams,
+    isMailOpen, onCloseMail,
     isSearchOpen, onCloseSearch, searchQuery, onSearchQueryChange,
     searchEvents, searchTodos, searchNotes, expandedEvents, onSwitchToTodos, onOpenNote,
     isFilterOpen, onCloseFilter, selectedPriority, onPriorityChange,
@@ -250,6 +254,22 @@ export const MobileOverlaysAndModals: React.FC<MobileOverlaysAndModalsProps> = (
           <OverlayShell key="job_planner" title="Job & Uni" onBack={onCloseExams}>
             <div className="flex-1 overflow-y-auto"><JobPlanner /></div>
           </OverlayShell>
+        )}
+
+        {isMailOpen && (
+          <Overlay key="mail-overlay" open onClose={onCloseMail ?? (() => {})} closeOnBackdrop={false}>
+            <motion.div
+              key="mail-view"
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+              className="fixed inset-0 z-50 flex flex-col overflow-hidden"
+              style={{ background: T.bg }}
+            >
+              <MobileMailView isActive={true} onBack={onCloseMail ?? (() => {})} />
+            </motion.div>
+          </Overlay>
         )}
 
         {selectedEvent && (

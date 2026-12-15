@@ -19,7 +19,7 @@ import { TodoPriorityBadge } from './TodoPriorityBadge';
 import { VisibilityBadge } from '@/components/Visibility/VisibilityBadge';
 import {
   RecurrenceType, TaskWithChildren, TaskEditDraft,
-  RECURRENCE_OPTIONS, getTaskPriority, getDeadlineInfo, parseDateSafe,
+  RECURRENCE_OPTIONS, getTaskPriority, getDeadlineInfo, parseDateSafe, buildRecurrenceRule,
 } from './types';
 
 export interface TodoTreeItemProps {
@@ -552,6 +552,7 @@ export const TodoTreeItem: React.FC<TodoTreeItemProps> = React.memo(function Tod
                                 status: draft.status,
                                 dueDate: draft.dueDate || undefined,
                                 recurrence: draft.recurrence,
+                                recurrence_rule: buildRecurrenceRule(draft.recurrence),
                                 recurrence_end: draft.recurrenceEnd || undefined,
                                 tags: draft.tags,
                                 showInCalendar: draft.showInCalendar,
@@ -777,7 +778,10 @@ export const TodoTreeItem: React.FC<TodoTreeItemProps> = React.memo(function Tod
                               onChange={(e) => {
                                 const nextRecurrence = e.target.value as RecurrenceType;
                                 setDraft((p) => ({ ...p, recurrence: nextRecurrence }));
-                                updateTask(task.id, { recurrence: nextRecurrence });
+                                updateTask(task.id, {
+                                  recurrence: nextRecurrence,
+                                  recurrence_rule: buildRecurrenceRule(nextRecurrence),
+                                });
                               }}
                               className={`bg-transparent text-xs font-medium border-none focus:outline-none cursor-pointer w-full truncate pr-1 ${
                                 isTodayActive ? 'text-t2-bg' : 'text-t2-ink '
@@ -895,6 +899,7 @@ export const TodoTreeItem: React.FC<TodoTreeItemProps> = React.memo(function Tod
                             priority: draft.priority,
                             tags: draft.tags,
                             recurrence: draft.recurrence,
+                            recurrence_rule: buildRecurrenceRule(draft.recurrence),
                             recurrence_end: draft.recurrenceEnd || undefined,
                             status: draft.status,
                             showInCalendar: draft.showInCalendar,
@@ -1002,6 +1007,7 @@ export const TodoTreeItem: React.FC<TodoTreeItemProps> = React.memo(function Tod
                               dueDate: d.dueDate || undefined,
                               scheduledDate: d.dueDate || undefined,
                               recurrence: d.recurrence,
+                              recurrence_rule: buildRecurrenceRule(d.recurrence),
                               recurrence_end: d.recurrenceEnd || undefined,
                               tags: d.tags,
                               showInCalendar: d.showInCalendar,
@@ -1072,6 +1078,7 @@ export const TodoTreeItem: React.FC<TodoTreeItemProps> = React.memo(function Tod
                           priority: draft.priority,
                           tags: draft.tags,
                           recurrence: draft.recurrence,
+                          recurrence_rule: buildRecurrenceRule(draft.recurrence),
                           recurrence_end: draft.recurrenceEnd || undefined,
                           status: draft.status,
                           showInCalendar: draft.showInCalendar,

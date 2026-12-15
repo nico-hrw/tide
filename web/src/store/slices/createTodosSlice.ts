@@ -36,6 +36,60 @@ function taskToServerTodoPayload(task: TaskItem, includeId: boolean): Record<str
     return payload;
 }
 
+function stringArraysEqual(a?: string[], b?: string[]): boolean {
+    const left = a ?? [];
+    const right = b ?? [];
+    if (left.length !== right.length) return false;
+    return left.every((val, idx) => val === right[idx]);
+}
+
+function collectDescendantIds(tasks: TaskItem[], rootId: string): string[] {
+    const descendants: string[] = [];
+    const visited = new Set<string>([rootId]);
+    const queue: string[] = [rootId];
+    while (queue.length > 0) {
+        const currentId = queue.shift()!;
+        for (const t of tasks) {
+            if (t.parentId === currentId && !visited.has(t.id)) {
+                visited.add(t.id);
+                descendants.push(t.id);
+                queue.push(t.id);
+            }
+        }
+    }
+    return descendants;
+}
+
+async function syncTaskToServer(task: TaskItem, strict: boolean): Promise<void> {
+    try {
+        const res = await apiFetch(`/api/v1/todos/${task.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(taskToServerTodoPayload(task, false)),
+        });
+        if (!res.ok) {
+            if (res.status === 404) {
+                // Legacy task not yet migrated to /api/v1/todos — upsert instead of deleting
+                const upsertRes = await apiFetch('/api/v1/todos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(taskToServerTodoPayload(task, true)),
+                });
+                if (!upsertRes.ok) {
+                    console.error('[updateTask] Upsert after 404 returned non-OK status:', upsertRes.status);
+                    if (strict) throw new Error(`Task upsert failed (${upsertRes.status})`);
+                }
+            } else {
+                console.error('[updateTask] API returned non-OK status:', res.status);
+                if (strict) throw new Error(`Task update failed (${res.status})`);
+            }
+        }
+    } catch (e) {
+        console.error('[updateTask] Failed to sync todo update', e);
+        if (strict) throw e;
+    }
+}
+
 export const createTodosSlice: DataStoreSlice<TodosSlice> = (set, get) => ({
     tasks: loadCachedTasks(),
 
@@ -171,12 +225,7 @@ export const createTodosSlice: DataStoreSlice<TodosSlice> = (set, get) => ({
             updatedAt: now,
         };
 
-        // 1. Optimistic local update immediately
-        const nextTasks = state.tasks.map((t) => (t.id === id ? { ...t, ...mergedUpdates } : t));
-        set({ tasks: nextTasks });
-        saveTasksToOfflineCache(nextTasks);
-
-        // 2. Get the fully merged task for server sync
+        // 1. Get the fully merged task and apply optimistic local updates
         const mergedTask: TaskItem = {
             ...task,
             ...mergedUpdates,
@@ -186,33 +235,74 @@ export const createTodosSlice: DataStoreSlice<TodosSlice> = (set, get) => ({
             updatedAt: now,
         };
 
-        // 3. Persist directly to unified /api/v1/todos endpoint
-        try {
-            const res = await apiFetch(`/api/v1/todos/${id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(taskToServerTodoPayload(mergedTask, false)),
-            });
-            if (!res.ok) {
-                if (res.status === 404) {
-                    // Legacy task not yet migrated to /api/v1/todos — upsert instead of deleting
-                    const upsertRes = await apiFetch('/api/v1/todos', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(taskToServerTodoPayload(mergedTask, true)),
+        let nextTasks = state.tasks.map((t) => (t.id === id ? mergedTask : t));
+        const extraTasksToSync: TaskItem[] = [];
+
+        // Cascade workspace (safe / linkedSafes) changes to descendants
+        if (updates.safe !== undefined || updates.linkedSafes !== undefined) {
+            const safeChanged = updates.safe !== undefined && updates.safe !== task.safe;
+            const linkedSafesChanged =
+                updates.linkedSafes !== undefined &&
+                !stringArraysEqual(updates.linkedSafes, task.linkedSafes);
+
+            if (safeChanged || linkedSafesChanged) {
+                const descendantIds = new Set(collectDescendantIds(state.tasks, id));
+                if (descendantIds.size > 0) {
+                    const workspaceUpdates: Partial<TaskItem> = {
+                        ...(updates.safe !== undefined ? { safe: updates.safe } : {}),
+                        ...(updates.linkedSafes !== undefined
+                            ? { linkedSafes: updates.linkedSafes }
+                            : {}),
+                    };
+                    nextTasks = nextTasks.map((t) => {
+                        if (!descendantIds.has(t.id)) return t;
+                        const descSafeDiffers =
+                            updates.safe !== undefined && updates.safe !== t.safe;
+                        const descLinkedDiffers =
+                            updates.linkedSafes !== undefined &&
+                            !stringArraysEqual(updates.linkedSafes, t.linkedSafes);
+                        if (!descSafeDiffers && !descLinkedDiffers) return t;
+                        const updatedDesc: TaskItem = { ...t, ...workspaceUpdates, updatedAt: now };
+                        extraTasksToSync.push(updatedDesc);
+                        return updatedDesc;
                     });
-                    if (!upsertRes.ok) {
-                        console.error('[updateTask] Upsert after 404 returned non-OK status:', upsertRes.status);
-                        if (strict) throw new Error(`Task upsert failed (${upsertRes.status})`);
-                    }
-                } else {
-                    console.error('[updateTask] API returned non-OK status:', res.status);
-                    if (strict) throw new Error(`Task update failed (${res.status})`);
                 }
             }
-        } catch (e) {
-            console.error('[updateTask] Failed to sync todo update', e);
-            if (strict) throw e;
+        }
+
+        // Sync subtask completion changes to parent task
+        if (task.parentId && resolvedCompleted !== task.isCompleted) {
+            const parent = nextTasks.find((t) => t.id === task.parentId);
+            if (parent) {
+                let parentPatch: Partial<TaskItem> | null = null;
+                if (resolvedCompleted === true) {
+                    const siblings = nextTasks.filter((t) => t.parentId === parent.id);
+                    if (siblings.length > 0 && siblings.every((s) => s.isCompleted) && !parent.isCompleted) {
+                        parentPatch = { isCompleted: true, status: 'completed', completedAt: now };
+                    }
+                } else if (parent.isCompleted) {
+                    parentPatch = { isCompleted: false, status: 'todo', completedAt: undefined };
+                }
+
+                if (parentPatch) {
+                    const updatedParent: TaskItem = { ...parent, ...parentPatch, updatedAt: now };
+                    nextTasks = nextTasks.map((t) => (t.id === parent.id ? updatedParent : t));
+                    extraTasksToSync.push(updatedParent);
+                }
+            }
+        }
+
+        set({ tasks: nextTasks });
+        saveTasksToOfflineCache(nextTasks);
+
+        // 2. Persist directly to unified /api/v1/todos endpoint
+        if (extraTasksToSync.length === 0) {
+            await syncTaskToServer(mergedTask, strict);
+        } else {
+            await Promise.all([
+                syncTaskToServer(mergedTask, strict),
+                ...extraTasksToSync.map((t) => syncTaskToServer(t, strict)),
+            ]);
         }
     },
 
