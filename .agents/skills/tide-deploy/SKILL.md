@@ -18,6 +18,8 @@ Target: **< 3–5 minutes total**. Server: `root@hrw.rocks` (`linux/amd64`, 1 GB
 2. **Never start Docker Desktop:** Check `docker info` with at most a 3s timeout. If Docker is not already running, **immediately** use native Go cross-compile + WSL `Ubuntu` (`wsl -d Ubuntu`).
 3. **Build only changed layers:** Check `git diff --name-only main..HEAD` before merging to see if `cloud/`, `web/`, or `web/package-lock.json` changed. Skip unchanged layers unless the user asks for a full deploy.
 4. **Never build on the server** (1 GB RAM, ~1.3 GB free disk). Always remove temporary tarballs immediately after extraction.
+5. **Never pack `.next/cache`:** `.next/cache` can be ~1 GB and bloats the tarball to >350 MB. Always pass `--exclude='.next/cache'` to `tar`.
+6. **Never run `scp`/`ssh` inside WSL `Ubuntu`:** WSL does not have the Windows SSH keys/agent and can hang silently. Write the tarball from WSL to `/mnt/c/Users/nicoh/projects/tide/web/.tide-web.tar.gz` and upload via **Windows `scp`**.
 
 ## Step 0 — Start Timer
 
@@ -48,7 +50,7 @@ if ($branch -ne 'main') {
 - **Frontend (`web/` — if changed):**
   - If `docker info` succeeds in `< 3s`, Docker build is allowed; otherwise immediately build in **WSL `Ubuntu`** (Node 20):
     ```powershell
-    wsl -d Ubuntu -- bash -lc "cd /mnt/c/Users/nicoh/projects/tide/web && npm run build && tar -czf /tmp/tide-web.tar.gz .next public next.config.ts package.json package-lock.json"
+    wsl -d Ubuntu -- bash -lc "cd /mnt/c/Users/nicoh/projects/tide/web && npm run build && tar --exclude='.next/cache' -czf /mnt/c/Users/nicoh/projects/tide/web/.tide-web.tar.gz .next public next.config.ts package.json package-lock.json"
     ```
 
 ## Step 3 — Upload via `scp` & Reload PM2
@@ -62,7 +64,8 @@ if ($branch -ne 'main') {
 - **Frontend (if changed):**
   - Only run `npm ci --omit=dev --ignore-scripts` on the server if `web/package-lock.json` changed!
   ```powershell
-  wsl -d Ubuntu -- bash -lc "scp /tmp/tide-web.tar.gz root@hrw.rocks:/tmp/tide-web.tar.gz && rm -f /tmp/tide-web.tar.gz"
+  scp web/.tide-web.tar.gz root@hrw.rocks:/tmp/tide-web.tar.gz
+  Remove-Item web/.tide-web.tar.gz -Force
   ssh root@hrw.rocks "cd /root/tide/web && rm -rf .next && tar -xzf /tmp/tide-web.tar.gz && rm -f /tmp/tide-web.tar.gz && pm2 reload tide-frontend --update-env"
   ```
 

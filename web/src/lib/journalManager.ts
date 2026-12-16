@@ -30,6 +30,33 @@ const MONTHS_DE = [
 ] as const;
 
 let activeSyncPromise: Promise<void> | null = null;
+const JOURNAL_SYNC_LOCK_KEY = 'tide_journal_sync_lock';
+const JOURNAL_LOCK_TTL_MS = 15_000;
+
+async function ensureDirectoryLoaded(parentId: string | null): Promise<void> {
+    const dirKey = parentId === null ? 'root' : parentId;
+    const waitUntilNotFetching = async () => {
+        let attempts = 0;
+        while (useDataStore.getState().fetchingDirectories.has(dirKey) && attempts < 100) {
+            await new Promise((r) => setTimeout(r, 50));
+            attempts++;
+        }
+    };
+    await waitUntilNotFetching();
+    if (!useDataStore.getState().loadedDirectories.has(dirKey)) {
+        await useDataStore.getState().fetchDirectory(parentId);
+        await waitUntilNotFetching();
+    }
+}
+
+async function trashEmptyFolder(folderId: string): Promise<void> {
+    const res = await apiFetch(`/api/v1/files/${encodeURIComponent(folderId)}`, { method: 'DELETE' });
+    if (res.ok || res.status === 404) {
+        useDataStore.setState((s) => ({
+            notes: s.notes.filter((f) => f.id !== folderId),
+        }));
+    }
+}
 
 function isValidDateStr(dateStr: string): boolean {
     return /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
@@ -128,12 +155,9 @@ async function ensureSubfolder(
     let existing = findExisting();
     if (existing) return existing.id;
 
-    const state = useDataStore.getState();
-    if (!state.loadedDirectories.has(parentId)) {
-        await state.fetchDirectory(parentId);
-        existing = findExisting();
-        if (existing) return existing.id;
-    }
+    await ensureDirectoryLoaded(parentId);
+    existing = findExisting();
+    if (existing) return existing.id;
 
     return useDataStore.getState().createFolder(title, parentId, extraMeta);
 }
@@ -174,98 +198,151 @@ async function ensureArchiveWeekFolder(
 
 async function runJournalSync(): Promise<void> {
     const initial = useDataStore.getState();
-    const { myId, publicKey, fetchDirectory, createFolder, createNote, updateFile } = initial;
+    const { myId, publicKey, createFolder, createNote, updateFile } = initial;
     if (!myId || !publicKey) return;
 
-    if (!initial.loadedDirectories.has('root')) {
-        await fetchDirectory(null);
+    if (typeof window !== 'undefined') {
+        try {
+            const raw = localStorage.getItem(JOURNAL_SYNC_LOCK_KEY);
+            if (raw && Date.now() - Number(raw) < JOURNAL_LOCK_TTL_MS) return;
+            localStorage.setItem(JOURNAL_SYNC_LOCK_KEY, String(Date.now()));
+        } catch { /* ignore storage errors */ }
     }
 
-    const todayStr = toLocalDateStr(new Date());
-    const tomorrowStr = addDays(todayStr, 1);
+    try {
+        await ensureDirectoryLoaded(null);
 
-    const existingRoot = useDataStore
-        .getState()
-        .notes.find((f) => isJournalRootFolder(f));
-    const journalRootId = existingRoot
-        ? existingRoot.id
-        : await createFolder('Journal', null, { journalRole: 'root', safe: 'main' });
+        const todayStr = toLocalDateStr(new Date());
+        const tomorrowStr = addDays(todayStr, 1);
 
-    if (!useDataStore.getState().loadedDirectories.has(journalRootId)) {
-        await fetchDirectory(journalRootId);
-    }
-
-    const archiveFolderId = await ensureSubfolder(
-        journalRootId,
-        'Archiv',
-        (f) => f.metadata?.journalRole === 'archive' || f.title === 'Archiv',
-        { journalRole: 'archive', safe: 'main' }
-    );
-
-    for (const dateStr of [todayStr, tomorrowStr]) {
-        const exists = useDataStore
+        const allRoots = useDataStore
             .getState()
-            .notes.some((f) => f.type === 'note' && getJournalDateForFile(f) === dateStr);
-        if (!exists) {
-            await createNote(
-                formatJournalNoteTitle(dateStr, todayStr),
-                createJournalTaskListDoc(dateStr),
-                journalRootId,
-                { journalRole: 'day', journalDate: dateStr, safe: 'main' }
-            );
-        }
-    }
-
-    const dailyNotes = useDataStore
-        .getState()
-        .notes.filter((f) => f.type === 'note' && getJournalDateForFile(f) !== null);
-
-    for (const note of dailyNotes) {
-        const journalDate = getJournalDateForFile(note);
-        if (!journalDate || !isValidDateStr(journalDate)) continue;
-
-        let targetParentId: string | undefined;
-        if (journalDate === todayStr || journalDate === tomorrowStr) {
-            targetParentId = journalRootId;
-        } else if (journalDate < todayStr) {
-            targetParentId = await ensureArchiveWeekFolder(archiveFolderId, journalDate);
+            .notes.filter((f) => isJournalRootFolder(f));
+        for (const root of allRoots) {
+            await ensureDirectoryLoaded(root.id);
         }
 
-        if (targetParentId !== undefined && (note.parent_id ?? null) !== targetParentId) {
-            const moveRes = await apiFetch(`/api/v1/files/${note.id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ parent_id: targetParentId }),
+        let journalRootId: string;
+        if (allRoots.length === 0) {
+            journalRootId = await createFolder('Journal', null, { journalRole: 'root', safe: 'main' });
+        } else {
+            const sortedRoots = [...allRoots].sort((a, b) => {
+                const aChildren = useDataStore.getState().notes.filter((f) => f.parent_id === a.id).length;
+                const bChildren = useDataStore.getState().notes.filter((f) => f.parent_id === b.id).length;
+                if (bChildren !== aChildren) return bChildren - aChildren;
+                return a.id.localeCompare(b.id);
             });
-            if (moveRes.ok) {
-                updateFile(note.id, { parent_id: targetParentId });
+            journalRootId = sortedRoots[0].id;
+
+            // Clean up any duplicate Journal folders created by earlier race conditions
+            for (const dupRoot of sortedRoots.slice(1)) {
+                await ensureDirectoryLoaded(dupRoot.id);
+                const dupChildren = useDataStore.getState().notes.filter((f) => f.parent_id === dupRoot.id);
+                for (const child of dupChildren) {
+                    if (child.type === 'folder' && (child.metadata?.journalRole === 'archive' || child.title === 'Archiv')) {
+                        await ensureDirectoryLoaded(child.id);
+                        const archChildren = useDataStore.getState().notes.filter((f) => f.parent_id === child.id);
+                        if (archChildren.length === 0) {
+                            await trashEmptyFolder(child.id);
+                            continue;
+                        }
+                    }
+                    const moveRes = await apiFetch(`/api/v1/files/${child.id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ parent_id: journalRootId }),
+                    });
+                    if (moveRes.ok) {
+                        updateFile(child.id, { parent_id: journalRootId });
+                    }
+                }
+                const remaining = useDataStore.getState().notes.filter((f) => f.parent_id === dupRoot.id);
+                if (remaining.length === 0) {
+                    await trashEmptyFolder(dupRoot.id);
+                }
             }
         }
 
-        const expectedTitle = formatJournalNoteTitle(journalDate, todayStr);
-        if (note.title !== expectedTitle) {
-            const secured_meta = await cryptoLib.encryptMetadata(
-                { title: expectedTitle, isLocked: false },
-                publicKey
-            );
-            const existingMeta =
-                note.metadata && typeof note.metadata === 'object' ? note.metadata : {};
-            const nextMetadata = { ...existingMeta, title: expectedTitle };
-            const renameRes = await apiFetch('/api/v1/files/' + note.id, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    secured_meta,
-                    metadata: nextMetadata,
-                }),
-            });
-            if (renameRes.ok) {
-                updateFile(note.id, {
-                    title: expectedTitle,
-                    metadata: nextMetadata,
-                    secured_meta,
+        await ensureDirectoryLoaded(journalRootId);
+
+        const archiveFolderId = await ensureSubfolder(
+            journalRootId,
+            'Archiv',
+            (f) => f.metadata?.journalRole === 'archive' || f.title === 'Archiv',
+            { journalRole: 'archive', safe: 'main' }
+        );
+
+        for (const dateStr of [todayStr, tomorrowStr]) {
+            const exists = useDataStore
+                .getState()
+                .notes.some((f) => f.type === 'note' && getJournalDateForFile(f) === dateStr);
+            if (!exists) {
+                await createNote(
+                    formatJournalNoteTitle(dateStr, todayStr),
+                    createJournalTaskListDoc(dateStr),
+                    journalRootId,
+                    { journalRole: 'day', journalDate: dateStr, safe: 'main' }
+                );
+            }
+        }
+
+        const dailyNotes = useDataStore
+            .getState()
+            .notes.filter((f) => f.type === 'note' && getJournalDateForFile(f) !== null);
+
+        for (const note of dailyNotes) {
+            const journalDate = getJournalDateForFile(note);
+            if (!journalDate || !isValidDateStr(journalDate)) continue;
+
+            let targetParentId: string | undefined;
+            if (journalDate === todayStr || journalDate === tomorrowStr) {
+                targetParentId = journalRootId;
+            } else if (journalDate < todayStr) {
+                targetParentId = await ensureArchiveWeekFolder(archiveFolderId, journalDate);
+            }
+
+            if (targetParentId !== undefined && (note.parent_id ?? null) !== targetParentId) {
+                const moveRes = await apiFetch(`/api/v1/files/${note.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ parent_id: targetParentId }),
                 });
+                if (moveRes.ok) {
+                    updateFile(note.id, { parent_id: targetParentId });
+                }
             }
+
+            const expectedTitle = formatJournalNoteTitle(journalDate, todayStr);
+            if (note.title !== expectedTitle) {
+                const secured_meta = await cryptoLib.encryptMetadata(
+                    { title: expectedTitle, isLocked: false },
+                    publicKey
+                );
+                const existingMeta =
+                    note.metadata && typeof note.metadata === 'object' ? note.metadata : {};
+                const nextMetadata = { ...existingMeta, title: expectedTitle };
+                const renameRes = await apiFetch('/api/v1/files/' + note.id, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        secured_meta,
+                        metadata: nextMetadata,
+                    }),
+                });
+                if (renameRes.ok) {
+                    updateFile(note.id, {
+                        title: expectedTitle,
+                        metadata: nextMetadata,
+                        secured_meta,
+                    });
+                }
+            }
+        }
+    } finally {
+        if (typeof window !== 'undefined') {
+            try {
+                localStorage.removeItem(JOURNAL_SYNC_LOCK_KEY);
+            } catch { /* ignore */ }
         }
     }
 }

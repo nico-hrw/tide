@@ -330,13 +330,14 @@ export default function Dashboard() {
         return () => window.removeEventListener("tide:select-todo", handleSelectTodo);
     }, []);
 
+    const loadedRoot = useDataStore((s) => s.loadedDirectories.has("root"));
     useEffect(() => {
-        if (!myId || !publicKey) return;
+        if (!myId || !publicKey || !loadedRoot) return;
         void ensureJournalSynced();
         const onFocus = () => { void ensureJournalSynced(); };
         window.addEventListener("focus", onFocus);
         return () => window.removeEventListener("focus", onFocus);
-    }, [myId, publicKey]);
+    }, [myId, publicKey, loadedRoot]);
 
     const handleEventCreateRef = useRef(handleEventCreate);
     handleEventCreateRef.current = handleEventCreate;
