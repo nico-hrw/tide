@@ -77,6 +77,9 @@ export function NoteProposalBanner({ noteId, currentContent, onAccepted }: NoteP
         try {
             await acceptProposal(proposal.id);
             setShowDiff(false);
+            if (noteId) {
+                window.dispatchEvent(new CustomEvent("tide:external_note_updated", { detail: { fileId: noteId } }));
+            }
             onAccepted?.();
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));

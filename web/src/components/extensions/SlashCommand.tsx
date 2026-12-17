@@ -81,6 +81,7 @@ const getSuggestionItems = ({ query }: { query: string }) => {
     const items = [
         {
             title: 'Heading 1',
+            aliases: ['h1', 'heading1'],
             icon: <Heading1 size={16} />,
             command: ({ editor, range }: any) => {
                 editor.chain().focus().deleteRange(range).setNode('heading', { level: 1 }).run();
@@ -88,6 +89,7 @@ const getSuggestionItems = ({ query }: { query: string }) => {
         },
         {
             title: 'Heading 2',
+            aliases: ['h2', 'heading2'],
             icon: <Heading2 size={16} />,
             command: ({ editor, range }: any) => {
                 editor.chain().focus().deleteRange(range).setNode('heading', { level: 2 }).run();
@@ -95,6 +97,7 @@ const getSuggestionItems = ({ query }: { query: string }) => {
         },
         {
             title: 'Heading 3',
+            aliases: ['h3', 'heading3'],
             icon: <Heading2 size={16} />,
             command: ({ editor, range }: any) => {
                 editor.chain().focus().deleteRange(range).setNode('heading', { level: 3 }).run();
@@ -110,6 +113,7 @@ const getSuggestionItems = ({ query }: { query: string }) => {
         },
         {
             title: 'Bullet List',
+            aliases: ['ul', 'list', 'liste'],
             icon: <List size={16} />,
             command: ({ editor, range }: any) => {
                 editor.chain().focus().deleteRange(range).toggleBulletList().run();
@@ -117,6 +121,7 @@ const getSuggestionItems = ({ query }: { query: string }) => {
         },
         {
             title: 'Table',
+            aliases: ['tabelle'],
             icon: <TableIcon size={16} />,
             command: ({ editor, range }: any) => {
                 editor.chain().focus().deleteRange(range).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
@@ -134,6 +139,7 @@ const getSuggestionItems = ({ query }: { query: string }) => {
         },
         {
             title: 'Bold',
+            aliases: ['b', 'fett'],
             icon: <Bold size={16} />,
             command: ({ editor, range }: any) => {
                 editor.chain().focus().deleteRange(range).setBold().run();
@@ -141,6 +147,7 @@ const getSuggestionItems = ({ query }: { query: string }) => {
         },
         {
             title: 'Italic',
+            aliases: ['i', 'kursiv'],
             icon: <Italic size={16} />,
             command: ({ editor, range }: any) => {
                 editor.chain().focus().deleteRange(range).setItalic().run();
@@ -148,6 +155,7 @@ const getSuggestionItems = ({ query }: { query: string }) => {
         },
         {
             title: 'Strikethrough',
+            aliases: ['strike', 'durchgestrichen'],
             icon: <Strikethrough size={16} />,
             command: ({ editor, range }: any) => {
                 editor.chain().focus().deleteRange(range).toggleStrike().run();
@@ -192,9 +200,10 @@ const getSuggestionItems = ({ query }: { query: string }) => {
         } as any);
     }
 
-    return items.filter((item: any) =>
-        item.title.toLowerCase().startsWith(query.toLowerCase()) ||
-        (item.aliases && item.aliases.some((alias: string) => alias.startsWith(query.toLowerCase())))
+    const q = query.toLowerCase();
+    return items.filter((item: { title: string; aliases?: string[] }) =>
+        item.title.toLowerCase().startsWith(q) ||
+        (item.aliases && item.aliases.some((alias: string) => alias.toLowerCase().startsWith(q)))
     ).slice(0, 4);
 };
 

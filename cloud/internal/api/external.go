@@ -335,6 +335,8 @@ func (h *ExternalHandler) RegisterRoutes(r chi.Router) {
 	r.With(auth("reports:write", "settings:read")).Get("/reports", aiHandler.ListReports)
 	r.With(auth("notes:read")).Get("/ai-keys", aiHandler.GetExternalAIKeys)
 	r.With(auth()).Get("/proposals", aiHandler.ListProposals)
+	r.With(auth("notes:read")).Get("/changelog", h.GetChangelog)
+	r.With(auth("notes:read")).Get("/notes/{id}/changelog", h.GetNoteChangelog)
 }
 
 type externalFileMeta struct {

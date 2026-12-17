@@ -234,6 +234,7 @@ export function useTaskCalendarSync({
                             is_completed: t.isCompleted,
                             allDay: isAllDay,
                             isAllDay,
+                            silent: true,
                         });
                     } finally {
                         setTimeout(() => {

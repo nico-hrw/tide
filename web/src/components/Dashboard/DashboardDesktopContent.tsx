@@ -257,7 +257,8 @@ export function DashboardDesktopContent(props: DashboardDesktopContentProps) {
                 </div>
 
                 <div
-                    className={`absolute inset-0 z-10 bg-[var(--background)] transition-opacity duration-200 ${activeTabId === "calendar" ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
+                    className={`absolute inset-0 bg-[var(--background)] transition-opacity duration-200 ${activeTabId === "calendar" ? "z-10 opacity-100 pointer-events-auto visible" : "z-0 opacity-0 pointer-events-none invisible"}`}
+                    aria-hidden={activeTabId !== "calendar"}
                     onDragOver={(e) => {
                         if (calendarDropActive) {
                             e.preventDefault();

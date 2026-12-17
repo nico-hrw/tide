@@ -244,6 +244,21 @@ export const createSafesSlice: DataStoreSlice<SafesSlice> = (set, get) => ({
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ metadata: newMetadata }),
             });
+            const updatedNote = updatedNotes.find((n) => n.id === noteId);
+            if (updatedNote && state.myId && state.privateKey) {
+                const { syncNoteAIKey } = await import('@/lib/aiWorkspaceCrypto');
+                const updatedKeys = await syncNoteAIKey(
+                    updatedNote as unknown as Parameters<typeof syncNoteAIKey>[0],
+                    updatedNotes as unknown as Parameters<typeof syncNoteAIKey>[1],
+                    state.myId,
+                    state.privateKey,
+                );
+                if (updatedKeys) {
+                    set((s) => ({
+                        notes: s.notes.map((n) => (n.id === noteId ? { ...n, access_keys: updatedKeys } : n)),
+                    }));
+                }
+            }
         } catch (err) {
             console.warn('[SAFES] Failed to persist note safe to backend', err);
         }
@@ -295,6 +310,21 @@ export const createSafesSlice: DataStoreSlice<SafesSlice> = (set, get) => ({
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ metadata: newMetadata }),
             });
+            const updatedNote = updatedNotes.find((n) => n.id === noteId);
+            if (updatedNote && state.myId && state.privateKey) {
+                const { syncNoteAIKey } = await import('@/lib/aiWorkspaceCrypto');
+                const updatedKeys = await syncNoteAIKey(
+                    updatedNote as unknown as Parameters<typeof syncNoteAIKey>[0],
+                    updatedNotes as unknown as Parameters<typeof syncNoteAIKey>[1],
+                    state.myId,
+                    state.privateKey,
+                );
+                if (updatedKeys) {
+                    set((s) => ({
+                        notes: s.notes.map((n) => (n.id === noteId ? { ...n, access_keys: updatedKeys } : n)),
+                    }));
+                }
+            }
         } catch (err) {
             console.warn('[SAFES] Failed to persist linkedSafes to backend', err);
         }

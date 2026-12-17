@@ -64,6 +64,7 @@ export function WorkspaceAIAccessSection({ onKeysChanged }: { onKeysChanged?: (k
                 await enableWorkspaceAIAccess(ws, myId, publicKey, privateKey, items);
             }
             await loadKeys();
+            await useDataStore.getState().fetchDirectory(null, true);
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));
         } finally {

@@ -358,7 +358,7 @@ func (h *AIHandler) applyEventProposal(ctx context.Context, userID string, p *db
 			return err
 		}
 		if h.Broker != nil {
-			if msg, err := json.Marshal(map[string]interface{}{"type": "file_created", "file_id": file.ID}); err == nil {
+			if msg, err := json.Marshal(map[string]interface{}{"type": "file_created", "file_id": file.ID, "source": "external_api"}); err == nil {
 				h.Broker.Broadcast(userID, string(msg))
 			}
 		}
@@ -435,7 +435,7 @@ func (h *AIHandler) applyNoteProposal(ctx context.Context, userID string, p *db.
 			return err
 		}
 		if h.Broker != nil {
-			if msg, err := json.Marshal(map[string]interface{}{"type": "file_created", "file_id": file.ID}); err == nil {
+			if msg, err := json.Marshal(map[string]interface{}{"type": "file_created", "file_id": file.ID, "source": "external_api"}); err == nil {
 				h.Broker.Broadcast(userID, string(msg))
 			}
 		}
@@ -472,6 +472,8 @@ func (h *AIHandler) applyNoteProposal(ctx context.Context, userID string, p *db.
 				file.Content = contentBytes
 			}
 			file.Size = int64(len(contentBytes))
+			file.SnapshotSeqID = 0
+			file.SnapshotIV = nil
 			_ = h.Store.ResetFileCRDTState(ctx, file.ID, h.BlobStore != nil)
 		}
 		file.UpdatedAt = time.Now().UTC()
@@ -479,7 +481,12 @@ func (h *AIHandler) applyNoteProposal(ctx context.Context, userID string, p *db.
 			return err
 		}
 		if h.Broker != nil {
-			if msg, err := json.Marshal(map[string]interface{}{"type": "file_updated", "file_id": file.ID}); err == nil {
+			if msg, err := json.Marshal(map[string]interface{}{
+				"type":            "file_updated",
+				"file_id":         file.ID,
+				"source":          "external_api",
+				"content_updated": spec.HasCont,
+			}); err == nil {
 				h.Broker.Broadcast(userID, string(msg))
 			}
 		}

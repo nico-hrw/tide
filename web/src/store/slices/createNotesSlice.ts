@@ -234,7 +234,23 @@ export const createNotesSlice: DataStoreSlice<NotesSlice> = (set, get) => ({
                 safe: resolvedSafe,
                 isLocked: false,
                 metadata: mergedMetadata,
+                access_keys: accessKeysMap,
             };
+
+            try {
+                const { syncNoteAIKey } = await import('@/lib/aiWorkspaceCrypto');
+                const updatedAccessKeys = await syncNoteAIKey(
+                    newNote as unknown as Parameters<typeof syncNoteAIKey>[0],
+                    [...state.notes, newNote] as unknown as Parameters<typeof syncNoteAIKey>[1],
+                    state.myId!,
+                    state.privateKey,
+                );
+                if (updatedAccessKeys) {
+                    newNote.access_keys = updatedAccessKeys;
+                }
+            } catch (aiErr) {
+                console.warn('[createNote] Failed to attach workspace AI key', aiErr);
+            }
 
             set((s) => {
                 const nextNotes = [...s.notes, newNote];

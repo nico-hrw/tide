@@ -16,9 +16,15 @@ export interface SyncNoteItem {
     type?: string;
     parent_id?: string | null;
     safe?: string;
+    visibility?: string;
+    unencrypted?: boolean;
     version?: number;
     access_keys?: AccessKeysMap | string | null;
     metadata?: Record<string, unknown> | null;
+}
+
+function isUnencryptedNote(note: SyncNoteItem): boolean {
+    return note.visibility === "public" || note.unencrypted === true || note.metadata?.unencrypted === true;
 }
 
 /** Generates a random 256-bit AES-GCM Workspace AI Key (WAK). */
@@ -98,6 +104,7 @@ export async function wrapNoteDEKWithWAK(
     privateKey: CryptoKey,
     wak: CryptoKey,
 ): Promise<{ wrapped_key: string; pwd_iv?: string } | null> {
+    if (isUnencryptedNote(note)) return null;
     if ((note.version ?? 1) < 2) return null;
     if (note.metadata?.has_custom_password) return null; // PIN-protected notes stay locked from AI
     const ak = parseAccessKeys(note.access_keys);
@@ -136,6 +143,7 @@ export async function enableWorkspaceAIAccess(
 
     for (const item of items) {
         if (item.type !== "note") continue;
+        if (isUnencryptedNote(item)) continue;
         const ws = (item.safe || "main").trim() || "main";
         if (ws !== workspace) continue;
         const allowed = resolveEffectiveAIAccess(item, byId, enabledSet);
@@ -179,6 +187,59 @@ export async function disableWorkspaceAIAccess(workspace: string, items: SyncNot
             });
         }
     }
+}
+
+/** Syncs the ai:<workspace> WAK wrapping for a single note after creation or workspace move. */
+export async function syncNoteAIKey(
+    note: SyncNoteItem,
+    allItems: SyncNoteItem[],
+    userId: string,
+    privateKey: CryptoKey,
+): Promise<AccessKeysMap | null> {
+    if (note.type && note.type !== "note") return null;
+    if (isUnencryptedNote(note)) return null;
+
+    const res = await apiFetch("/api/v1/ai/workspace-keys");
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => null)) as { keys?: AIWorkspaceKeyRecord[] } | null;
+    const keys = data?.keys ?? [];
+    const byWs = new Map(keys.map((k) => [k.workspace, k]));
+    const enabledSet = new Set(keys.map((k) => k.workspace));
+    const byId = new Map(allItems.map((i) => [i.id, i]));
+
+    const ws = (note.safe || "main").trim() || "main";
+    const keySlot = `ai:${ws}`;
+    const ak = { ...parseAccessKeys(note.access_keys) };
+    const allowed = resolveEffectiveAIAccess(note, byId, enabledSet);
+    const wsKey = byWs.get(ws);
+
+    if (allowed && wsKey && !ak[keySlot]) {
+        const wak = await unwrapWAKForUser(wsKey.wrapped_wak, privateKey);
+        const wrapped = await wrapNoteDEKWithWAK(note, userId, privateKey, wak);
+        if (!wrapped) return null;
+        const patchRes = await apiFetch(`/api/v1/ai/notes/${encodeURIComponent(note.id)}/ai-access`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ai_access: note.metadata?.ai_access ?? "inherit", key_slot: keySlot, wrapped_dek: wrapped }),
+        });
+        if (!patchRes.ok) return null;
+        ak[keySlot] = wrapped;
+        return ak;
+    }
+
+    const existingAiSlots = Object.keys(ak).filter((k) => k.startsWith("ai:"));
+    if ((!allowed || !wsKey) && existingAiSlots.length > 0) {
+        const patchRes = await apiFetch(`/api/v1/ai/notes/${encodeURIComponent(note.id)}/ai-access`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ai_access: note.metadata?.ai_access ?? "inherit", remove_ai_key: true }),
+        });
+        if (!patchRes.ok) return null;
+        for (const slot of existingAiSlots) delete ak[slot];
+        return ak;
+    }
+
+    return null;
 }
 
 /** Binds an API token to all currently enabled AI workspaces by wrapping each WAK for that token. */

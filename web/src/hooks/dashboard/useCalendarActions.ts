@@ -38,6 +38,8 @@ export interface CalendarEventExtraMeta {
     /** Event lock: excluded from calendar share rules (never auto-shared). */
     private?: boolean;
     linkedTaskId?: string;
+    /** Skip focusing/opening the newly created event in the calendar UI (e.g. background task sync). */
+    silent?: boolean;
     recurrence?: "none" | "daily" | "weekly" | "monthly" | "yearly";
     recurrence_rule?: string;
     recurrence_end?: string;
@@ -156,24 +158,25 @@ export function useCalendarActions({
     const handleEventCreate = useCallback(
         async (start: Date, end: Date, isAllDay: boolean = false, extraMeta: CalendarEventExtraMeta = {}): Promise<string | null> => {
             if (!privateKey || !publicKey) return null;
-            const linkedTaskId = extraMeta.linkedTaskId;
+            const { silent: skipActivate, ...eventMeta } = extraMeta;
+            const linkedTaskId = eventMeta.linkedTaskId;
             if (linkedTaskId) syncingTaskIdsRef?.current.add(linkedTaskId);
 
-            const title = extraMeta.title || "New Event";
+            const title = eventMeta.title || "New Event";
             try {
                 // New events land in the workspace the user is in (default one if active), unless the caller names one.
                 const dataState = useDataStore.getState();
-                const safe = extraMeta.safe ?? createTargetSafe(dataState.defaultSafe, dataState.activeSafes);
-                const linkedSafes = extraMeta.linkedSafes ?? [];
-                const resolvedAllDay = Boolean(isAllDay || extraMeta.allDay);
-                const meta: Record<string, unknown> = { ...extraMeta, safe, linkedSafes, title, start: start.toISOString(), end: end.toISOString(), allDay: resolvedAllDay };
+                const safe = eventMeta.safe ?? createTargetSafe(dataState.defaultSafe, dataState.activeSafes);
+                const linkedSafes = eventMeta.linkedSafes ?? [];
+                const resolvedAllDay = Boolean(isAllDay || eventMeta.allDay);
+                const meta: Record<string, unknown> = { ...eventMeta, safe, linkedSafes, title, start: start.toISOString(), end: end.toISOString(), allDay: resolvedAllDay };
                 // RSA-OAEP only fits ~190 bytes: keep secured_meta small, the rest goes to `metadata` / the AES blob.
                 const securedMeta = await cryptoLib.encryptMetadata(buildSecuredEventMeta({ title, start: meta.start as string, end: meta.end as string, allDay: resolvedAllDay }), publicKey);
                 const bodyPayload: Record<string, unknown> = { type: "event", parent_id: null, public_meta: {} };
 
                 try {
                     const { encryptFileV2 } = await import("@/lib/cryptoV2");
-                    const v2Result = await encryptFileV2(JSON.stringify({ title, description: extraMeta.description || "" }), publicKey);
+                    const v2Result = await encryptFileV2(JSON.stringify({ title, description: eventMeta.description || "" }), publicKey);
                     bodyPayload.version = 2;
                     bodyPayload.metadata = { ...v2Result.metadata, ...meta };
                     bodyPayload.access_keys = { [myId]: v2Result.encrypted_dek };
@@ -191,16 +194,16 @@ export function useCalendarActions({
                         const storeState = useDataStore.getState();
                         const applySetEvents = setEvents ?? storeState.setEvents;
                         const createdEvent: DataItem = {
-                            ...extraMeta, id: newFile.id, type: "event", title,
+                            ...eventMeta, id: newFile.id, type: "event", title,
                             start: meta.start as string, end: meta.end as string, allDay: resolvedAllDay,
-                            is_task: extraMeta.is_task, linkedTaskId: extraMeta.linkedTaskId,
+                            is_task: eventMeta.is_task, linkedTaskId: eventMeta.linkedTaskId,
                             safe, linkedSafes,
                         };
                         applySetEvents([...storeState.events, createdEvent]);
-                        setActiveEventId?.(newFile.id);
+                        if (!skipActivate) setActiveEventId?.(newFile.id);
                         // Calendar share rule: only groups with "Neue Termine automatisch teilen", never private events.
                         const createdGroupIds = getEventGroupIds(createdEvent);
-                        if (createdGroupIds.length > 0 && extraMeta.private !== true) void autoShareEventIntoGroups(newFile.id, createdGroupIds).catch(() => undefined);
+                        if (createdGroupIds.length > 0 && eventMeta.private !== true) void autoShareEventIntoGroups(newFile.id, createdGroupIds).catch(() => undefined);
                         return newFile.id;
                     }
                 }
