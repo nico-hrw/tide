@@ -13,7 +13,18 @@ interface BackLayer { onBack: () => void }
 const stack: BackLayer[] = [];
 /** history.back() calls we made ourselves; their popstate must not pop another layer. */
 let ownBacks = 0;
+let pendingBacks = 0;
+let flushScheduled = false;
 let installed = false;
+
+function flushPendingBacks() {
+    flushScheduled = false;
+    if (pendingBacks <= 0) return;
+    const n = pendingBacks;
+    pendingBacks = 0;
+    ownBacks++;
+    window.history.go(-n);
+}
 
 function onPopState() {
     if (ownBacks > 0) { ownBacks--; return; }
@@ -32,13 +43,20 @@ export function pushBackLayer(onBack: () => void): () => void {
     ensureInstalled();
     const layer: BackLayer = { onBack };
     stack.push(layer);
-    window.history.pushState({ tideBackLayer: true }, '');
+    if (pendingBacks > 0) {
+        pendingBacks--;
+    } else {
+        window.history.pushState({ tideBackLayer: true }, '');
+    }
     return () => {
         const idx = stack.lastIndexOf(layer);
         if (idx === -1) return; // already popped by the back gesture
         stack.splice(idx, 1);
-        ownBacks++;
-        window.history.back();
+        pendingBacks++;
+        if (!flushScheduled) {
+            flushScheduled = true;
+            queueMicrotask(flushPendingBacks);
+        }
     };
 }
 

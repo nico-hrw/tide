@@ -65,6 +65,7 @@ export default function MobileLayout({
 }: MobileLayoutProps) {
   const weekStartsOn = useWeekStartsOn();
   const tasks = useDataStore((s) => s.tasks);
+  const isSettingsOpen = useDataStore((s) => s.isSettingsModalOpen);
   const setSettingsOpen = useDataStore((s) => s.setSettingsModalOpen);
   const theme = useDataStore((s) => s.theme);
 
@@ -101,6 +102,20 @@ export default function MobileLayout({
   const [filterState, setFilterState] = useState<{
     open: boolean; priority: PriorityOption | null; status: StatusOption | string | null; date: DateFilterOption; tag: string | null;
   }>({ open: false, priority: null, status: null, date: 'all', tag: null });
+  useBackLayer(ui.sidebar, () => setUi((p) => ({ ...p, sidebar: false })));
+  useBackLayer(ui.search, () => setUi((p) => ({ ...p, search: false })));
+  useBackLayer(ui.editingNote, () => setUi((p) => ({ ...p, editingNote: false })));
+  useBackLayer(ui.exams, () => setUi((p) => ({ ...p, exams: false })));
+  useBackLayer(ui.mail, () => setUi((p) => ({ ...p, mail: false })));
+  useBackLayer(ui.newEventSheet, () => setUi((p) => ({ ...p, newEventSheet: false })));
+  useBackLayer(isPlusMenuOpen, () => setIsPlusMenuOpen(false));
+  useBackLayer(!!renameState.id, () => setRenameState({ id: null, value: '' }));
+  useBackLayer(filterState.open, () => setFilterState((p) => ({ ...p, open: false })));
+  useBackLayer(!!editingTodoId, () => {
+    window.dispatchEvent(new CustomEvent('tide:todo-cancel-edit', { detail: { source: 'mobile' } }));
+    setEditingTodoId(null);
+  });
+  useBackLayer(isSettingsOpen, () => setSettingsOpen(false));
   const [draggingNote, setDraggingNote] = useState<{ id: string; title: string } | null>(null);
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null);
   const dragGhostPos = useRef({ x: 0, y: 0 });

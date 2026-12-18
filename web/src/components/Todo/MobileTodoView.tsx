@@ -12,6 +12,7 @@ import { matchesTagFilter, pruneTagFilter, isTagFilterActive, EMPTY_TAG_FILTER }
 import { isFromOtherWorkspace, itemVisibleInSafesOrFilter, todoSafe } from '@/lib/todoSafes';
 import { useHiddenExternal } from '@/lib/hiddenExternal';
 import { toggleTaskWithUndo, toggleManyTasksWithUndo, deleteTaskWithUndo } from '@/lib/todoUndo';
+import { useBackLayer } from '@/lib/useBackLayer';
 import { ExternalSafeBadge } from '@/components/Workspaces/ExternalSafeBadge';
 import { useTagRegistry } from './useTodoTags';
 import { buildTaskTree } from './treeUtils';
@@ -91,6 +92,13 @@ export const MobileTodoView: React.FC = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const todayRef = useRef<HTMLDivElement>(null);
   const scrolledRef = useRef(false);
+
+  const selectedDetail = detailId ? allTasks.find((t) => t.id === detailId) : undefined;
+  const selectedParent = selectedDetail?.parentId
+    ? allTasks.find((t) => t.id === selectedDetail.parentId)
+    : undefined;
+  useBackLayer(!!selectedDetail, () => setDetailId(null));
+  useBackLayer(!!selectedParent, () => setDetailId(selectedParent?.id ?? null));
 
   const { knownIds: knownTagIds, resolve: resolveTags } = useTagRegistry();
   const rawTagFilter = useDataStore((s) => s.todoTagFilter);

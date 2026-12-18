@@ -5,6 +5,7 @@ import { addDays, format, isSameDay, startOfWeek } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { Eye, EyeOff } from 'lucide-react';
 import type { WeekStart } from '@/lib/calendarWeeks';
+import { useBackLayer } from '@/lib/useBackLayer';
 import { useDataStore, useWeekStartsOn } from '@/store/useDataStore';
 import MiniCalendar from '../../Calendar/MiniCalendar';
 import MobileWeekGrid from '../MobileWeekGrid';
@@ -184,6 +185,8 @@ export const MobileCalendarTab: React.FC<MobileCalendarTabProps> = ({
 
   // Quick edit grid (day view only): hold a card = edit, double tap = draft.
   const [quickEdit, setQuickEdit] = useState<QuickEditState>(null);
+  useBackLayer(!!quickEdit, () => setQuickEdit(null));
+  useBackLayer(expandedWeekCol !== null, () => setExpandedWeekCol(null));
   const quickEditCtx = useMemo(
     () => (quickEdit ? quickEditContext(dayEvs, quickEdit.target.id) : []),
     [quickEdit, dayEvs],

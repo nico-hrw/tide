@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import type { MailFolderInfo } from '@/lib/mailApi';
 import { describeActions, highlightBackground } from '@/lib/mailRules';
+import { useBackLayer } from '@/lib/useBackLayer';
 import MailAccountModal from './MailAccountModal';
 import MailFilterModal from './MailFilterModal';
 import MailReader from './MailReader';
@@ -62,9 +63,22 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
         return 'Alle Postfächer';
     }, [m.selection, m.selectedAccountId, m.activeFilter, m.accounts, m.folder, selectedAccountFolders]);
 
-    if (!isActive) return null;
-
     const showReader = Boolean(m.selectedMessage || m.loadingDetail);
+    const closeReader = () => {
+        m.setSelectedMessage(null);
+        m.setLoadingDetail(false);
+        m.setConfirmDelete(null);
+        setReaderMoreOpen(false);
+    };
+
+    useBackLayer(isActive && showReader, closeReader);
+    useBackLayer(isActive && sheetOpen, () => setSheetOpen(false));
+    useBackLayer(isActive && readerMoreOpen, () => setReaderMoreOpen(false));
+    useBackLayer(isActive && m.accountModalOpen, () => m.setAccountModalOpen(false));
+    useBackLayer(isActive && m.filterModalOpen, () => m.setFilterModalOpen(false));
+    useBackLayer(isActive && m.ruleModalOpen, () => m.setRuleModalOpen(false));
+
+    if (!isActive) return null;
 
     const handleCreateFolder = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -78,13 +92,6 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
         } catch (err) {
             setFolderError(err instanceof Error ? err.message : 'Ordner konnte nicht angelegt werden');
         }
-    };
-
-    const closeReader = () => {
-        m.setSelectedMessage(null);
-        m.setLoadingDetail(false);
-        m.setConfirmDelete(null);
-        setReaderMoreOpen(false);
     };
 
     const selected = m.selectedMessage;
