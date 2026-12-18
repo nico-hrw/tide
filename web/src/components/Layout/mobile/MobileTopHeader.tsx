@@ -85,6 +85,8 @@ function renderGreetingContent(greetingTemplate: string, displayName: string): R
  * Sticky mobile top header with auto-hiding greeting, MobileIsland,
  * horizontal MobileDateWheel, and calendar view-mode pills.
  */
+const SHOW_MOBILE_WELCOME_HEADER = false;
+
 export const MobileTopHeader: React.FC<MobileTopHeaderProps> = ({
   displayName,
   calViewMode,
@@ -152,28 +154,30 @@ export const MobileTopHeader: React.FC<MobileTopHeaderProps> = ({
         background: T.bg,
       }}
     >
-      {/* Row 1: Date & Greeting + MobileIsland */}
-      <div className="px-4 pt-0.5 pb-1 flex items-start justify-between gap-3">
-        <AutoHide ms={6000} watch={displayName} className="min-w-0 flex-1">
-          <div className="min-w-0 flex-1">
-            <p
-              className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 flex-wrap"
-              style={{ color: T.mut }}
-            >
-              {format(now, 'd. MMMM', { locale: de })}
-            </p>
-            <h1
-              className="text-[1.35rem] font-black tracking-tight line-clamp-2 leading-tight mt-0.5"
-              style={{ color: T.pri }}
-            >
-              {renderGreetingContent(greetingTemplate, displayName)}
-            </h1>
-          </div>
-        </AutoHide>
-        <AutoHide ms={8000} className="shrink-0">
-          <MobileIsland className="-mt-1.5" />
-        </AutoHide>
-      </div>
+      {/* Row 1: Date & Greeting + MobileIsland (pausiert, nicht gelöscht) */}
+      {SHOW_MOBILE_WELCOME_HEADER && (
+        <div className="px-4 pt-0.5 pb-1 flex items-start justify-between gap-3">
+          <AutoHide ms={6000} watch={displayName} className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1">
+              <p
+                className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 flex-wrap"
+                style={{ color: T.mut }}
+              >
+                {format(now, 'd. MMMM', { locale: de })}
+              </p>
+              <h1
+                className="text-[1.35rem] font-black tracking-tight line-clamp-2 leading-tight mt-0.5"
+                style={{ color: T.pri }}
+              >
+                {renderGreetingContent(greetingTemplate, displayName)}
+              </h1>
+            </div>
+          </AutoHide>
+          <AutoHide ms={8000} className="shrink-0">
+            <MobileIsland className="-mt-1.5" />
+          </AutoHide>
+        </div>
+      )}
 
       <div>
         {/* Row 2: Apple-style Horizontal Date Wheel */}

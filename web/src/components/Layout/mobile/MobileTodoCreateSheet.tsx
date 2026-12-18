@@ -6,7 +6,7 @@ import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { Sheet, LoadingIndicator } from '@/components/UI/overlay';
 import { DT } from '@/lib/designTokens';
-import { CALENDAR_CATEGORIES, resolveCategory } from '@/lib/calendarColors';
+import { CALENDAR_CATEGORIES, resolveCategoryForPalette } from '@/lib/calendarColors';
 import { pruneTagFilter } from '@/lib/tagFilter';
 import { defaultTagIds, needsNoTagConfirm } from '@/lib/tagPrompt';
 import { createTargetSafe } from '@/lib/todoSafes';
@@ -24,7 +24,7 @@ import { useDataStore } from '@/store/useDataStore';
 type Panel = 'date' | 'until';
 type PriorityChoice = 'none' | Priority;
 
-const DEFAULT_TODO_COLOR = '#10b981';
+const DEFAULT_TODO_COLOR = CALENDAR_CATEGORIES[0].hex;
 
 const PRIORITY_OPTIONS: ReadonlyArray<{ id: PriorityChoice; label: string }> = [
   { id: 'none', label: 'Keine' },
@@ -105,14 +105,8 @@ export const MobileTodoCreateSheet: React.FC<MobileTodoCreateSheetProps> = ({
   const [endIso, setEndIso] = useState('');
   const [panel, setPanel] = useState<Panel | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [parentId, setParentId] = useState<string>('');
   const [subtasks, setSubtasks] = useState<string[]>([]);
   const [subtaskDraft, setSubtaskDraft] = useState('');
-  const tasks = useDataStore((s) => s.tasks);
-  const parentCandidates = useMemo(
-    () => tasks.filter((t) => !t.parentId && !t.isCompleted && !t.isArchived),
-    [tasks]
-  );
 
   const addSubtaskDraft = () => {
     const clean = subtaskDraft.trim();
@@ -177,7 +171,7 @@ export const MobileTodoCreateSheet: React.FC<MobileTodoCreateSheetProps> = ({
             }
           : {}),
         showInCalendar,
-        ...(parentId ? { parentId } : subtasks.length > 0 ? { subtasks } : {}),
+        ...(subtasks.length > 0 ? { subtasks } : {}),
       });
       onDismiss();
     } catch (err) {
@@ -291,70 +285,7 @@ export const MobileTodoCreateSheet: React.FC<MobileTodoCreateSheetProps> = ({
               </button>
             </div>
             <div className="mt-2">
-              <div className="shrink-0 rounded-[20px] border border-t2-line px-3.5 py-2.5 flex flex-col gap-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2 text-[13px] font-medium text-t2-ink">
-              <ListTree size={14} className="text-t2-ink-3" />
-              Übergeordnetes To-Do
-            </span>
-            <select
-              aria-label="Übergeordnetes To-Do"
-              value={parentId}
-              onChange={(e) => setParentId(e.target.value)}
-              className="max-w-[170px] truncate rounded-lg border border-t2-line bg-transparent px-2 py-1 text-[12px] text-t2-ink outline-none"
-            >
-              <option value="">Keines (Haupt-To-Do)</option>
-              {parentCandidates.map((t) => (
-                <option key={t.id} value={t.id}>{t.title}</option>
-              ))}
-            </select>
-          </div>
-
-          {!parentId && (
-            <div className="flex flex-col gap-1.5 border-t border-t2-line pt-2.5">
-              {subtasks.map((sub, idx) => (
-                <div key={`${sub}-${idx}`} className="flex items-center justify-between gap-2 rounded-lg bg-t2-surface px-2.5 py-1.5 text-[13px] text-t2-ink">
-                  <span className="truncate">{sub}</span>
-                  <button
-                    type="button"
-                    aria-label="Untertodo entfernen"
-                    onClick={() => setSubtasks((prev) => prev.filter((_, i) => i !== idx))}
-                    className="text-t2-ink-3 hover:text-t2-ink cursor-pointer"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              ))}
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={subtaskDraft}
-                  onChange={(e) => setSubtaskDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      addSubtaskDraft();
-                    }
-                  }}
-                  placeholder="Untertodo hinzufügen"
-                  aria-label="Untertodo hinzufügen"
-                  className="flex-1 bg-transparent text-[13px] text-t2-ink placeholder:text-t2-ink-3 outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={addSubtaskDraft}
-                  disabled={!subtaskDraft.trim()}
-                  aria-label="Untertodo zur Liste hinzufügen"
-                  className="grid h-7 w-7 place-items-center rounded-full text-t2-ink-2 hover:bg-t2-hover disabled:opacity-30 cursor-pointer"
-                >
-                  <Plus size={15} />
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <textarea
+              <textarea
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 onKeyDown={(e) => {
@@ -374,7 +305,7 @@ export const MobileTodoCreateSheet: React.FC<MobileTodoCreateSheetProps> = ({
           </div>
           <ColorDrop
             colors={colors}
-            selectedKey={resolveCategory(color).key}
+            selectedKey={resolveCategoryForPalette(color, calendarColorPalette).key}
             onSelect={(key) => {
               const hex = CALENDAR_CATEGORIES.find((c) => c.key === key)?.hex;
               if (hex) setColor(hex);
@@ -495,67 +426,51 @@ export const MobileTodoCreateSheet: React.FC<MobileTodoCreateSheetProps> = ({
           />
         </div>
 
-        <div className="shrink-0 rounded-[20px] border border-t2-line px-3.5 py-2.5 flex flex-col gap-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2 text-[13px] font-medium text-t2-ink">
-              <ListTree size={14} className="text-t2-ink-3" />
-              Übergeordnetes To-Do
-            </span>
-            <select
-              aria-label="Übergeordnetes To-Do"
-              value={parentId}
-              onChange={(e) => setParentId(e.target.value)}
-              className="max-w-[170px] truncate rounded-lg border border-t2-line bg-transparent px-2 py-1 text-[12px] text-t2-ink outline-none"
-            >
-              <option value="">Keines (Haupt-To-Do)</option>
-              {parentCandidates.map((t) => (
-                <option key={t.id} value={t.id}>{t.title}</option>
-              ))}
-            </select>
-          </div>
-
-          {!parentId && (
-            <div className="flex flex-col gap-1.5 border-t border-t2-line pt-2.5">
-              {subtasks.map((sub, idx) => (
-                <div key={`${sub}-${idx}`} className="flex items-center justify-between gap-2 rounded-lg bg-t2-surface px-2.5 py-1.5 text-[13px] text-t2-ink">
-                  <span className="truncate">{sub}</span>
-                  <button
-                    type="button"
-                    aria-label="Untertodo entfernen"
-                    onClick={() => setSubtasks((prev) => prev.filter((_, i) => i !== idx))}
-                    className="text-t2-ink-3 hover:text-t2-ink cursor-pointer"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              ))}
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={subtaskDraft}
-                  onChange={(e) => setSubtaskDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      addSubtaskDraft();
-                    }
-                  }}
-                  placeholder="Untertodo hinzufügen"
-                  aria-label="Untertodo hinzufügen"
-                  className="flex-1 bg-transparent text-[13px] text-t2-ink placeholder:text-t2-ink-3 outline-none"
-                />
+        <div className="shrink-0 rounded-[20px] border border-t2-line px-3.5 py-2.5 flex flex-col gap-2">
+          <span className="flex items-center gap-2 text-[13px] font-medium text-t2-ink">
+            <ListTree size={14} className="text-t2-ink-3" />
+            Untertodos
+          </span>
+          <div className="flex flex-col gap-1.5 border-t border-t2-line pt-2">
+            {subtasks.map((sub, idx) => (
+              <div key={`${sub}-${idx}`} className="flex items-center justify-between gap-2 rounded-lg bg-t2-surface px-2.5 py-1.5 text-[13px] text-t2-ink">
+                <span className="truncate">{sub}</span>
                 <button
                   type="button"
-                  onClick={addSubtaskDraft}
-                  disabled={!subtaskDraft.trim()}
-                  aria-label="Untertodo zur Liste hinzufügen"
-                  className="grid h-7 w-7 place-items-center rounded-full text-t2-ink-2 hover:bg-t2-hover disabled:opacity-30 cursor-pointer"
+                  aria-label="Untertodo entfernen"
+                  onClick={() => setSubtasks((prev) => prev.filter((_, i) => i !== idx))}
+                  className="text-t2-ink-3 hover:text-t2-ink cursor-pointer"
                 >
-                  <Plus size={15} />
+                  <X size={14} />
                 </button>
               </div>
+            ))}
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={subtaskDraft}
+                onChange={(e) => setSubtaskDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addSubtaskDraft();
+                  }
+                }}
+                placeholder="Untertodo hinzufügen"
+                aria-label="Untertodo hinzufügen"
+                className="flex-1 bg-transparent text-[13px] text-t2-ink placeholder:text-t2-ink-3 outline-none"
+              />
+              <button
+                type="button"
+                onClick={addSubtaskDraft}
+                disabled={!subtaskDraft.trim()}
+                aria-label="Untertodo zur Liste hinzufügen"
+                className="grid h-7 w-7 place-items-center rounded-full text-t2-ink-2 hover:bg-t2-hover disabled:opacity-30 cursor-pointer"
+              >
+                <Plus size={15} />
+              </button>
             </div>
-          )}
+          </div>
         </div>
 
         <textarea
