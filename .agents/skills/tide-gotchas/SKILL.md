@@ -2,8 +2,8 @@
 name: tide-gotchas
 description: >-
   Use when debugging non-obvious failures, or before modifying E2EE crypto,
-  mobile touch/drag gestures, SQLite/WAL, Yjs CRDT sync, Rust MCP stdio, or
-  Android WebView/Passkeys in Tide.
+  mobile touch/drag gestures, mobile UI/back-navigation/mockups, SQLite/WAL,
+  Yjs CRDT sync, Rust MCP stdio, or Android WebView/Passkeys in Tide.
 ---
 
 # Tide Gotchas & Debugging Playbooks
@@ -50,3 +50,12 @@ description: >-
 - **Wrong Android folder:** `android/` is the git-tracked Kotlin WebView wrapper (`rocks.hrw.tide`). `sys/android/` is the gitignored native Jetpack Compose app (`com.tide.android`).
 - **Passkeys fail in Android WebView:** Signing cert SHA-256 must match both `web/public/.well-known/assetlinks.json` and `cloud/internal/api/passkey.go` (`ANDROID_PASSKEY_ORIGINS`).
 - **In-app APK update rejected:** Must be signed with the exact same keystore (`~/.android/debug.keystore`) and update both `web/public/tide.apk` and `web/public/android-version.json`.
+
+## 6. Mobile UI, Mockups & Refactoring Principles (Do / Don't)
+
+- **Verify capabilities before mocking UI:** Always scout backend/API capabilities before putting action buttons in a mockup. Never invent unsupported actions (e.g. SMTP send/reply when the layer is IMAP read/manage-only).
+- **Mockup first for visual changes, iterate incrementally:** For non-trivial mobile redesigns, build a self-contained interactive HTML mockup in `docs/mockups/` (Light/Dark toggle + real sample data) first. When refining it, use targeted edits instead of full-file overwrites.
+- **Wire every mobile overlay & sub-view into `useBackLayer`:** Every drawer, sheet, modal, and in-tab detail view must register a `useBackLayer` hook **unconditionally before early returns** (gated via `isActive && open`), so edge-swipe / hardware Back steps back one level at a time instead of jumping to a start page.
+- **Protect shared Desktop/Mobile components:** Use explicit opt-in props (e.g. `compactMobile`) when redesigning mobile views inside shared components like `MailReader`, leaving desktop rendering untouched.
+- **Check the whole file before pruning imports & unify color resolution:** In multi-component files, verify symbol usage across the entire file before removing imports. Resolve preview and picker colors through the exact same palette helper (`paletteFor` / `resolveCategoryForPalette`) so initial states match.
+- **Match Tide mobile geometry & keep content breathable:** Align floating mobile action bars to `MobileBottomNav` proportions (`h-[62px] rounded-[24px]` + `52×52` side button), avoid redundant double headers, and keep side padding minimal on mobile content readers.
