@@ -318,6 +318,17 @@ export const DbTimelineDay = React.memo(function DbTimelineDay({
 
   const clusters = useMemo(() => buildClusters(realEvs), [realEvs]);
   const gestureProps = useDayListGestures({ enabled: proportional && !!(onQuickEdit || onMoveEvent || onDraftAt), day, now, events: realEvs, expandedEventId, setExpandedEventId, onQuickEdit, onMoveEvent, onDraftAt });
+  const expandedEv = useMemo(
+    () => (expandedEventId ? [...regularAllDay, ...realEvs].find(e => e.id === expandedEventId) ?? null : null),
+    [expandedEventId, regularAllDay, realEvs],
+  );
+  const expandedTimeLabel = useMemo(() => {
+    if (!expandedEv) return '';
+    if (regularAllDay.some(e => e.id === expandedEv.id)) return 'Ganztag';
+    const s = new Date(expandedEv.start);
+    const e = expandedEv.end ? new Date(expandedEv.end) : new Date(s.getTime() + 3600000);
+    return `${format(s, 'HH:mm')} – ${format(e, 'HH:mm')}`;
+  }, [expandedEv, regularAllDay]);
 
   if (dayEvs.length === 0 && allDayEvs.length === 0) {
     return (
@@ -343,18 +354,6 @@ export const DbTimelineDay = React.memo(function DbTimelineDay({
   // Where "now" sits: inside a block or gap (drawn there, at its share of the height) or before/after all.
   const { placement, flowIdx } = dayNowLayout(clusters, isToday, now, proportional);
   const dark = theme === 'dark';
-
-  const expandedEv = useMemo(
-    () => (expandedEventId ? [...regularAllDay, ...realEvs].find(e => e.id === expandedEventId) ?? null : null),
-    [expandedEventId, regularAllDay, realEvs],
-  );
-  const expandedTimeLabel = useMemo(() => {
-    if (!expandedEv) return '';
-    if (regularAllDay.some(e => e.id === expandedEv.id)) return 'Ganztag';
-    const s = new Date(expandedEv.start);
-    const e = expandedEv.end ? new Date(expandedEv.end) : new Date(s.getTime() + 3600000);
-    return `${format(s, 'HH:mm')} – ${format(e, 'HH:mm')}`;
-  }, [expandedEv, regularAllDay]);
 
   return (
     <div
