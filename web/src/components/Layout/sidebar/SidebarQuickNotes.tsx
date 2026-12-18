@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSafes, useDataStore } from "@/store/useDataStore";
+import { CandyCaneIcon, useIsChristmasTheme } from "@/components/Theme/ChristmasDecorations";
 import type { SidebarProps } from "./types";
 
 export type QuickNotesProps = Partial<
@@ -48,6 +49,7 @@ const SidebarQuickNotes: React.FC<QuickNotesProps> = ({ className, compact = fal
     } = useSafes();
     const notes = useDataStore((s) => s.notes);
     const safeIcons = useDataStore((s) => s.safeIcons);
+    const isChristmas = useIsChristmasTheme();
 
     // Alle Workspaces: die gespeicherte Liste plus alle, die an Notizen hängen (z. B. von anderen Geräten).
     const allSafes = useMemo(() => {
@@ -107,7 +109,11 @@ const SidebarQuickNotes: React.FC<QuickNotesProps> = ({ className, compact = fal
             title="Workspace wechseln"
             aria-expanded={isOpen}
         >
-            <Layers size={16} className="shrink-0 text-t2-ink-3" aria-hidden="true" />
+            {isChristmas ? (
+                <CandyCaneIcon size={16} className="shrink-0" />
+            ) : (
+                <Layers size={16} className="shrink-0 text-t2-ink-3" aria-hidden="true" />
+            )}
             <span className="flex-1 truncate">{safeLabel}</span>
         </button>
     ) : (
@@ -118,7 +124,11 @@ const SidebarQuickNotes: React.FC<QuickNotesProps> = ({ className, compact = fal
             title="Workspace wechseln"
         >
             <div className="flex items-center gap-2 min-w-0">
-                <Archive size={15} className="shrink-0 text-[var(--text-muted)]" />
+                {isChristmas ? (
+                    <CandyCaneIcon size={15} className="shrink-0" />
+                ) : (
+                    <Archive size={15} className="shrink-0 text-[var(--text-muted)]" />
+                )}
                 <span className="text-xs font-semibold text-[var(--text-body)] truncate">
                     {safeLabel}
                 </span>

@@ -7,6 +7,7 @@ import { useIslandModel, type IslandModel } from './useIslandModel';
 import { useIslandText, type IslandText } from './islandText';
 import { onActivateKey, useIslandDismiss, useIslandFlip, useSlotRect } from './islandMotion';
 import IslandBody from './IslandBody';
+import { ChristmasSmartIslandSnow } from '@/components/Theme/ChristmasDecorations';
 
 const SMALL = 'text-[9.5px] font-bold uppercase leading-none tracking-[0.08em] opacity-80';
 
@@ -113,6 +114,7 @@ function MobilePanel() {
                         : `z-[1] rounded-[20px] p-3 ${pal ? '' : 'bg-t2-ink text-t2-bg'} active:scale-[0.98]`
                 } ${interactive ? 'cursor-pointer' : ''}`}
             >
+                <ChristmasSmartIslandSnow compact />
                 {open ? <IslandBody model={model} text={text} /> : <SquareFace model={model} text={text} />}
             </div>
         </>

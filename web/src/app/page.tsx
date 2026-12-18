@@ -23,6 +23,7 @@ import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useSplitViewDrag } from "@/hooks/useSplitViewDrag";
 import { useAutoSaveSync } from "@/hooks/useAutoSaveSync";
 import Sidebar from "@/components/Layout/Sidebar";
+import { ChristmasViewportEffects } from "@/components/Theme/ChristmasDecorations";
 import WorkspaceTimeTracker from "@/components/Layout/WorkspaceTimeTracker";
 import MobileLayout from "@/components/Layout/MobileLayout";
 import { AndroidBridgeSync } from "@/components/Layout/AndroidBridgeSync";
@@ -484,6 +485,7 @@ export default function Dashboard() {
         <TagCreateProvider create={createTagForContext}>
         <div className="flex h-[100dvh] w-full bg-[var(--background)] text-foreground overflow-hidden">
             <AndroidBridgeSync />
+            <ChristmasViewportEffects />
             {isMobile ? (
                 <MobileLayout events={events} activeNoteId={activeNoteId} activeNoteTitle={fileName}
                     files={safeFilteredFiles.filter((f) => !f.isGroup && !(f.title || "").startsWith(".") && f.type !== "event")}

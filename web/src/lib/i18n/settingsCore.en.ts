@@ -243,6 +243,7 @@ export const settingsCoreEn: Record<keyof typeof settingsCoreDe, string> = {
     'look.palette.tide': 'Neutral and calm',
     'look.palette.warm': 'Paper white with terracotta',
     'look.palette.slate': 'Cool and clear',
+    'look.palette.christmas': 'Evergreen, snow & warm lights',
     'look.mode': 'Light & dark',
     'look.modeHint': 'Follow your device or choose yourself.',
     'look.modeRow': 'Mode',

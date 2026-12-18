@@ -32,7 +32,7 @@ export function AppearancePage() {
                 <SettingsSection title={t('look.palette')} hint={t('look.paletteHint')}>
                     <SettingsCard>
                         <SettingsBlock>
-                            <div role="radiogroup" aria-label={t('look.palette')} className="grid grid-cols-3 gap-2 sm:gap-3">
+                            <div role="radiogroup" aria-label={t('look.palette')} className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
                                 {PALETTES.map((p) => {
                                     const active = appPalette === p.id;
                                     const [bg, sub, ink, accent] = PALETTE_PREVIEW[p.id][theme === 'dark' ? 'dark' : 'light'];

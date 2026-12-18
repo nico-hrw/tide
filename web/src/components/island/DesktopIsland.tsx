@@ -6,6 +6,7 @@ import { useIslandModel } from './useIslandModel';
 import { useIslandText } from './islandText';
 import { onActivateKey, useIsClient, useIslandDismiss, useIslandFlip, useSlotRect, type Rect } from './islandMotion';
 import IslandBody from './IslandBody';
+import { ChristmasSmartIslandSnow } from '@/components/Theme/ChristmasDecorations';
 
 interface DesktopIslandProps {
     /** Klassen des Platzhalters, der die Größe des Quadrats bestimmt (Seitenleiste: quadratisch, volle Breite) */
@@ -72,6 +73,7 @@ function DesktopPanel({ rect, selectedDate, onSelectDate }: { rect: Rect } & Pic
                     model.expanded ? 'w-[340px] max-w-[calc(100vw-24px)]' : 'h-full w-full'
                 } ${interactive ? 'cursor-pointer' : ''}`}
             >
+                <ChristmasSmartIslandSnow />
                 <IslandBody model={model} text={text} selectedDate={selectedDate} onSelectDate={onSelectDate} />
             </div>
         </div>

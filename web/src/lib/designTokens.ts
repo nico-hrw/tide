@@ -141,10 +141,11 @@ export const calendarPalette = {
  * Preview chips for the palette picker in the settings: [background, surface, ink, accent] per mode.
  * Must mirror the --t2-* values in app/globals.css (tide) and app/palettes.css (the others).
  */
-export const PALETTE_PREVIEW: Record<'tide' | 'warm' | 'slate', { light: string[]; dark: string[] }> = {
-    tide:  { light: ['#FFFFFF', '#F6F6F7', '#0E0E10', '#2F3138'], dark: ['#0B0B0D', '#131316', '#F4F4F5', '#E4E4E7'] },
-    warm:  { light: ['#FAF9F5', '#F3F1EA', '#1F1E1D', '#C15F3C'], dark: ['#1C1B19', '#262522', '#F2EFE8', '#E08A66'] },
-    slate: { light: ['#FFFFFF', '#F4F6F8', '#0F172A', '#3B5B8C'], dark: ['#0C1018', '#121821', '#EAF0F8', '#8FB0E6'] },
+export const PALETTE_PREVIEW: Record<'tide' | 'warm' | 'slate' | 'christmas', { light: string[]; dark: string[] }> = {
+    tide:      { light: ['#FFFFFF', '#F6F6F7', '#0E0E10', '#2F3138'], dark: ['#0B0B0D', '#131316', '#F4F4F5', '#E4E4E7'] },
+    warm:      { light: ['#FAF9F5', '#F3F1EA', '#1F1E1D', '#C15F3C'], dark: ['#1C1B19', '#262522', '#F2EFE8', '#E08A66'] },
+    slate:     { light: ['#FFFFFF', '#F4F6F8', '#0F172A', '#3B5B8C'], dark: ['#0C1018', '#121821', '#EAF0F8', '#8FB0E6'] },
+    christmas: { light: ['#F9FBF9', '#EFF4F0', '#132219', '#B92B32'], dark: ['#0D1512', '#14201B', '#F1F5F2', '#D94B4B'] },
 };
 
 export const glass = DT.glass;

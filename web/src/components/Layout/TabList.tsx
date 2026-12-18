@@ -2,6 +2,7 @@
 
 import React, { useRef, useState, useEffect } from 'react';
 import NoteIcon from '@/components/Icons/NoteIcon';
+import { ChristmasStringLights } from '@/components/Theme/ChristmasDecorations';
 import { 
     X, 
     Calendar, 
@@ -406,7 +407,7 @@ export default function TabList({
 
     return (
         <div
-            className="wco-drag w-full flex-shrink-0 min-h-[calc(4rem+env(safe-area-inset-top,0px))] bg-t2-bg border-b border-t2-line-soft flex items-center justify-between px-4 gap-3 select-none z-30 pt-[calc(0.625rem+env(safe-area-inset-top,0px))] pb-2"
+            className="wco-drag relative w-full flex-shrink-0 min-h-[calc(4rem+env(safe-area-inset-top,0px))] bg-t2-bg border-b border-t2-line-soft flex items-center justify-between px-4 gap-3 select-none z-30 pt-[calc(0.625rem+env(safe-area-inset-top,0px))] pb-2"
         >
             {/* Zone 1: Left balanced zone (Sidebar toggle) */}
             <div className={`flex items-center justify-start gap-2 min-w-0 shrink-0 ${navigationMode === 'folders' ? 'hidden' : ''}`}>
@@ -477,6 +478,7 @@ export default function TabList({
                     />
                 )}
             </div>
+            <ChristmasStringLights />
         </div>
     );
 }

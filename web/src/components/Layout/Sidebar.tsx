@@ -10,6 +10,7 @@ import SecuritySettingsModal from "@/components/Security/SecuritySettingsModal";
 import { askPin } from "@/lib/dialogHost";
 import { ItemSecuritySettings, isItemUnlocked } from "@/lib/pinSecurity";
 import { Check, Home } from "lucide-react";
+import { GingerbreadHouseIcon, useIsChristmasTheme } from "@/components/Theme/ChristmasDecorations";
 import type { DecryptedFile, ContextMenuEvent, DropIndicator, SidebarProps } from "./sidebar/types";
 
 declare module "./sidebar/types" {
@@ -343,6 +344,7 @@ export default function Sidebar({
     const handleImport = (targetFolderId: string | null = null) => actions.handleImport(onFileSelect, targetFolderId);
     const handleExport = (itemId: string, format: 'bundle' | 'markdown') => actions.handleExport(files, itemId, format);
     const handleCopyToMyNotes = (file: DecryptedFile) => actions.handleCopyToMyNotes(file, onFileSelect, setContextMenu, setToastMessage);
+    const isChristmas = useIsChristmasTheme();
 
     return (
         <div
@@ -383,7 +385,11 @@ export default function Sidebar({
                             activeTabId === 'home' ? 'bg-t2-sub font-semibold text-t2-ink' : 'text-t2-ink-2 hover:bg-t2-hover'
                         }`}
                     >
-                        <Home size={16} className="shrink-0 text-t2-ink-3" aria-hidden="true" />
+                        {isChristmas ? (
+                            <GingerbreadHouseIcon size={16} className="shrink-0" />
+                        ) : (
+                            <Home size={16} className="shrink-0 text-t2-ink-3" aria-hidden="true" />
+                        )}
                         <span className="flex-1 truncate">Home</span>
                     </button>
                 )}

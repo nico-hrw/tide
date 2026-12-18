@@ -241,6 +241,7 @@ export const settingsCoreDe = {
     'look.palette.tide': 'Neutral und ruhig',
     'look.palette.warm': 'Papierweiß mit Terrakotta',
     'look.palette.slate': 'Kühl und klar',
+    'look.palette.christmas': 'Tannengrün, Schnee & Lichterglanz',
     'look.mode': 'Hell & Dunkel',
     'look.modeHint': 'Folge deinem Gerät oder wähle selbst.',
     'look.modeRow': 'Modus',

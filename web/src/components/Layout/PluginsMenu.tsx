@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { usePopupTimer } from '@/hooks/usePopupTimer';
 import { PopupTimerRing } from '@/components/Popup/PopupTimerRing';
 import { announceSidebarDropdown, onOtherSidebarDropdown } from '@/lib/sidebarDropdown';
+import { CookieIcon, useIsChristmasTheme } from '@/components/Theme/ChristmasDecorations';
 import type { Tab } from './TabList';
 
 interface PluginsMenuProps {
@@ -38,6 +39,7 @@ export default function PluginsMenu({ variant = 'pill', activeTabId, enabledExte
     const popRef = useRef<HTMLDivElement>(null);
     // The panel closes when the mouse stays away from the button and the panel; the bar on top shows the time left.
     const { reactiveRef, ceilingRef } = usePopupTimer({ refs: [ref, popRef], enabled: open, onExpire: () => setOpen(false) });
+    const isChristmas = useIsChristmasTheme();
 
     useEffect(() => onOtherSidebarDropdown('plugins', () => setOpen(false)), []);
 
@@ -83,8 +85,8 @@ export default function PluginsMenu({ variant = 'pill', activeTabId, enabledExte
                         open ? 'border-t2-line bg-t2-surface text-t2-ink shadow-xs' : 'border-transparent text-t2-ink-2 hover:bg-t2-stage hover:text-t2-ink'
                     }`}
             >
-                {variant === 'pill' && <Puzzle size={14} />}
-                {variant === 'row' && <LayoutGrid size={16} className="shrink-0 text-t2-ink-3" aria-hidden="true" />}
+                {variant === 'pill' && (isChristmas ? <CookieIcon size={14} /> : <Puzzle size={14} />)}
+                {variant === 'row' && (isChristmas ? <CookieIcon size={16} className="shrink-0" /> : <LayoutGrid size={16} className="shrink-0 text-t2-ink-3" aria-hidden="true" />)}
                 <span className={variant === 'pill' ? 'hidden sm:inline' : 'flex-1 truncate'}>Plugins</span>
                 {variant === 'pill' && <ChevronDown size={11} className={`text-t2-ink-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />}
             </button>
