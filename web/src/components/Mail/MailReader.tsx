@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, FolderInput, ListFilter, ImageOff, Loader2, Mail as MailIcon, MailOpen, Paperclip, ShieldAlert, Star, Trash2 } from 'lucide-react';
+import { Archive, Eye, FolderInput, Image as ImageIcon, ListFilter, ImageOff, Loader2, Mail as MailIcon, MailOpen, Paperclip, ShieldAlert, Star, Trash2 } from 'lucide-react';
 import { getSafeColor } from '@/lib/designTokens';
 import type { MailFolderInfo, MailMessageDetail, MailRule } from '@/lib/mailApi';
 import { buildMailSrcDoc, hasRemoteImages, initials, splitTextLinks } from '@/lib/mailHtml';
@@ -19,6 +19,7 @@ interface MailReaderProps {
     /** Saved rules that can be applied to this mail by hand. */
     rules?: MailRule[];
     onApplyRule?: (rule: MailRule) => void;
+    compactMobile?: boolean;
 }
 
 function formatFullDate(iso: string): string {
@@ -77,16 +78,171 @@ function IconButton({ label, onClick, active, danger, children }: { label: strin
     );
 }
 
-export default function MailReader({ message: m, loadImagesByDefault, folders, busy, onToggleRead, onToggleStar, onDelete, onMove, rules = [], onApplyRule }: MailReaderProps) {
+export default function MailReader({ message: m, loadImagesByDefault, folders, busy, onToggleRead, onToggleStar, onDelete, onMove, rules = [], onApplyRule, compactMobile = false }: MailReaderProps) {
     const [imagesOnce, setImagesOnce] = useState(false);
     const [moveOpen, setMoveOpen] = useState(false);
     const [rulesOpen, setRulesOpen] = useState(false);
+    const [detailsOpen, setDetailsOpen] = useState(false);
     const applicable = rules.filter((r) => r.account_ids.length === 0 || r.account_ids.includes(m.account_id));
 
     const sender = m.from_name || m.from_address;
     const remote = Boolean(m.body_html) && hasRemoteImages(m.body_html ?? '');
     const allowImages = loadImagesByDefault || imagesOnce;
     const targets = folders.filter((f) => f.special !== 'inbox' && f.name !== m.folder);
+
+    if (compactMobile) {
+        return (
+            <article className="relative flex h-full min-h-0 flex-col bg-white dark:bg-t2-surface">
+                <div className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-[92px] pt-3">
+                    {busy && (
+                        <div className="absolute inset-0 z-10 grid place-items-center bg-t2-sub/60">
+                            <Loader2 className="animate-spin text-t2-ink-3" size={20} />
+                        </div>
+                    )}
+
+                    <header className="border-b border-t2-line-soft pb-2.5 mb-2.5 px-1">
+                        <h1 className="text-[18px] font-medium leading-snug tracking-[-0.01em] text-t2-ink mb-2">
+                            {m.subject || '(Kein Betreff)'}
+                        </h1>
+                        <div className="flex items-baseline justify-between gap-2">
+                            <span className="truncate text-[13px] font-semibold text-t2-ink">{sender}</span>
+                            <span className="shrink-0 text-[11px] text-t2-ink-3">{formatFullDate(m.received_at)}</span>
+                        </div>
+                        <div className="mt-0.5 flex items-center justify-between gap-2">
+                            <span className="truncate text-[11.5px] text-t2-ink-3">{m.from_address}</span>
+                            <button
+                                type="button"
+                                aria-label="Details ein-/ausblenden"
+                                aria-expanded={detailsOpen}
+                                onClick={() => setDetailsOpen((v) => !v)}
+                                className={`grid h-6 w-6 shrink-0 place-items-center rounded-md transition-colors cursor-pointer ${
+                                    detailsOpen ? 'bg-t2-sub text-t2-ink' : 'text-t2-ink-3 hover:bg-t2-hover hover:text-t2-ink'
+                                }`}
+                            >
+                                <Eye size={14} className={detailsOpen ? 'fill-current' : ''} />
+                            </button>
+                        </div>
+
+                        {detailsOpen && (
+                            <div className="mt-2 grid grid-cols-[48px_1fr] gap-x-2.5 gap-y-1 rounded-xl bg-t2-sub px-2.5 py-2 text-[11.5px] leading-snug">
+                                <span className="font-semibold text-t2-ink-3">Von</span>
+                                <span className="break-words text-t2-ink">{m.from_name ? `${m.from_name} <${m.from_address}>` : m.from_address}</span>
+                                <span className="font-semibold text-t2-ink-3">An</span>
+                                <span className="break-words text-t2-ink">{m.to_addresses.length ? m.to_addresses.join(', ') : 'mich'}</span>
+                                <span className="font-semibold text-t2-ink-3">Datum</span>
+                                <span className="break-words text-t2-ink">{formatFullDate(m.received_at)}</span>
+                            </div>
+                        )}
+                    </header>
+
+                    <div className="bg-white">
+                        {m.body_html ? (
+                            <div className="px-0.5 py-1"><MailHtmlFrame html={m.body_html} allowImages={allowImages} title={m.subject || 'E-Mail-Inhalt'} /></div>
+                        ) : (
+                            <div className="whitespace-pre-wrap break-words px-1 py-1 text-[14.5px] leading-[1.65] text-gray-800">
+                                {splitTextLinks(m.body_text || m.snippet || '(Kein Inhalt)').map((part, i) =>
+                                    part.href ? (
+                                        <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline-offset-2 hover:underline">{part.text}</a>
+                                    ) : (
+                                        <React.Fragment key={i}>{part.text}</React.Fragment>
+                                    ),
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* Bottom Dock: exakt wie MobileBottomNav (h-[62px] rounded-[24px] + w-[52px] h-[52px] Kreis daneben) */}
+                <div
+                    className="fixed bottom-0 left-0 right-0 z-30 flex items-center gap-2 px-4 pt-1.5 pointer-events-none"
+                    style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}
+                >
+                    <div className="pointer-events-auto relative flex h-[62px] flex-1 min-w-0 items-center justify-around rounded-[24px] border border-t2-line bg-t2-bg px-2 shadow-[0_6px_18px_-10px_rgba(0,0,0,0.25)]">
+                        {moveOpen && (
+                            <div role="menu" className="absolute bottom-[calc(100%+8px)] left-1/2 z-40 max-h-60 w-56 -translate-x-1/2 overflow-y-auto rounded-2xl border border-t2-line bg-t2-surface p-1.5 shadow-[var(--shadow-float)]">
+                                {targets.length === 0 ? (
+                                    <div className="px-3 py-2 text-xs text-t2-ink-3">Keine weiteren Ordner</div>
+                                ) : targets.map((f) => (
+                                    <button
+                                        key={f.name}
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => { setMoveOpen(false); onMove(f.name); }}
+                                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs text-t2-ink hover:bg-t2-hover cursor-pointer"
+                                    >
+                                        <Archive size={14} className="text-t2-ink-3" />
+                                        <span className="truncate">{f.name}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+
+                        <button
+                            type="button"
+                            title={m.is_read ? 'Als ungelesen markieren' : 'Als gelesen markieren'}
+                            aria-label={m.is_read ? 'Als ungelesen markieren' : 'Als gelesen markieren'}
+                            onClick={onToggleRead}
+                            className={`flex h-11 w-11 items-center justify-center rounded-2xl transition-transform active:scale-95 cursor-pointer ${
+                                !m.is_read ? 'text-t2-ink' : 'text-t2-ink-3 hover:text-t2-ink'
+                            }`}
+                        >
+                            {m.is_read ? <MailOpen size={20} strokeWidth={1.7} /> : <MailIcon size={20} strokeWidth={1.7} className="fill-current" />}
+                        </button>
+
+                        <button
+                            type="button"
+                            title={m.is_starred ? 'Markierung entfernen' : 'Markieren'}
+                            aria-label={m.is_starred ? 'Markierung entfernen' : 'Markieren'}
+                            onClick={onToggleStar}
+                            className={`flex h-11 w-11 items-center justify-center rounded-2xl transition-transform active:scale-95 cursor-pointer ${
+                                m.is_starred ? 'text-amber-500' : 'text-t2-ink-3 hover:text-amber-500'
+                            }`}
+                        >
+                            <Star size={20} strokeWidth={1.7} className={m.is_starred ? 'fill-amber-400 text-amber-500' : ''} />
+                        </button>
+
+                        <button
+                            type="button"
+                            title="In Ordner verschieben"
+                            aria-label="In Ordner verschieben"
+                            onClick={() => setMoveOpen((v) => !v)}
+                            className={`flex h-11 w-11 items-center justify-center rounded-2xl transition-transform active:scale-95 cursor-pointer ${
+                                moveOpen ? 'text-t2-ink' : 'text-t2-ink-3 hover:text-t2-ink'
+                            }`}
+                        >
+                            <FolderInput size={20} strokeWidth={1.7} className={moveOpen ? 'fill-current' : ''} />
+                        </button>
+
+                        <button
+                            type="button"
+                            title="Löschen"
+                            aria-label="Löschen"
+                            onClick={onDelete}
+                            className="flex h-11 w-11 items-center justify-center rounded-2xl text-t2-ink-3 hover:text-t2-late transition-transform active:scale-95 cursor-pointer"
+                        >
+                            <Trash2 size={20} strokeWidth={1.7} />
+                        </button>
+                    </div>
+
+                    {remote && !loadImagesByDefault && (
+                        <button
+                            type="button"
+                            title={imagesOnce ? 'Externe Bilder ausblenden' : 'Externe Bilder laden'}
+                            aria-label={imagesOnce ? 'Externe Bilder ausblenden' : 'Externe Bilder laden'}
+                            onClick={() => setImagesOnce((v) => !v)}
+                            className={`pointer-events-auto flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full border shadow-[0_6px_18px_-10px_rgba(0,0,0,0.35)] active:scale-95 transition-all cursor-pointer ${
+                                imagesOnce
+                                    ? 'border-t2-ink bg-t2-ink text-t2-bg'
+                                    : 'border-t2-line bg-t2-bg text-t2-ink-2 hover:text-t2-ink'
+                            }`}
+                        >
+                            {imagesOnce ? <ImageIcon size={20} strokeWidth={1.7} /> : <ImageOff size={20} strokeWidth={1.7} />}
+                        </button>
+                    )}
+                </div>
+            </article>
+        );
+    }
 
     return (
         <article className="flex h-full min-h-0 flex-col bg-t2-sub">

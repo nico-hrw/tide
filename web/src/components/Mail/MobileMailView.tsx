@@ -2,8 +2,8 @@
 
 import React, { useMemo, useState } from 'react';
 import {
-    Archive, ArrowLeft, ChevronDown, FileText, Filter, Folder, FolderPlus, Inbox, Loader2, Mail,
-    Menu, Paperclip, Pencil, Plus, RefreshCw, Rss, Search, Send, ShieldAlert, Star, Trash2, Workflow, X,
+    Archive, ArrowLeft, ChevronDown, FileText, Filter, Folder, FolderPlus, Inbox, ListFilter, Loader2, Mail,
+    MoreHorizontal, Paperclip, Pencil, Plus, RefreshCw, Rss, Search, Send, ShieldAlert, SlidersHorizontal, Star, Trash2, Workflow,
 } from 'lucide-react';
 import type { MailFolderInfo } from '@/lib/mailApi';
 import { describeActions, highlightBackground } from '@/lib/mailRules';
@@ -39,6 +39,8 @@ function sortFolders(list: MailFolderInfo[]): MailFolderInfo[] {
 export default function MobileMailView({ isActive, onBack }: MobileMailViewProps) {
     const m = useMailWorkspace(isActive);
     const [sheetOpen, setSheetOpen] = useState(false);
+    const [sheetTab, setSheetTab] = useState<'accounts' | 'filters' | 'rules'>('accounts');
+    const [readerMoreOpen, setReaderMoreOpen] = useState(false);
     const [creatingFolder, setCreatingFolder] = useState(false);
     const [newFolderName, setNewFolderName] = useState('');
     const [folderError, setFolderError] = useState<string | null>(null);
@@ -82,17 +84,21 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
         m.setSelectedMessage(null);
         m.setLoadingDetail(false);
         m.setConfirmDelete(null);
+        setReaderMoreOpen(false);
     };
 
     const selected = m.selectedMessage;
+    const applicableRules = selected
+        ? m.rules.filter((r) => r.account_ids.length === 0 || r.account_ids.includes(selected.account_id))
+        : [];
 
     return (
         <div className="flex h-full w-full flex-col overflow-hidden bg-t2-sub text-t2-ink">
             {showReader ? (
                 <>
                     <header
-                        className="sticky top-0 z-10 flex shrink-0 items-center gap-2.5 border-b border-t2-line bg-t2-surface px-3 pb-2.5"
-                        style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
+                        className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-t2-line-soft bg-t2-surface px-2 pb-1.5"
+                        style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 6px)' }}
                     >
                         <button
                             type="button"
@@ -102,14 +108,61 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
                         >
                             <ArrowLeft size={20} />
                         </button>
-                        <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-semibold text-t2-ink">
-                                {selected?.subject || (m.loadingDetail ? 'Nachricht wird geladen...' : '(Kein Betreff)')}
+
+                        {selected && (
+                            <div className="relative">
+                                <button
+                                    type="button"
+                                    aria-label="Weitere Aktionen"
+                                    aria-expanded={readerMoreOpen}
+                                    onClick={() => setReaderMoreOpen((v) => !v)}
+                                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-t2-ink-2 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
+                                >
+                                    <MoreHorizontal size={20} />
+                                </button>
+                                {readerMoreOpen && (
+                                    <div
+                                        role="menu"
+                                        className="absolute right-0 top-full z-30 mt-1 w-56 overflow-hidden rounded-2xl border border-t2-line bg-t2-surface p-1.5 shadow-[var(--shadow-float)]"
+                                    >
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            onClick={() => {
+                                                setReaderMoreOpen(false);
+                                                void m.moveMessage(selected, '@spam');
+                                            }}
+                                            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-t2-ink hover:bg-t2-hover cursor-pointer"
+                                        >
+                                            <ShieldAlert size={14} className="text-t2-ink-3" />
+                                            <span>In Spam verschieben</span>
+                                        </button>
+                                        {applicableRules.length > 0 && (
+                                            <div className="my-1 border-t border-t2-line-soft pt-1">
+                                                <div className="flex items-center gap-1.5 px-3 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-t2-ink-3">
+                                                    <ListFilter size={11} /> Regel anwenden
+                                                </div>
+                                                {applicableRules.map((r) => (
+                                                    <button
+                                                        key={r.id}
+                                                        type="button"
+                                                        role="menuitem"
+                                                        onClick={() => {
+                                                            setReaderMoreOpen(false);
+                                                            void m.applyRuleToMessage(selected, r);
+                                                        }}
+                                                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs text-t2-ink hover:bg-t2-hover cursor-pointer"
+                                                    >
+                                                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: r.color }} />
+                                                        <span className="truncate">{r.name}</span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
-                            {selected && (
-                                <div className="truncate text-xs text-t2-ink-3">{selected.from_name || selected.from_address}</div>
-                            )}
-                        </div>
+                        )}
                     </header>
 
                     {m.confirmDelete && (
@@ -124,9 +177,9 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
                         </div>
                     )}
 
-                    <div className="flex-1 min-h-0 overflow-y-auto" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+                    <div className="flex-1 min-h-0 overflow-hidden">
                         {m.loadingDetail || !selected ? (
-                            <div className="flex h-full min-h-[240px] items-center justify-center text-xs text-t2-ink-3">
+                            <div className="flex h-full min-h-[240px] items-center justify-center bg-t2-surface text-xs text-t2-ink-3">
                                 <Loader2 size={18} className="mr-2 animate-spin" /> Nachricht wird geladen...
                             </div>
                         ) : (
@@ -136,6 +189,7 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
                                 loadImagesByDefault={Boolean(m.messageAccount?.load_remote_images)}
                                 folders={m.folderCache[selected.account_id] ?? []}
                                 busy={m.acting}
+                                compactMobile
                                 onToggleRead={() => void m.toggleRead(selected)}
                                 onToggleStar={() => void m.toggleStar(selected)}
                                 onDelete={() => void m.deleteMessage(selected)}
@@ -149,10 +203,10 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
             ) : (
                 <>
                     <header
-                        className="sticky top-0 z-10 shrink-0 border-b border-t2-line bg-t2-surface"
+                        className="sticky top-0 z-10 shrink-0 border-b border-t2-line-soft bg-t2-surface"
                         style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 6px)' }}
                     >
-                        <div className="flex items-center gap-1.5 px-2.5 pb-2">
+                        <div className="flex items-center justify-between gap-1.5 px-2.5 pb-1.5">
                             <button
                                 type="button"
                                 onClick={onBack}
@@ -164,26 +218,16 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
 
                             <button
                                 type="button"
-                                onClick={() => setSheetOpen(true)}
-                                className="flex min-w-0 flex-1 items-center gap-1.5 rounded-xl px-2 py-2 text-left hover:bg-t2-hover cursor-pointer"
+                                onClick={() => { setSheetTab('accounts'); setSheetOpen(true); }}
+                                className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-center hover:bg-t2-hover cursor-pointer"
                             >
-                                <Inbox size={16} className="shrink-0 text-t2-ink-2" />
-                                <span className="truncate text-[15px] font-semibold text-t2-ink">{headerTitle}</span>
+                                <span className="truncate text-[15px] font-bold text-t2-ink">{headerTitle}</span>
                                 {m.totalUnread > 0 && m.selection.kind === 'all' && (
-                                    <span className="shrink-0 rounded-full bg-t2-ink px-1.5 py-0.5 text-[11px] font-semibold text-t2-surface">
+                                    <span className="shrink-0 text-[12px] font-semibold text-t2-ink-3 tabular-nums">
                                         {m.totalUnread}
                                     </span>
                                 )}
-                                <ChevronDown size={15} className="shrink-0 text-t2-ink-3" />
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() => setSheetOpen(true)}
-                                aria-label="Postfächer und Ordner öffnen"
-                                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-t2-ink-2 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
-                            >
-                                <Menu size={18} />
+                                <ChevronDown size={14} className="shrink-0 text-t2-ink-3" />
                             </button>
 
                             <button
@@ -197,7 +241,7 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
                             </button>
                         </div>
 
-                        <div className="space-y-2 border-t border-t2-line-soft px-3 py-2.5">
+                        <div className="space-y-2 px-3 pb-2.5 pt-1">
                             <div className="relative">
                                 <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-t2-ink-3" />
                                 <input
@@ -205,20 +249,54 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
                                     value={m.searchInput}
                                     onChange={(e) => m.setSearchInput(e.target.value)}
                                     placeholder="Mails durchsuchen..."
-                                    className="w-full rounded-xl border border-t2-line bg-t2-sub py-2 pl-9 pr-3 text-sm text-t2-ink outline-none focus:border-t2-ink-3"
+                                    className="w-full rounded-xl bg-t2-sub py-2 pl-9 pr-3 text-sm text-t2-ink outline-none placeholder:text-t2-ink-3"
                                 />
                             </div>
-                            <div className="flex flex-wrap items-center gap-2 text-xs">
-                                {([['Ungelesen', m.onlyUnread, m.setOnlyUnread], ['Markiert', m.onlyStarred, m.setOnlyStarred]] as const).map(([label, on, set]) => (
-                                    <button
-                                        key={label}
-                                        type="button"
-                                        onClick={() => set((v: boolean) => !v)}
-                                        className={`rounded-lg border px-3 py-1 font-medium cursor-pointer ${on ? 'border-t2-ink bg-t2-ink text-t2-surface' : 'border-t2-line bg-t2-sub text-t2-ink-2 hover:bg-t2-hover'}`}
-                                    >
-                                        {label}
-                                    </button>
-                                ))}
+                            <div className="flex items-center gap-1.5 text-xs">
+                                <button
+                                    type="button"
+                                    onClick={() => { m.setOnlyUnread(false); m.setOnlyStarred(false); }}
+                                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold cursor-pointer ${
+                                        !m.onlyUnread && !m.onlyStarred
+                                            ? 'border-t2-ink bg-t2-ink text-t2-surface'
+                                            : 'border-t2-line text-t2-ink-2 hover:bg-t2-hover'
+                                    }`}
+                                >
+                                    <Inbox size={12} />
+                                    <span>Alle</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => m.setOnlyUnread((v) => !v)}
+                                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold cursor-pointer ${
+                                        m.onlyUnread
+                                            ? 'border-t2-ink bg-t2-ink text-t2-surface'
+                                            : 'border-t2-line text-t2-ink-2 hover:bg-t2-hover'
+                                    }`}
+                                >
+                                    <Mail size={12} />
+                                    <span>Ungelesen</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => m.setOnlyStarred((v) => !v)}
+                                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold cursor-pointer ${
+                                        m.onlyStarred
+                                            ? 'border-t2-ink bg-t2-ink text-t2-surface'
+                                            : 'border-t2-line text-t2-ink-2 hover:bg-t2-hover'
+                                    }`}
+                                >
+                                    <Star size={12} />
+                                    <span>Markiert</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-label="Filter und Regeln öffnen"
+                                    onClick={() => { setSheetTab('filters'); setSheetOpen(true); }}
+                                    className="ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-full border border-t2-line text-t2-ink-2 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
+                                >
+                                    <SlidersHorizontal size={13} />
+                                </button>
                             </div>
                         </div>
                     </header>
@@ -256,19 +334,24 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
                                         key={msg.id}
                                         type="button"
                                         onClick={() => void m.openMessage(msg)}
-                                        className="flex w-full flex-col gap-1 px-4 py-3.5 text-left transition-colors hover:bg-t2-hover active:bg-t2-sub cursor-pointer"
+                                        className={`relative flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-t2-hover active:bg-t2-sub cursor-pointer ${
+                                            !msg.is_read ? 'bg-t2-sub/45' : ''
+                                        }`}
                                         style={bg ? { backgroundColor: bg } : undefined}
                                     >
+                                        {!msg.is_read && (
+                                            <span
+                                                aria-hidden="true"
+                                                className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-t2-ink"
+                                            />
+                                        )}
                                         <div className="flex items-center justify-between gap-2">
-                                            <span className="flex min-w-0 items-center gap-2 text-[13px]">
-                                                {m.selection.kind !== 'account' && (
-                                                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: msg.account_color || '#3B82F6' }} title={msg.account_label} />
-                                                )}
-                                                <span className={`truncate ${msg.is_read ? 'text-t2-ink-2' : 'font-semibold text-t2-ink'}`}>
-                                                    {msg.from_name || msg.from_address}
-                                                </span>
+                                            <span className={`truncate text-[13px] ${msg.is_read ? 'font-medium text-t2-ink-3' : 'font-bold text-t2-ink'}`}>
+                                                {msg.from_name || msg.from_address}
                                             </span>
-                                            <span className="shrink-0 text-xs text-t2-ink-3">{formatMailDate(msg.received_at)}</span>
+                                            <span className={`shrink-0 text-xs tabular-nums ${msg.is_read ? 'text-t2-ink-3' : 'font-semibold text-t2-ink'}`}>
+                                                {formatMailDate(msg.received_at)}
+                                            </span>
                                         </div>
                                         <div className="flex items-center justify-between gap-2">
                                             <span className={`truncate text-[13px] ${msg.is_read ? 'text-t2-ink-2' : 'font-semibold text-t2-ink'}`}>
@@ -276,7 +359,7 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
                                             </span>
                                             <div className="flex shrink-0 items-center gap-1.5 text-t2-ink-3">
                                                 {msg.has_attachments && <Paperclip size={13} />}
-                                                {msg.is_starred && <Star size={13} className="fill-amber-400 text-amber-400" />}
+                                                {msg.is_starred && <Star size={13} className="fill-amber-400 text-amber-500" />}
                                             </div>
                                         </div>
                                         {msg.snippet && <p className="line-clamp-1 text-xs text-t2-ink-3">{msg.snippet}</p>}
@@ -295,178 +378,218 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
                         role="dialog"
                         aria-modal="true"
                         aria-label="Postfächer, Ordner, Filter und Regeln"
-                        className="relative z-[95] flex max-h-[85dvh] flex-col rounded-t-[20px] border-t border-t2-line bg-t2-surface"
-                        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}
+                        className="relative z-[95] flex max-h-[82dvh] flex-col rounded-t-[24px] border-t border-t2-line bg-t2-surface px-3.5 pt-2"
+                        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 18px)' }}
                     >
-                        <div className="flex items-center justify-between border-b border-t2-line-soft px-4 py-3">
-                            <span className="text-sm font-semibold text-t2-ink">Postfächer &amp; Ordner</span>
-                            <button type="button" onClick={() => setSheetOpen(false)} aria-label="Schließen" className="grid h-8 w-8 place-items-center rounded-lg text-t2-ink-2 hover:bg-t2-hover cursor-pointer">
-                                <X size={18} />
-                            </button>
+                        <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-t2-line" aria-hidden="true" />
+
+                        <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-t2-sub p-1">
+                            {([
+                                ['accounts', 'Postfächer'],
+                                ['filters', 'Filter'],
+                                ['rules', 'Regeln'],
+                            ] as const).map(([id, label]) => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    onClick={() => setSheetTab(id)}
+                                    className={`rounded-lg py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                                        sheetTab === id
+                                            ? 'bg-t2-surface text-t2-ink shadow-xs'
+                                            : 'text-t2-ink-3 hover:text-t2-ink'
+                                    }`}
+                                >
+                                    {label}
+                                </button>
+                            ))}
                         </div>
 
-                        <div className="flex-1 space-y-5 overflow-y-auto px-3 py-3">
-                            <section className="space-y-1">
-                                <div className="flex items-center justify-between px-2 text-[11px] font-semibold uppercase tracking-wide text-t2-ink-3">
-                                    <span>Postfächer</span>
+                        <div className="flex-1 overflow-y-auto">
+                            {sheetTab === 'accounts' && (
+                                <div className="space-y-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => { m.select({ kind: 'all' }); setSheetOpen(false); }}
+                                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] cursor-pointer ${
+                                            m.selection.kind === 'all' ? 'bg-t2-sub font-bold text-t2-ink' : 'text-t2-ink-2 hover:bg-t2-hover'
+                                        }`}
+                                    >
+                                        <span>Alle Postfächer</span>
+                                        {m.totalUnread > 0 && (
+                                            <span className="text-xs font-semibold text-t2-ink-3 tabular-nums">{m.totalUnread}</span>
+                                        )}
+                                    </button>
+
+                                    {m.accounts.map((acc) => {
+                                        const active = m.selection.kind === 'account' && m.selection.accountId === acc.id;
+                                        const tintBg = acc.color ? `color-mix(in srgb, ${acc.color} ${active ? 16 : 9}%, transparent)` : undefined;
+                                        return (
+                                            <div key={acc.id} className="space-y-1">
+                                                <div
+                                                    className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] ${
+                                                        active ? 'font-bold text-t2-ink' : 'text-t2-ink hover:opacity-90'
+                                                    }`}
+                                                    style={tintBg ? { backgroundColor: tintBg } : undefined}
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { m.select({ kind: 'account', accountId: acc.id }); setSheetOpen(false); }}
+                                                        className="min-w-0 flex-1 truncate text-left cursor-pointer"
+                                                    >
+                                                        {acc.label}
+                                                    </button>
+                                                    <div className="flex items-center gap-1.5 shrink-0">
+                                                        {acc.unread_count > 0 && (
+                                                            <span className="text-xs font-semibold text-t2-ink-3 tabular-nums">{acc.unread_count}</span>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Postfach ${acc.label} bearbeiten`}
+                                                            onClick={() => { setSheetOpen(false); m.setEditingAccount(acc); m.setAccountModalOpen(true); }}
+                                                            className="rounded-lg p-1 text-t2-ink-3 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
+                                                        >
+                                                            <Pencil size={13} />
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                {active && (
+                                                    <div className="ml-3 space-y-0.5 border-l border-t2-line-soft pl-2.5">
+                                                        {selectedAccountFolders.map((f) => {
+                                                            const Icon = FOLDER_ICON[f.special ?? ''] ?? Folder;
+                                                            const isFolderActive = (m.folder || 'INBOX').toLowerCase() === f.name.toLowerCase();
+                                                            return (
+                                                                <button
+                                                                    key={f.name}
+                                                                    type="button"
+                                                                    onClick={() => { void m.openFolder(f.name); setSheetOpen(false); }}
+                                                                    className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs cursor-pointer ${isFolderActive ? 'bg-t2-sub font-semibold text-t2-ink' : 'text-t2-ink-2 hover:bg-t2-hover'}`}
+                                                                >
+                                                                    <Icon size={14} className="shrink-0 text-t2-ink-3" />
+                                                                    <span className="truncate">{FOLDER_LABEL[f.special ?? ''] ?? f.name}</span>
+                                                                </button>
+                                                            );
+                                                        })}
+                                                        {creatingFolder ? (
+                                                            <form onSubmit={handleCreateFolder} className="px-1 py-1">
+                                                                <input
+                                                                    autoFocus
+                                                                    value={newFolderName}
+                                                                    onChange={(e) => setNewFolderName(e.target.value)}
+                                                                    onKeyDown={(e) => { if (e.key === 'Escape') { setCreatingFolder(false); setFolderError(null); } }}
+                                                                    placeholder="Ordnername"
+                                                                    aria-label="Neuer Ordner"
+                                                                    className="w-full rounded-lg border border-t2-line bg-t2-sub px-2.5 py-1.5 text-xs text-t2-ink outline-none focus:border-t2-ink-3"
+                                                                />
+                                                                {folderError && <div className="mt-1 text-[11px] text-red-500">{folderError}</div>}
+                                                            </form>
+                                                        ) : (
+                                                            <button type="button" onClick={() => setCreatingFolder(true)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-t2-ink-3 hover:bg-t2-hover hover:text-t2-ink cursor-pointer">
+                                                                <FolderPlus size={14} /> Neuer Ordner
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+
                                     <button
                                         type="button"
                                         onClick={() => { setSheetOpen(false); m.setEditingAccount(null); m.setAccountModalOpen(true); }}
-                                        className="flex items-center gap-1 rounded-lg px-2 py-1 text-t2-ink-2 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
+                                        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-t2-line py-2.5 text-xs font-semibold text-t2-ink-2 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
                                     >
-                                        <Plus size={13} /> Postfach
+                                        <Plus size={14} /> Postfach hinzufügen
                                     </button>
                                 </div>
+                            )}
 
-                                <button
-                                    type="button"
-                                    onClick={() => { m.select({ kind: 'all' }); setSheetOpen(false); }}
-                                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium cursor-pointer ${m.selection.kind === 'all' ? 'bg-t2-sub text-t2-ink' : 'text-t2-ink-2 hover:bg-t2-hover'}`}
-                                >
-                                    <span className="flex items-center gap-2.5"><Inbox size={16} /> Alle Postfächer</span>
-                                    {m.totalUnread > 0 && <span className="rounded-full bg-t2-ink px-2 py-0.5 text-xs font-semibold text-t2-surface">{m.totalUnread}</span>}
-                                </button>
-
-                                {m.accounts.map((acc) => {
-                                    const active = m.selection.kind === 'account' && m.selection.accountId === acc.id;
-                                    return (
-                                        <div key={acc.id} className="space-y-1">
-                                            <div className={`flex items-center justify-between rounded-xl px-3 py-2 text-sm ${active ? 'bg-t2-sub font-medium text-t2-ink' : 'text-t2-ink-2 hover:bg-t2-hover'}`}>
+                            {sheetTab === 'filters' && (
+                                <div className="space-y-1">
+                                    {m.filters.length === 0 ? (
+                                        <div className="px-3 py-6 text-center text-xs text-t2-ink-3">Noch keine Filter gespeichert</div>
+                                    ) : m.filters.map((flt) => {
+                                        const active = m.selection.kind === 'filter' && m.selection.filterId === flt.id;
+                                        const tintBg = flt.color ? `color-mix(in srgb, ${flt.color} ${active ? 16 : 9}%, transparent)` : undefined;
+                                        return (
+                                            <div
+                                                key={flt.id}
+                                                className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] ${active ? 'font-bold text-t2-ink' : 'text-t2-ink'}`}
+                                                style={tintBg ? { backgroundColor: tintBg } : undefined}
+                                            >
                                                 <button
                                                     type="button"
-                                                    onClick={() => { m.select({ kind: 'account', accountId: acc.id }); setSheetOpen(false); }}
-                                                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+                                                    onClick={() => { m.select({ kind: 'filter', filterId: flt.id }); setSheetOpen(false); }}
+                                                    className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
                                                 >
-                                                    <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: acc.color }} />
-                                                    <span className="truncate">{acc.label}</span>
+                                                    <Filter size={13} className="shrink-0 text-t2-ink-3" />
+                                                    <span className="truncate">{flt.name}</span>
+                                                    {flt.show_in_feed && <Rss size={12} className="shrink-0 text-t2-ink-3" />}
                                                 </button>
-                                                <div className="flex items-center gap-1.5">
-                                                    {acc.unread_count > 0 && <span className="rounded-full bg-t2-sub px-2 py-0.5 text-xs text-t2-ink">{acc.unread_count}</span>}
-                                                    <button
-                                                        type="button"
-                                                        aria-label={`Postfach ${acc.label} bearbeiten`}
-                                                        onClick={() => { setSheetOpen(false); m.setEditingAccount(acc); m.setAccountModalOpen(true); }}
-                                                        className="rounded-lg p-1.5 text-t2-ink-3 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
-                                                    >
-                                                        <Pencil size={14} />
-                                                    </button>
-                                                </div>
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Filter ${flt.name} bearbeiten`}
+                                                    onClick={() => { setSheetOpen(false); m.setEditingFilter(flt); m.setFilterModalOpen(true); }}
+                                                    className="rounded-lg p-1 text-t2-ink-3 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
+                                                >
+                                                    <Pencil size={13} />
+                                                </button>
                                             </div>
-
-                                            {active && (
-                                                <div className="ml-4 space-y-0.5 border-l border-t2-line-soft pl-2.5">
-                                                    {selectedAccountFolders.map((f) => {
-                                                        const Icon = FOLDER_ICON[f.special ?? ''] ?? Folder;
-                                                        const isFolderActive = (m.folder || 'INBOX').toLowerCase() === f.name.toLowerCase();
-                                                        return (
-                                                            <button
-                                                                key={f.name}
-                                                                type="button"
-                                                                onClick={() => { void m.openFolder(f.name); setSheetOpen(false); }}
-                                                                className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs cursor-pointer ${isFolderActive ? 'bg-t2-sub font-medium text-t2-ink' : 'text-t2-ink-2 hover:bg-t2-hover'}`}
-                                                            >
-                                                                <Icon size={14} className="shrink-0 text-t2-ink-3" />
-                                                                <span className="truncate">{FOLDER_LABEL[f.special ?? ''] ?? f.name}</span>
-                                                            </button>
-                                                        );
-                                                    })}
-                                                    {creatingFolder ? (
-                                                        <form onSubmit={handleCreateFolder} className="px-1 py-1">
-                                                            <input
-                                                                autoFocus
-                                                                value={newFolderName}
-                                                                onChange={(e) => setNewFolderName(e.target.value)}
-                                                                onKeyDown={(e) => { if (e.key === 'Escape') { setCreatingFolder(false); setFolderError(null); } }}
-                                                                placeholder="Ordnername"
-                                                                aria-label="Neuer Ordner"
-                                                                className="w-full rounded-lg border border-t2-line bg-t2-sub px-2.5 py-1.5 text-xs text-t2-ink outline-none focus:border-t2-ink-3"
-                                                            />
-                                                            {folderError && <div className="mt-1 text-[11px] text-red-500">{folderError}</div>}
-                                                        </form>
-                                                    ) : (
-                                                        <button type="button" onClick={() => setCreatingFolder(true)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-t2-ink-3 hover:bg-t2-hover hover:text-t2-ink cursor-pointer">
-                                                            <FolderPlus size={14} /> Neuer Ordner
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </section>
-
-                            <section className="space-y-1">
-                                <div className="flex items-center justify-between px-2 text-[11px] font-semibold uppercase tracking-wide text-t2-ink-3">
-                                    <span>Gespeicherte Filter</span>
+                                        );
+                                    })}
                                     <button
                                         type="button"
                                         onClick={() => { setSheetOpen(false); m.setEditingFilter(null); m.setFilterModalOpen(true); }}
-                                        className="flex items-center gap-1 rounded-lg px-2 py-1 text-t2-ink-2 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
+                                        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-t2-line py-2.5 text-xs font-semibold text-t2-ink-2 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
                                     >
-                                        <Plus size={13} /> Filter
+                                        <Plus size={14} /> Filter anlegen
                                     </button>
                                 </div>
-                                {m.filters.map((flt) => {
-                                    const active = m.selection.kind === 'filter' && m.selection.filterId === flt.id;
-                                    return (
-                                        <div key={flt.id} className={`flex items-center justify-between rounded-xl px-3 py-2 text-sm ${active ? 'bg-t2-sub font-medium text-t2-ink' : 'text-t2-ink-2 hover:bg-t2-hover'}`}>
-                                            <button
-                                                type="button"
-                                                onClick={() => { m.select({ kind: 'filter', filterId: flt.id }); setSheetOpen(false); }}
-                                                className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
-                                            >
-                                                <Filter size={14} style={{ color: flt.color }} />
-                                                <span className="truncate">{flt.name}</span>
-                                                {flt.show_in_feed && <Rss size={12} className="shrink-0 text-t2-ink-3" />}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                aria-label={`Filter ${flt.name} bearbeiten`}
-                                                onClick={() => { setSheetOpen(false); m.setEditingFilter(flt); m.setFilterModalOpen(true); }}
-                                                className="rounded-lg p-1.5 text-t2-ink-3 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
-                                            >
-                                                <Pencil size={14} />
-                                            </button>
-                                        </div>
-                                    );
-                                })}
-                            </section>
+                            )}
 
-                            <section className="space-y-1">
-                                <div className="flex items-center justify-between px-2 text-[11px] font-semibold uppercase tracking-wide text-t2-ink-3">
-                                    <span>Regeln</span>
+                            {sheetTab === 'rules' && (
+                                <div className="space-y-1">
+                                    {m.rules.length === 0 ? (
+                                        <div className="px-3 py-6 text-center text-xs text-t2-ink-3">Noch keine Regeln angelegt</div>
+                                    ) : m.rules.map((r) => {
+                                        const tintBg = r.color ? `color-mix(in srgb, ${r.color} 9%, transparent)` : undefined;
+                                        return (
+                                            <div
+                                                key={r.id}
+                                                className="flex items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] text-t2-ink"
+                                                style={tintBg ? { backgroundColor: tintBg } : undefined}
+                                            >
+                                                <button
+                                                    type="button"
+                                                    title={describeActions(r.actions)}
+                                                    onClick={() => { setSheetOpen(false); m.setEditingRule(r); m.setRuleModalOpen(true); }}
+                                                    className={`flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer ${r.enabled ? '' : 'opacity-50'}`}
+                                                >
+                                                    <Workflow size={13} className="shrink-0 text-t2-ink-3" />
+                                                    <span className="truncate">{r.name}</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-checked={r.enabled}
+                                                    aria-label={`Regel ${r.name} ${r.enabled ? 'ausschalten' : 'einschalten'}`}
+                                                    onClick={() => void m.toggleRule(r)}
+                                                    className={`ml-2 h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors cursor-pointer ${r.enabled ? 'bg-t2-ink' : 'bg-t2-line'}`}
+                                                >
+                                                    <span className={`block h-4 w-4 rounded-full bg-t2-surface transition-transform ${r.enabled ? 'translate-x-4' : ''}`} />
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
                                     <button
                                         type="button"
                                         onClick={() => { setSheetOpen(false); m.setEditingRule(null); m.setRuleModalOpen(true); }}
-                                        className="flex items-center gap-1 rounded-lg px-2 py-1 text-t2-ink-2 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
+                                        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-t2-line py-2.5 text-xs font-semibold text-t2-ink-2 hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
                                     >
-                                        <Plus size={13} /> Regel
+                                        <Plus size={14} /> Neue Regel
                                     </button>
                                 </div>
-                                {m.rules.map((r) => (
-                                    <div key={r.id} className="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-t2-ink-2 hover:bg-t2-hover">
-                                        <button
-                                            type="button"
-                                            title={describeActions(r.actions)}
-                                            onClick={() => { setSheetOpen(false); m.setEditingRule(r); m.setRuleModalOpen(true); }}
-                                            className={`flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer ${r.enabled ? '' : 'opacity-50'}`}
-                                        >
-                                            <Workflow size={14} style={{ color: r.color }} />
-                                            <span className="truncate">{r.name}</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            role="switch"
-                                            aria-checked={r.enabled}
-                                            aria-label={`Regel ${r.name} ${r.enabled ? 'ausschalten' : 'einschalten'}`}
-                                            onClick={() => void m.toggleRule(r)}
-                                            className={`ml-2 h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors cursor-pointer ${r.enabled ? 'bg-t2-ink' : 'bg-t2-line'}`}
-                                        >
-                                            <span className={`block h-4 w-4 rounded-full bg-t2-surface transition-transform ${r.enabled ? 'translate-x-4' : ''}`} />
-                                        </button>
-                                    </div>
-                                ))}
-                            </section>
+                            )}
                         </div>
                     </div>
                 </div>
