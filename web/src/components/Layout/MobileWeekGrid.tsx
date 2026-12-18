@@ -8,7 +8,7 @@ import { flushSync } from 'react-dom';
 import { format, isSameDay } from 'date-fns';
 import { de } from 'date-fns/locale';
 
-const DEFAULT_HOUR_H = 54;
+const DEFAULT_HOUR_H = 42;
 const TIME_W = 38;
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const SNAP_MINS = 15;
@@ -31,6 +31,8 @@ interface Props {
   hideTimeStrip?: boolean;
   onScrollY?: (top: number) => void;
   onHourHeightChange?: (h: number) => void;
+  expandedColIdx?: number | null;
+  onToggleExpandCol?: (colIdx: number) => void;
 }
 
 function snapMins(m: number) { return Math.round(m / SNAP_MINS) * SNAP_MINS; }
@@ -171,7 +173,7 @@ const HourGridLines = React.memo(function HourGridLines({ hourH }: { hourH: numb
   );
 });
 
-export default function MobileWeekGrid({ weekDays, events, now, onEventTap, onNewEvent, onEventUpdate, onWeekShift, onEventDragChange, hideTimeStrip, onScrollY, onHourHeightChange }: Props) {
+export default function MobileWeekGrid({ weekDays, events, now, onEventTap, onNewEvent, onEventUpdate, onWeekShift, onEventDragChange, hideTimeStrip, onScrollY, onHourHeightChange, expandedColIdx, onToggleExpandCol }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const columnsRef = useRef<HTMLDivElement>(null);
   const hourHRef = useRef(DEFAULT_HOUR_H);
@@ -296,12 +298,16 @@ export default function MobileWeekGrid({ weekDays, events, now, onEventTap, onNe
 
   const handleColumnClick = useCallback((e: React.MouseEvent, colIdx: number) => {
     if (didHandleRef.current) { didHandleRef.current = false; return; }
+    if (onToggleExpandCol && expandedColIdx !== colIdx) {
+      onToggleExpandCol(colIdx);
+      return;
+    }
     const scrollTop = scrollRef.current?.scrollTop ?? 0;
     const scrollViewTop = scrollRef.current?.getBoundingClientRect().top ?? 0;
     const y = snapY(e.clientY - scrollViewTop + scrollTop, hourHRef.current);
     const start = yToDate(y, weekDaysRef.current[colIdx], hourHRef.current);
     onNewEvent(start, new Date(start.getTime() + 3_600_000));
-  }, [onNewEvent]);
+  }, [onNewEvent, onToggleExpandCol, expandedColIdx]);
 
   // ── Event drag ───────────────────────────────────────────────────────────────
   // Root cause of "only one column": React re-render moves the event pill between DOM columns,
@@ -520,9 +526,18 @@ export default function MobileWeekGrid({ weekDays, events, now, onEventTap, onNe
         const colsEl = columnsRef.current;
         if (colsEl) {
           const r = colsEl.getBoundingClientRect();
-          const nCols = weekDaysRef.current.length;
-          newColIdx = Math.max(0, Math.min(nCols - 1, Math.floor(((touch.clientX - r.left) / r.width) * nCols)));
-          colsEl.querySelectorAll<HTMLElement>('[data-col-idx]').forEach(el => el.style.removeProperty('background'));
+          const colEls = Array.from(colsEl.querySelectorAll<HTMLElement>('[data-col-idx]'));
+          const hit = colEls.find((el) => {
+            const cr = el.getBoundingClientRect();
+            return touch.clientX >= cr.left && touch.clientX <= cr.right;
+          });
+          if (hit) {
+            newColIdx = Number(hit.getAttribute('data-col-idx') ?? d.originalColIdx);
+          } else {
+            const nCols = weekDaysRef.current.length;
+            newColIdx = Math.max(0, Math.min(nCols - 1, Math.floor(((touch.clientX - r.left) / r.width) * nCols)));
+          }
+          colEls.forEach(el => el.style.removeProperty('background'));
           const targetEl = colsEl.querySelector<HTMLElement>(`[data-col-idx="${newColIdx}"]`);
           if (targetEl) targetEl.style.background = 'rgba(59,130,246,0.08)';
           const relX = touch.clientX - r.left;
@@ -625,7 +640,7 @@ export default function MobileWeekGrid({ weekDays, events, now, onEventTap, onNe
         <div ref={columnsRef} style={{ flex: 1, display: 'flex', position: 'relative', borderLeft: hideTimeStrip ? 'none' : '1px solid var(--border-color)' }}>
           {weekDays.map((day, colIdx) => {
             const isToday = isSameDay(day, now);
-            const colW = `${100 / weekDays.length}%`;
+            const isColExpanded = expandedColIdx === colIdx;
             // Base events for this day (exclude the dragged event — we handle it separately)
             const baseEvents = dayEvents(events, day).filter(e => !(evDrag && e.id === evDrag.eventId));
             // Dragged event appears in PREVIEW column (colIdx === evDrag.colIdx) regardless of its ev.start day
@@ -640,7 +655,20 @@ export default function MobileWeekGrid({ weekDays, events, now, onEventTap, onNe
 
             return (
               <div key={day.toISOString()} data-col-idx={colIdx}
-                style={{ width: colW, flexShrink: 0, position: 'relative', borderRight: '1px solid var(--border-color)', background: isToday ? 'rgba(59,130,246,0.025)' : 'transparent', userSelect: 'none', contain: 'layout style' }}
+                style={{
+                  flex: isColExpanded ? 4.5 : 1,
+                  minWidth: 0,
+                  transition: 'flex-grow 0.24s cubic-bezier(0.2, 0.8, 0.2, 1)',
+                  position: 'relative',
+                  borderRight: '1px solid var(--border-color)',
+                  background: isColExpanded
+                    ? 'color-mix(in srgb, var(--t2-sub) 55%, transparent)'
+                    : isToday
+                      ? 'rgba(59,130,246,0.025)'
+                      : 'transparent',
+                  userSelect: 'none',
+                  contain: 'layout style',
+                }}
                 onTouchStart={e => colTouchStart(e, colIdx)} onTouchMove={e => colTouchMove(e, colIdx)} onTouchEnd={() => colTouchEnd(colIdx)} onClick={e => handleColumnClick(e, colIdx)}
               >
                 {/* Hour grid via CSS gradient (2×period for even/odd alternating opacity) */}
@@ -744,14 +772,34 @@ export default function MobileWeekGrid({ weekDays, events, now, onEventTap, onNe
                       {/* Body (move) — pan-y so native scroll still works when not dragging */}
                       <div style={{ position: 'absolute', top: bodyTop, left: 0, right: 0, bottom: bodyBot, padding: `${handleH > 0 && !isContinuation ? handleH + 1 : 2}px 4px ${handleH > 0 && !isContinued ? handleH + 1 : 2}px`, overflow: 'hidden', touchAction: isBeingDragged ? 'none' : 'pan-y' }}
                         onTouchStart={e => !isContinuation && evTouchStart(e, ev.id, 'move', colIdx)}
-                        onClick={e => { e.stopPropagation(); setSelectedId(isSelected ? null : ev.id); onEventTap(ev.id); }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: pal.ink, lineHeight: 1.25, overflowWrap: 'break-word', wordBreak: 'break-word' }}>
-                          {isContinuation ? '↑ ' : ''}{ev.title}
-                        </div>
-                        {height - handleH * 2 > 26 && (
-                          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.85)', lineHeight: 1, marginTop: 1 }}>
-                            {format(evStartRaw, 'HH:mm')} – {format(evEndRaw, 'HH:mm')}
-                            {isContinued ? ' ↓' : ''}
+                        onClick={e => {
+                          e.stopPropagation();
+                          if (onToggleExpandCol && !isColExpanded) {
+                            onToggleExpandCol(colIdx);
+                            return;
+                          }
+                          setSelectedId(isSelected ? null : ev.id);
+                          onEventTap(ev.id);
+                        }}>
+                        {(!onToggleExpandCol || isColExpanded) ? (
+                          <>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: pal.ink, lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {isContinuation ? '↑ ' : ''}{ev.title}
+                            </div>
+                            {height - handleH * 2 > 26 && (
+                              <div style={{ fontSize: 10.5, color: pal.ink, opacity: 0.85, lineHeight: 1.1, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {format(evStartRaw, 'HH:mm')} – {format(evEndRaw, 'HH:mm')}
+                                {isContinued ? ' ↓' : ''}
+                              </div>
+                            )}
+                          </>
+                        ) : height >= 34 ? (
+                          <div style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)', fontSize: 9.5, fontWeight: 700, color: pal.ink, whiteSpace: 'nowrap', overflow: 'hidden', maxHeight: '100%', lineHeight: 1.1 }}>
+                            {isContinuation ? '↑ ' : ''}{ev.title}
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 9, fontWeight: 700, color: pal.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.1 }}>
+                            {ev.title}
                           </div>
                         )}
                       </div>

@@ -177,7 +177,7 @@ export const MobileTopHeader: React.FC<MobileTopHeaderProps> = ({
 
       <div>
         {/* Row 2: Apple-style Horizontal Date Wheel */}
-        {activeTab === 'calendar' && calViewMode !== 'month' && (
+        {activeTab === 'calendar' && calViewMode !== 'month' && calViewMode !== 'week' && (
           <MobileDateWheel
             activeDate={activeDate}
             onSelectDate={handleSelectDate}

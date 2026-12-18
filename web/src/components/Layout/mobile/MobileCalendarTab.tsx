@@ -108,6 +108,11 @@ export const MobileCalendarTab: React.FC<MobileCalendarTabProps> = ({
     return () => clearInterval(id);
   }, [nowProp]);
   const now = nowProp ?? internalNow;
+  const [expandedWeekCol, setExpandedWeekCol] = useState<number | null>(null);
+  const toggleExpandWeekCol = useCallback(
+    (idx: number) => setExpandedWeekCol((prev) => (prev === idx ? null : idx)),
+    [],
+  );
 
   const {
     swipeDx,
@@ -288,30 +293,53 @@ export const MobileCalendarTab: React.FC<MobileCalendarTabProps> = ({
               else if (e.deltaY < 0 || e.deltaX < 0) setActiveDate((d) => addDays(d, -7));
             }}
           >
-            {weekDays.map((d) => {
+            {weekDays.map((d, idx) => {
               const isToday = isSameDay(d, now);
               const isSel = isSameDay(d, activeDate);
+              const isExp = expandedWeekCol === idx;
               return (
                 <button
                   key={d.toISOString()}
-                  className="flex-1 flex flex-col items-center py-1"
-                  style={{ background: isToday ? 'rgba(59,130,246,0.04)' : 'transparent', border: 'none', cursor: 'pointer' }}
-                  onClick={() => setActiveDate(d)}
+                  className={`flex items-center justify-center py-1 ${isExp ? 'flex-row gap-1.5 px-1.5' : 'flex-col'}`}
+                  style={{
+                    flex: isExp ? 4.5 : 1,
+                    minWidth: 0,
+                    transition: 'flex-grow 0.24s cubic-bezier(0.2, 0.8, 0.2, 1)',
+                    background: isExp ? 'var(--t2-sub)' : isToday ? 'rgba(59,130,246,0.04)' : 'transparent',
+                    borderRadius: isExp ? 8 : 0,
+                    border: 'none',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => {
+                    toggleExpandWeekCol(idx);
+                    setActiveDate(d);
+                  }}
                 >
-                  <span className="text-[11px] font-bold uppercase" style={{ color: isToday ? T.accent : T.mut }}>
-                    {format(d, 'eeeee', { locale: de })}
-                  </span>
-                  <span
-                    className="text-xs w-7 h-7 flex items-center justify-center rounded-full"
-                    style={{
-                      background: isToday ? T.danger : isSel ? `${T.accent}20` : 'transparent',
-                      color: isToday ? '#fff' : isSel ? T.accent : T.pri,
-                      fontWeight: isSel || isToday ? 700 : 500,
-                    }}
-                  >
-                    {format(d, 'd')}
-                  </span>
-                  <div className="w-1 h-1 rounded-full" style={{ background: isToday ? T.danger : 'transparent', marginTop: 1 }} />
+                  {isExp ? (
+                    <span
+                      className="text-[11.5px] font-bold truncate"
+                      style={{ color: isToday ? T.danger : T.pri }}
+                    >
+                      {format(d, 'EE, d. MMM', { locale: de })}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-[11px] font-bold uppercase" style={{ color: isToday ? T.accent : T.mut }}>
+                        {format(d, 'eeeee', { locale: de })}
+                      </span>
+                      <span
+                        className="text-xs w-7 h-7 flex items-center justify-center rounded-full"
+                        style={{
+                          background: isToday ? T.danger : isSel ? `${T.accent}20` : 'transparent',
+                          color: isToday ? '#fff' : isSel ? T.accent : T.pri,
+                          fontWeight: isSel || isToday ? 700 : 500,
+                        }}
+                      >
+                        {format(d, 'd')}
+                      </span>
+                      <div className="w-1 h-1 rounded-full" style={{ background: isToday ? T.danger : 'transparent', marginTop: 1 }} />
+                    </>
+                  )}
                 </button>
               );
             })}
@@ -350,6 +378,8 @@ export const MobileCalendarTab: React.FC<MobileCalendarTabProps> = ({
             weekDays={weekDays}
             events={expandedEvents}
             now={now}
+            expandedColIdx={expandedWeekCol}
+            onToggleExpandCol={toggleExpandWeekCol}
             onEventTap={(id) => {
               const ev = expandedEvents.find((e) => e.id === id);
               if (ev) onSelectEvent?.(ev);

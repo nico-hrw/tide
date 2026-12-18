@@ -3,6 +3,8 @@ export const GAP_PX = 34;
 export const DEFAULT_DURATION_MIN = 60;
 export const DAY_PX_PER_MIN = 0.8;
 export const DAY_MIN_BLOCK_PX = 68;
+export const DAY_SHORT_THRESHOLD_MIN = 30;
+export const DAY_SHORT_MIN_PX = 30;
 
 const MIN_MS = 60000;
 
@@ -21,7 +23,8 @@ export function blockHeightPx(
   minPx: number = DAY_MIN_BLOCK_PX,
 ): number {
   const minutes = (endMs - startMs) / MIN_MS;
-  return Math.max(minPx, minutes * pxPerMin);
+  const effMin = minPx === DAY_MIN_BLOCK_PX && minutes <= DAY_SHORT_THRESHOLD_MIN ? DAY_SHORT_MIN_PX : minPx;
+  return Math.max(effMin, minutes * pxPerMin);
 }
 
 export function gapHeightPx(

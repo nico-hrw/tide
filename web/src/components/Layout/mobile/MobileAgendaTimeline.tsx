@@ -1,18 +1,23 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { getEffectStyle } from '@/components/Calendar/CalendarEventItem';
 import { format, isSameDay } from 'date-fns';
 import { de } from 'date-fns/locale';
-import {
-  Calendar as CalendarIcon, EyeOff, Plus,
-} from 'lucide-react';
+import { Calendar as CalendarIcon, Plus } from 'lucide-react';
 import { useDataStore } from '@/store/useDataStore';
 import { isFromOtherWorkspace } from '@/lib/todoSafes';
 import { useHiddenExternal } from '@/lib/hiddenExternal';
 import { CALENDAR_CATEGORIES } from '@/lib/calendarColors';
 import { paletteFor, type PaletteEntry } from './eventPalette';
-import { AllDayTodoPills, DELETE_PATH, EDIT_PATH, FilledIcon, TimedTodoRow } from './AgendaParts';
-import { DAY_MIN_BLOCK_PX, DAY_PX_PER_MIN, blockHeightPx } from './timelineMath';
+import { AllDayTodoPills, TimedTodoRow } from './AgendaParts';
+import {
+  DAY_MIN_BLOCK_PX,
+  DAY_PX_PER_MIN,
+  DAY_SHORT_MIN_PX,
+  DAY_SHORT_THRESHOLD_MIN,
+  blockHeightPx,
+} from './timelineMath';
 import { BlockSeg, GapSeg, NowLine, SEG_PAD_PX, buildClusters, columnsFor, dayCardStyle, dayNowLayout, nowFractionIn } from './DayTimelineParts';
+import { DayClusterGhostOverlay, DayThumbActionBar } from './DayFocusOverlays';
 import { useDayListGestures } from './useDayListGestures';
 
 const T = {
@@ -42,7 +47,9 @@ export function packLanes<T extends { id: string; start: string; end?: string }>
   for (const ev of sorted) {
     const s = new Date(ev.start), e = ev.end ? new Date(ev.end) : new Date(s.getTime() + 3600000);
     const top = Math.round(Math.max(0, (s.getTime() - clusterStart.getTime()) / 60000) * pxPerMin);
-    const h = Math.max(minHeight, Math.round(Math.max(15, (e.getTime() - s.getTime()) / 60000) * pxPerMin));
+    const durMin = Math.max(5, (e.getTime() - s.getTime()) / 60000);
+    const effMin = minHeight === DAY_MIN_BLOCK_PX && durMin <= DAY_SHORT_THRESHOLD_MIN ? DAY_SHORT_MIN_PX : minHeight;
+    const h = Math.max(effMin, Math.round(durMin * pxPerMin));
     const lane = lanes.find(l => l.bottomPx + 6 <= top);
     if (lane) { lane.items.push({ event: ev, desiredTop: top, height: h }); lane.bottomPx = top + h; }
     else { lanes.push({ items: [{ event: ev, desiredTop: top, height: h }], bottomPx: top + h }); }
@@ -72,59 +79,18 @@ function getCardStyle(pal: PaletteEntry, isActive: boolean, extra?: React.CSSPro
   };
 }
 
-function EventOptionsPill({
-  ev, isExternal, onHideExternal, onDeleteEvent, onEditEvent, onClose,
+function DayClusterBox({
+  depKey,
+  children,
 }: {
-  ev: any; isExternal?: boolean; onHideExternal?: () => void;
-  onDeleteEvent?: (id: string) => void; onEditEvent?: (ev: any) => void; onClose: () => void;
+  depKey: string;
+  children: React.ReactNode;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
   return (
-    <div
-      onClick={e => e.stopPropagation()}
-      className="absolute right-2 top-1/2 -translate-y-1/2 z-20 flex items-center gap-1 rounded-full border border-t2-line bg-t2-surface/95 px-1.5 py-1 shadow-lg backdrop-blur-sm"
-    >
-      <button
-        type="button"
-        aria-label="Bearbeiten"
-        onClick={e => {
-          e.stopPropagation();
-          onClose();
-          if (onEditEvent) onEditEvent(ev);
-          else window.dispatchEvent(new CustomEvent('mobile_edit_event', { detail: { id: ev.id } }));
-        }}
-        className="p-1.5 rounded-full hover:bg-t2-hover active:scale-90 transition-transform text-t2-ink"
-      >
-        <FilledIcon d={EDIT_PATH} size={17} />
-      </button>
-      {isExternal && onHideExternal && (
-        <button
-          type="button"
-          aria-label="In diesem Workspace ausblenden"
-          title="In diesem Workspace ausblenden"
-          onClick={e => {
-            e.stopPropagation();
-            onHideExternal();
-            onClose();
-          }}
-          className="p-1.5 rounded-full hover:bg-t2-hover active:scale-90 transition-transform text-t2-ink-2"
-        >
-          <EyeOff size={16} />
-        </button>
-      )}
-      {onDeleteEvent && (
-        <button
-          type="button"
-          aria-label="Löschen"
-          onClick={e => {
-            e.stopPropagation();
-            onClose();
-            onDeleteEvent(ev.id);
-          }}
-          className="p-1.5 rounded-full hover:bg-t2-hover active:scale-90 transition-transform text-t2-late"
-        >
-          <FilledIcon d={DELETE_PATH} size={17} />
-        </button>
-      )}
+    <div ref={ref} className="relative w-full h-full">
+      {children}
+      <DayClusterGhostOverlay containerRef={ref} depKey={depKey} />
     </div>
   );
 }
@@ -143,11 +109,11 @@ function StatusBadges({ isActive, remStr, durStr, ink }: { isActive: boolean; re
 }
 
 function TimelineEventItem({
-  ev, now, isToday, nextUpcomingId, isExpanded, onToggleExpand, onCloseOptions, isExternal, onHideExternal, onDeleteEvent, onEditEvent, onTaskComplete, isParallel = false, style, proportional = false,
+  ev, now, isToday, nextUpcomingId, isExpanded, onToggleExpand, onTaskComplete, isParallel = false, hasClusterFocus = false, style, proportional = false,
 }: {
   ev: any; now: Date; isToday: boolean; isEven: boolean; nextUpcomingId: string | null; theme: string;
   isExpanded: boolean; onToggleExpand: () => void; onCloseOptions: () => void; isExternal?: boolean; onHideExternal?: () => void;
-  onDeleteEvent?: (id: string) => void; onEditEvent?: (ev: any) => void; onTaskComplete?: (id: string, completed: boolean) => void; isParallel?: boolean; style?: React.CSSProperties; proportional?: boolean;
+  onDeleteEvent?: (id: string) => void; onEditEvent?: (ev: any) => void; onTaskComplete?: (id: string, completed: boolean) => void; isParallel?: boolean; hasClusterFocus?: boolean; style?: React.CSSProperties; proportional?: boolean;
 }) {
   const info = getEvInfo(ev, now, isToday, nextUpcomingId);
   // Der laufende Termin ist dunkler als die übrigen: die eigene Farbe nachgedunkelt, mit heller Schrift (nie weiß).
@@ -156,6 +122,7 @@ function TimelineEventItem({
   // Legacy height by duration; in the proportional day view the card fills its segment instead.
   const pHeight = Math.max(54, Math.min(180, 44 + info.durM * 0.6));
   const fill = proportional ? 'h-full' : 'my-1';
+  const isShort = proportional && info.durM <= DAY_SHORT_THRESHOLD_MIN;
 
   const isTask = !!(ev.is_task || ev.linkedTaskId);
   const tasks = useDataStore(state => state.tasks);
@@ -183,71 +150,39 @@ function TimelineEventItem({
   };
 
   if (isParallel) {
+    const focusRingClass = isExpanded
+      ? ' shadow-[0_0_0_2px_var(--background),0_0_0_3.5px_var(--t2-ink),var(--shadow-float)]'
+      : hasClusterFocus
+        ? ' opacity-55'
+        : '';
     return (
-      <div id={`ev-${ev.id}`} className={`w-full flex flex-col text-left rounded-[14px] transition-all relative overflow-hidden${cancelledClass}${proportional ? ' select-none' : ''}${isExpanded ? ' ring-2 ring-t2-ink/35' : ''}`} style={getCardStyle(pal, info.isActive, dayCardStyle(proportional, style), ev.effect)}>
-        <button data-card-body onClick={onToggleExpand} className="w-full h-full flex flex-col text-left p-3 cursor-pointer" style={{ border: 'none', background: 'transparent' }}>
-          <div className="flex items-center justify-between gap-1 mb-1.5 w-full">
-            <span className="text-[11px] font-bold" style={{ color: pal.ink }}>
-              {format(info.evStart, 'HH:mm')} – {format(info.evEnd, 'HH:mm')}
-            </span>
-            <span className="text-[11px] font-medium shrink-0 px-1.5 py-0.5 rounded-md" style={{ background: 'rgba(128,128,128,0.22)', color: pal.ink }}>{info.durStr}</span>
-          </div>
-          <div className="flex items-start gap-1.5 min-w-0 w-full mb-1">
-            {isTask ? (
-              <button
-                type="button"
-                onClick={handleToggleTask}
-                className={`w-3.5 h-3.5 mt-0.5 rounded-[4px] border border-current shrink-0 flex items-center justify-center cursor-pointer transition-all active:scale-90 z-20 ${isCompleted ? 'opacity-40' : 'opacity-100'}`}
-                style={{ borderColor: pal.ink, color: pal.ink }}
-                title={isCompleted ? "Als unerledigt markieren" : "Als erledigt markieren"}
-              >
-                {isCompleted && (
-                  <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                )}
-              </button>
-            ) : (
-              <div className={`w-2.5 h-2.5 rounded-full shrink-0 mt-0.5 ${info.isActive ? 'animate-pulse' : ''}`} style={{ background: pal.ink }} />
+      <div
+        id={`ev-${ev.id}`}
+        data-cluster-ev={ev.id}
+        className={`w-full flex flex-col text-left rounded-[14px] transition-all relative overflow-hidden${cancelledClass}${proportional ? ' select-none' : ''}${focusRingClass}`}
+        style={getCardStyle(pal, info.isActive, dayCardStyle(proportional, style), ev.effect)}
+      >
+        <button
+          data-card-body
+          onClick={onToggleExpand}
+          className={`w-full flex-1 flex flex-col text-left cursor-pointer ${isShort ? 'px-2.5 py-1 justify-center' : 'p-3'}`}
+          style={{ border: 'none', background: 'transparent' }}
+        >
+          <div data-ev-text-zone className="w-full">
+            {!isShort && (
+              <div className="flex items-center justify-between gap-1 mb-1 w-full">
+                <span className="text-[11px] font-bold" style={{ color: pal.ink }}>
+                  {format(info.evStart, 'HH:mm')} – {format(info.evEnd, 'HH:mm')}
+                </span>
+                <span className="text-[11px] font-medium shrink-0 px-1.5 py-0.5 rounded-md" style={{ background: 'rgba(128,128,128,0.22)', color: pal.ink }}>{info.durStr}</span>
+              </div>
             )}
-            <span className={`text-xs sm:text-sm font-bold line-clamp-2 flex-1 leading-snug ${isCompleted || isCancelled ? 'line-through opacity-60' : ''}`} style={{ color: pal.ink }}>{ev.title}</span>
-          </div>
-          <StatusBadges isActive={info.isActive} remStr={info.remStr} durStr={info.durStr} ink={pal.ink} />
-          {ev.description && (
-            <p className="text-[11px] mt-0.5 line-clamp-1 leading-relaxed" style={{ color: pal.ink }}>{ev.description}</p>
-          )}
-        </button>
-        {isExpanded && (
-          <EventOptionsPill
-            ev={ev}
-            isExternal={isExternal}
-            onHideExternal={onHideExternal}
-            onDeleteEvent={onDeleteEvent}
-            onEditEvent={onEditEvent}
-            onClose={onCloseOptions}
-          />
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div id={`ev-${ev.id}`} className={`w-full rounded-xl ${fill} relative transition-all overflow-hidden${cancelledClass}${proportional ? ' select-none' : ''}${isExpanded ? ' ring-2 ring-t2-ink/35' : ''}`} style={getCardStyle(pal, info.isActive, dayCardStyle(proportional, proportional ? style : { minHeight: pHeight, ...style }), ev.effect)}>
-      <button data-card-body onClick={onToggleExpand} className={`w-full flex text-left p-0 transition-all cursor-pointer items-stretch ${proportional ? fill : ''}`} style={{ border: 'none', background: 'transparent', minHeight: proportional ? undefined : pHeight }}>
-        <div className="w-[58px] shrink-0 flex flex-col items-end pr-2 pt-3.5">
-          <span className={`font-bold leading-none ${info.isActive ? 'text-[13px]' : 'text-[12px]'}`} style={{ color: pal.ink }}>{format(info.evStart, 'HH:mm')}</span>
-          <span className="text-[11px] font-medium mt-1" style={{ color: pal.ink }}>{format(info.evEnd, 'HH:mm')}</span>
-        </div>
-        <div className="w-[24px] shrink-0 flex flex-col items-center pt-3.5 pb-2.5 self-stretch">
-          <div className={`w-3 h-3 rounded-full shrink-0 ${info.isActive ? 'animate-pulse' : ''}`} style={{ background: pal.ink }} />
-          <div className="w-[2px] flex-1 mt-1.5 mb-1 rounded-full" style={{ minHeight: proportional ? 8 : Math.max(16, pHeight - 48), background: pal.ink, opacity: 0.25 }} />
-        </div>
-        <div className="flex-1 py-3 pr-3 min-w-0 flex flex-col justify-start">
-          <div className="flex items-center justify-between gap-1.5 w-full">
-            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            <div className={`flex items-start gap-1.5 min-w-0 w-full ${isShort ? '' : 'mb-1'}`}>
               {isTask && (
                 <button
                   type="button"
                   onClick={handleToggleTask}
-                  className={`w-3.5 h-3.5 rounded-[4px] border border-current shrink-0 flex items-center justify-center cursor-pointer transition-all active:scale-90 z-20 ${isCompleted ? 'opacity-40' : 'opacity-100'}`}
+                  className={`w-3.5 h-3.5 mt-0.5 rounded-[4px] border border-current shrink-0 flex items-center justify-center cursor-pointer transition-all active:scale-90 z-20 ${isCompleted ? 'opacity-40' : 'opacity-100'}`}
                   style={{ borderColor: pal.ink, color: pal.ink }}
                   title={isCompleted ? "Als unerledigt markieren" : "Als erledigt markieren"}
                 >
@@ -256,30 +191,80 @@ function TimelineEventItem({
                   )}
                 </button>
               )}
-              <span className={`font-bold truncate flex-1 min-w-0 ${info.isActive ? 'text-sm' : 'text-[13px]'} ${isCompleted || isCancelled ? 'line-through opacity-60' : ''}`} style={{ color: pal.ink }}>{ev.title}</span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0 ml-1">
-              {!info.isActive && !info.isNext && (
-                <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md" style={{ background: 'rgba(128,128,128,0.22)', color: pal.ink }}>{info.durStr}</span>
-              )}
+              <span className={`text-xs sm:text-sm font-bold flex-1 leading-snug ${isShort ? 'truncate' : 'line-clamp-2'} ${isCompleted || isCancelled ? 'line-through opacity-60' : ''}`} style={{ color: pal.ink }}>{ev.title}</span>
             </div>
           </div>
-          <StatusBadges isActive={info.isActive} remStr={info.remStr} durStr={info.durStr} ink={pal.ink} />
-          {ev.description && (
-            <p className="text-xs mt-1.5 line-clamp-1 leading-relaxed" style={{ color: pal.ink }}>{ev.description}</p>
+          {!isShort && <StatusBadges isActive={info.isActive} remStr={info.remStr} durStr={info.durStr} ink={pal.ink} />}
+          {!isShort && ev.description && (
+            <p className="text-[11px] mt-0.5 line-clamp-1 leading-relaxed" style={{ color: pal.ink }}>{ev.description}</p>
           )}
-        </div>
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div id={`ev-${ev.id}`} className={`w-full rounded-xl ${fill} relative transition-all overflow-hidden${cancelledClass}${proportional ? ' select-none' : ''}${isExpanded ? ' ring-2 ring-t2-ink/35' : ''}`} style={getCardStyle(pal, info.isActive, dayCardStyle(proportional, proportional ? style : { minHeight: pHeight, ...style }), ev.effect)}>
+      <button data-card-body onClick={onToggleExpand} className={`w-full flex text-left p-0 transition-all cursor-pointer ${isShort ? 'items-center px-3 py-1.5' : 'items-stretch'} ${proportional ? fill : ''}`} style={{ border: 'none', background: 'transparent', minHeight: proportional ? undefined : pHeight }}>
+        {isShort ? (
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            {isTask && (
+              <button
+                type="button"
+                onClick={handleToggleTask}
+                className={`w-3.5 h-3.5 rounded-[4px] border border-current shrink-0 flex items-center justify-center cursor-pointer transition-all active:scale-90 z-20 ${isCompleted ? 'opacity-40' : 'opacity-100'}`}
+                style={{ borderColor: pal.ink, color: pal.ink }}
+                title={isCompleted ? "Als unerledigt markieren" : "Als erledigt markieren"}
+              >
+                {isCompleted && (
+                  <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                )}
+              </button>
+            )}
+            <span className={`font-bold truncate flex-1 min-w-0 text-[13px] ${isCompleted || isCancelled ? 'line-through opacity-60' : ''}`} style={{ color: pal.ink }}>{ev.title}</span>
+          </div>
+        ) : (
+          <>
+            <div className="w-[58px] shrink-0 flex flex-col items-end pr-2 pt-3.5">
+              <span className={`font-bold leading-none ${info.isActive ? 'text-[13px]' : 'text-[12px]'}`} style={{ color: pal.ink }}>{format(info.evStart, 'HH:mm')}</span>
+              <span className="text-[11px] font-medium mt-1" style={{ color: pal.ink }}>{format(info.evEnd, 'HH:mm')}</span>
+            </div>
+            <div className="w-[24px] shrink-0 flex flex-col items-center pt-3.5 pb-2.5 self-stretch">
+              <div className={`w-3 h-3 rounded-full shrink-0 ${info.isActive ? 'animate-pulse' : ''}`} style={{ background: pal.ink }} />
+              <div className="w-[2px] flex-1 mt-1.5 mb-1 rounded-full" style={{ minHeight: proportional ? 8 : Math.max(16, pHeight - 48), background: pal.ink, opacity: 0.25 }} />
+            </div>
+            <div className="flex-1 py-3 pr-3 min-w-0 flex flex-col justify-start">
+              <div className="flex items-center justify-between gap-1.5 w-full">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                  {isTask && (
+                    <button
+                      type="button"
+                      onClick={handleToggleTask}
+                      className={`w-3.5 h-3.5 rounded-[4px] border border-current shrink-0 flex items-center justify-center cursor-pointer transition-all active:scale-90 z-20 ${isCompleted ? 'opacity-40' : 'opacity-100'}`}
+                      style={{ borderColor: pal.ink, color: pal.ink }}
+                      title={isCompleted ? "Als unerledigt markieren" : "Als erledigt markieren"}
+                    >
+                      {isCompleted && (
+                        <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                      )}
+                    </button>
+                  )}
+                  <span className={`font-bold truncate flex-1 min-w-0 ${info.isActive ? 'text-sm' : 'text-[13px]'} ${isCompleted || isCancelled ? 'line-through opacity-60' : ''}`} style={{ color: pal.ink }}>{ev.title}</span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0 ml-1">
+                  {!info.isActive && !info.isNext && (
+                    <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md" style={{ background: 'rgba(128,128,128,0.22)', color: pal.ink }}>{info.durStr}</span>
+                  )}
+                </div>
+              </div>
+              <StatusBadges isActive={info.isActive} remStr={info.remStr} durStr={info.durStr} ink={pal.ink} />
+              {ev.description && (
+                <p className="text-xs mt-1.5 line-clamp-1 leading-relaxed" style={{ color: pal.ink }}>{ev.description}</p>
+              )}
+            </div>
+          </>
+        )}
       </button>
-      {isExpanded && (
-        <EventOptionsPill
-          ev={ev}
-          isExternal={isExternal}
-          onHideExternal={onHideExternal}
-          onDeleteEvent={onDeleteEvent}
-          onEditEvent={onEditEvent}
-          onClose={onCloseOptions}
-        />
-      )}
     </div>
   );
 }
@@ -359,8 +344,28 @@ export const DbTimelineDay = React.memo(function DbTimelineDay({
   const { placement, flowIdx } = dayNowLayout(clusters, isToday, now, proportional);
   const dark = theme === 'dark';
 
+  const expandedEv = useMemo(
+    () => (expandedEventId ? [...regularAllDay, ...realEvs].find(e => e.id === expandedEventId) ?? null : null),
+    [expandedEventId, regularAllDay, realEvs],
+  );
+  const expandedTimeLabel = useMemo(() => {
+    if (!expandedEv) return '';
+    if (regularAllDay.some(e => e.id === expandedEv.id)) return 'Ganztag';
+    const s = new Date(expandedEv.start);
+    const e = expandedEv.end ? new Date(expandedEv.end) : new Date(s.getTime() + 3600000);
+    return `${format(s, 'HH:mm')} – ${format(e, 'HH:mm')}`;
+  }, [expandedEv, regularAllDay]);
+
   return (
-    <div className="flex flex-col py-1" {...gestureProps}>
+    <div
+      className="flex flex-col py-1"
+      onClick={(e) => {
+        if (!(e.target as HTMLElement).closest('[data-card-body], [data-allday-card]')) {
+          setExpandedEventId(null);
+        }
+      }}
+      {...gestureProps}
+    >
       {allDayEvs.length > 0 && (
         <div className="flex flex-col gap-1.5 mb-2.5 w-full">
           <AllDayTodoPills todos={sortedAllDayTodos} onTaskComplete={onTaskComplete} />
@@ -368,7 +373,7 @@ export const DbTimelineDay = React.memo(function DbTimelineDay({
           {regularAllDay.map(ev => {
             const isExp = expandedEventId === ev.id;
             return (
-              <div key={`allday-${ev.id}`} className={`w-full rounded-xl overflow-hidden transition-all relative ${isExp ? 'ring-2 ring-t2-ink/35' : ''}`} style={{ background: theme === 'dark' ? 'rgba(255,255,255,0.05)' : '#f4f4f5', border: 'none' }}>
+              <div key={`allday-${ev.id}`} data-allday-card className={`w-full rounded-xl overflow-hidden transition-all relative ${isExp ? 'ring-2 ring-t2-ink/35' : ''}`} style={{ background: theme === 'dark' ? 'rgba(255,255,255,0.05)' : '#f4f4f5', border: 'none' }}>
                 <button onClick={() => setExpandedEventId(p => p === ev.id ? null : ev.id)} className="w-full flex items-center justify-between text-left px-3.5 py-2.5 active:scale-[0.99] transition-transform cursor-pointer" style={{ border: 'none', background: 'transparent' }}>
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: ev.color || T.accent }} />
@@ -378,16 +383,6 @@ export const DbTimelineDay = React.memo(function DbTimelineDay({
                     <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md" style={{ background: `${ev.color || T.accent}18`, color: ev.color || T.accent }}>Ganztag</span>
                   </div>
                 </button>
-                {isExp && (
-                  <EventOptionsPill
-                    ev={ev}
-                    isExternal={isFromOtherWorkspace(ev, activeSafes ?? [])}
-                    onHideExternal={() => hideExternalEvent(baseEventId(ev.id))}
-                    onDeleteEvent={onDeleteEvent}
-                    onEditEvent={onEditEvent}
-                    onClose={() => setExpandedEventId(null)}
-                  />
-                )}
               </div>
             );
           })}
@@ -431,30 +426,38 @@ export const DbTimelineDay = React.memo(function DbTimelineDay({
         const placed = lanes.flatMap((laneItems, laneIdx) => laneItems.map((item) => ({ ...item, laneIdx })));
         const clusterH = placed.reduce((m, it) => Math.max(m, it.desiredTop + it.height), 0);
         const columns = columnsFor(cluster.events, !proportional);
+        const hasClusterFocus = cluster.events.some((e) => e.id === expandedEventId);
+        const clusterDepKey = `${expandedEventId ?? ''}:${cluster.events.map(e => `${e.id}:${e.start}:${e.end ?? ''}`).join('|')}`;
         return (
           <React.Fragment key={`cluster-${cluster.clusterStart.toISOString()}-${cIdx}`}>
             {todoEls}
             {pauseEl}
             {nowEl}
             <BlockSeg {...segProps} cluster height={proportional ? Math.max(blockH, clusterH + 2 * SEG_PAD_PX) : clusterH}>
-              {placed.map(({ event: ev, desiredTop, height, laneIdx }) => (
-                <TimelineEventItem
-                  key={ev.id} ev={ev} now={now} isToday={isToday} isEven={(eventCounter++) % 2 === 0} nextUpcomingId={nextUpcomingId}
-                  theme={theme} isExpanded={expandedEventId === ev.id} onToggleExpand={() => setExpandedEventId(p => p === ev.id ? null : ev.id)}
-                  onCloseOptions={() => setExpandedEventId(null)}
-                  isExternal={isFromOtherWorkspace(ev, activeSafes ?? [])}
-                  onHideExternal={() => hideExternalEvent(baseEventId(ev.id))}
-                  onDeleteEvent={onDeleteEvent} onEditEvent={onEditEvent} onTaskComplete={onTaskComplete} isParallel proportional={proportional}
-                  style={{
-                    position: 'absolute',
-                    top: desiredTop,
-                    left: `${columns.get(ev.id)?.left ?? 0}%`,
-                    width: `calc(${100 - (columns.get(ev.id)?.left ?? 0)}% - 4px)`,
-                    minHeight: height,
-                    zIndex: columns.get(ev.id)?.z ?? 1,
-                  }}
-                />
-              ))}
+              <DayClusterBox depKey={clusterDepKey}>
+                {placed.map(({ event: ev, desiredTop, height }) => {
+                  const isExp = expandedEventId === ev.id;
+                  return (
+                    <TimelineEventItem
+                      key={ev.id} ev={ev} now={now} isToday={isToday} isEven={(eventCounter++) % 2 === 0} nextUpcomingId={nextUpcomingId}
+                      theme={theme} isExpanded={isExp} onToggleExpand={() => setExpandedEventId(p => p === ev.id ? null : ev.id)}
+                      onCloseOptions={() => setExpandedEventId(null)}
+                      isExternal={isFromOtherWorkspace(ev, activeSafes ?? [])}
+                      onHideExternal={() => hideExternalEvent(baseEventId(ev.id))}
+                      onDeleteEvent={onDeleteEvent} onEditEvent={onEditEvent} onTaskComplete={onTaskComplete} isParallel hasClusterFocus={hasClusterFocus} proportional={proportional}
+                      style={{
+                        position: 'absolute',
+                        top: desiredTop,
+                        left: `${columns.get(ev.id)?.left ?? 0}%`,
+                        width: `calc(${100 - (columns.get(ev.id)?.left ?? 0)}% - 4px)`,
+                        height,
+                        minHeight: height,
+                        zIndex: isExp ? 45 : (columns.get(ev.id)?.z ?? 1),
+                      }}
+                    />
+                  );
+                })}
+              </DayClusterBox>
             </BlockSeg>
           </React.Fragment>
         );
@@ -463,6 +466,20 @@ export const DbTimelineDay = React.memo(function DbTimelineDay({
       {timedTodos
         .filter(t => todoSlot(t.start) === clusters.length)
         .map(t => <TimedTodoRow key={`tt-${t.id}`} ev={t} onTaskComplete={onTaskComplete} />)}
+      {expandedEv && (
+        <DayThumbActionBar
+          title={expandedEv.title}
+          timeLabel={expandedTimeLabel}
+          isExternal={isFromOtherWorkspace(expandedEv, activeSafes ?? [])}
+          onEdit={() => {
+            if (onEditEvent) onEditEvent(expandedEv);
+            else window.dispatchEvent(new CustomEvent('mobile_edit_event', { detail: { id: expandedEv.id } }));
+          }}
+          onHideExternal={() => hideExternalEvent(baseEventId(expandedEv.id))}
+          onDelete={onDeleteEvent ? () => onDeleteEvent(expandedEv.id) : undefined}
+          onClose={() => setExpandedEventId(null)}
+        />
+      )}
     </div>
   );
 });
