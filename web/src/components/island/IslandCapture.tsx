@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import NoteIcon from '@/components/Icons/NoteIcon';
 import { Calendar, FileText, SquareCheck } from 'lucide-react';
 import { useDataStore } from '@/store/useDataStore';
@@ -113,61 +114,85 @@ export default function IslandCapture({ model, text }: { model: IslandModel; tex
                 aria-label={text.tr('quickCapture')}
                 className="mt-2.5 block w-full resize-none rounded-xl bg-t2-sub px-3 py-2.5 text-[13.5px] leading-[1.35] text-t2-ink shadow-[inset_0_0_0_1px_var(--t2-line)] outline-none placeholder:text-t2-ink-3 hover:shadow-[inset_0_0_0_1px_var(--t2-ink-3)] focus:shadow-[inset_0_0_0_1px_var(--t2-ink-3)]"
             />
-            {searching && (
-                <div className="mt-2.5" role="listbox" aria-label={text.tr('searchResults')}>
-                    {results.length === 0 && <div className="px-1 pb-1 text-[12px] text-t2-ink-3">{text.tr('searchNone')}</div>}
-                    {results.map((r, i) => {
-                        const Icon = RESULT_ICON[r.kind];
-                        return (
+            <AnimatePresence initial={false}>
+                {searching && (
+                    <motion.div
+                        key="island-search-results"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.18, ease: 'easeOut' }}
+                        className="overflow-hidden"
+                    >
+                        <div className="mt-2.5" role="listbox" aria-label={text.tr('searchResults')}>
+                            {results.length === 0 && <div className="px-1 pb-1 text-[12px] text-t2-ink-3">{text.tr('searchNone')}</div>}
+                            {results.map((r, i) => {
+                                const Icon = RESULT_ICON[r.kind];
+                                return (
+                                    <button
+                                        key={`${r.kind}-${r.id}`}
+                                        type="button"
+                                        role="option"
+                                        aria-selected={i === sel}
+                                        onClick={() => { setSel(i); openResult(r); }}
+                                        className={`flex w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-left text-[13px] text-t2-ink transition-colors ${i === sel ? 'bg-t2-hover' : ''}`}
+                                    >
+                                        <Icon size={14} strokeWidth={1.8} className="shrink-0 text-t2-ink-3" />
+                                        <span className="min-w-0 flex-1 truncate">{r.title || text.tr(r.kind === 'event' ? 'kindEvent' : r.kind === 'note' ? 'kindNote' : 'kindTodo')}</span>
+                                    </button>
+                                );
+                            })}
                             <button
-                                key={`${r.kind}-${r.id}`}
                                 type="button"
                                 role="option"
-                                aria-selected={i === sel}
-                                onClick={() => { setSel(i); openResult(r); }}
-                                className={`flex w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-left text-[13px] text-t2-ink ${i === sel ? 'bg-t2-hover' : ''}`}
+                                aria-selected={createRowActive}
+                                onClick={() => void capture.confirm()}
+                                className={`mt-0.5 flex w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-left text-[12.5px] text-t2-ink-2 transition-colors ${createRowActive ? 'bg-t2-hover' : ''}`}
                             >
-                                <Icon size={14} strokeWidth={1.8} className="shrink-0 text-t2-ink-3" />
-                                <span className="min-w-0 flex-1 truncate">{r.title || text.tr(r.kind === 'event' ? 'kindEvent' : r.kind === 'note' ? 'kindNote' : 'kindTodo')}</span>
+                                <span className="min-w-0 flex-1 truncate">{text.tr('createRow', { title: capture.text.trim() })}</span>
                             </button>
-                        );
-                    })}
-                    <button
-                        type="button"
-                        role="option"
-                        aria-selected={createRowActive}
-                        onClick={() => void capture.confirm()}
-                        className={`mt-0.5 flex w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-left text-[12.5px] text-t2-ink-2 ${createRowActive ? 'bg-t2-hover' : ''}`}
-                    >
-                        <span className="min-w-0 flex-1 truncate">{text.tr('createRow', { title: capture.text.trim() })}</span>
-                    </button>
-                </div>
-            )}
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
             <div className="mt-2.5 flex gap-1.5" role="radiogroup" aria-label={text.tr('captureWhat')}>
                 {KINDS.map(({ kind, labelKey, Icon }) => {
                     const active = capture.kind === kind;
                     return (
-                        <button
+                        <motion.button
                             key={kind}
+                            layout
+                            transition={{ type: 'spring', stiffness: 500, damping: 35 }}
                             type="button"
                             role="radio"
                             aria-checked={active}
                             aria-label={text.tr(labelKey)}
                             onClick={() => capture.setKind(kind)}
-                            className={`group relative flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-[10px] px-2 text-[12.5px] font-semibold ${
+                            className={`group relative flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-[10px] px-2 text-[12.5px] font-semibold transition-colors active:scale-95 ${
                                 active
                                     ? 'bg-t2-accent text-t2-accent-ink'
                                     : 'text-t2-ink-2 shadow-[inset_0_0_0_1px_var(--t2-line)] hover:bg-t2-hover hover:text-t2-ink'
                             }`}
                         >
-                            <Icon size={16} strokeWidth={1.8} />
-                            {active && text.tr(labelKey)}
+                            <motion.span layout="position" className="inline-flex shrink-0">
+                                <Icon size={16} strokeWidth={1.8} />
+                            </motion.span>
+                            {active && (
+                                <motion.span
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    transition={{ duration: 0.12 }}
+                                    className="whitespace-nowrap"
+                                >
+                                    {text.tr(labelKey)}
+                                </motion.span>
+                            )}
                             {!active && (
                                 <span className="pointer-events-none absolute bottom-[calc(100%+7px)] left-1/2 -translate-x-1/2 translate-y-[3px] whitespace-nowrap rounded-[7px] bg-t2-ink px-2 py-[3px] text-[11.5px] font-medium text-t2-bg opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:transition-none">
                                     {text.tr(labelKey)}
                                 </span>
                             )}
-                        </button>
+                        </motion.button>
                     );
                 })}
             </div>
@@ -186,7 +211,7 @@ export default function IslandCapture({ model, text }: { model: IslandModel; tex
                     type="button"
                     disabled={!canCreate}
                     onClick={() => void capture.confirm()}
-                    className="flex-1 whitespace-nowrap rounded-[10px] bg-t2-accent px-2.5 py-2 text-[13px] font-semibold text-t2-accent-ink hover:opacity-90 disabled:opacity-40"
+                    className="flex-1 whitespace-nowrap rounded-[10px] bg-t2-accent px-2.5 py-2 text-[13px] font-semibold text-t2-accent-ink transition-colors hover:opacity-90 active:scale-95 disabled:opacity-40"
                 >
                     {text.tr('create')}
                 </button>
@@ -195,7 +220,7 @@ export default function IslandCapture({ model, text }: { model: IslandModel; tex
                         type="button"
                         disabled={!canCreate}
                         onClick={capture.edit}
-                        className="flex-1 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-[13px] font-semibold text-t2-ink shadow-[inset_0_0_0_1px_var(--t2-line)] hover:bg-t2-hover disabled:opacity-40"
+                        className="flex-1 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-[13px] font-semibold text-t2-ink shadow-[inset_0_0_0_1px_var(--t2-line)] transition-colors hover:bg-t2-hover active:scale-95 disabled:opacity-40"
                     >
                         {text.tr('edit')}
                     </button>

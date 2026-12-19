@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Sparkles, ChevronDown, ChevronUp, X, Database } from "lucide-react";
 import type { AIReport, AIReportItem, AIReportSection, AIReportSource } from "@/store/useAIStore";
 
@@ -281,12 +282,12 @@ export function MorningBriefingWidget({ report, onDismiss, onOpenNote, onOpenVie
                     </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2 text-t2-ink-3">
-                    {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                    <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`} />
                     <button
                         type="button"
                         disabled={busy}
                         onClick={handleDismiss}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-t2-ink-3 hover:bg-t2-sub hover:text-t2-ink disabled:opacity-50"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-t2-ink-3 transition-colors hover:bg-t2-sub hover:text-t2-ink disabled:opacity-50"
                         aria-label="Bericht verwerfen"
                     >
                         <X className="h-4 w-4" />
@@ -294,61 +295,71 @@ export function MorningBriefingWidget({ report, onDismiss, onOpenNote, onOpenVie
                 </div>
             </div>
 
-            {expanded && (
-                <div className="px-7 pb-6 pt-2">
-                    {paragraphs.length > 0 && (
-                        <div className="space-y-4 text-[14.5px] leading-[1.75] text-t2-ink-2">
-                            {paragraphs.map((p, i) => (
-                                <p key={i}>{renderRichProse(p, onOpenNote, onOpenView)}</p>
-                            ))}
-                        </div>
-                    )}
-
-                    {otherSections.map((sec, idx) => (
-                        <div key={`o-${sec.title}-${idx}`} className="mt-6 border-t border-t2-line-soft pt-5">
-                            <SectionRenderer sec={sec} onOpenNote={onOpenNote} onOpenView={onOpenView} />
-                        </div>
-                    ))}
-
-                    {triageSections.length > 0 && (
-                        <div className="mt-6 grid grid-cols-1 gap-7 border-t border-t2-line-soft pt-5 min-[680px]:grid-cols-2">
-                            {triageSections.map((sec, idx) => (
-                                <SectionRenderer key={`t-${sec.title}-${idx}`} sec={sec} onOpenNote={onOpenNote} onOpenView={onOpenView} />
-                            ))}
-                        </div>
-                    )}
-
-                    {sources.length > 0 && (
-                        <div className="mt-6 border-t border-t2-line-soft pt-4">
-                            <button
-                                type="button"
-                                onClick={() => setSourcesOpen((v) => !v)}
-                                className="flex w-full cursor-pointer items-center justify-between py-1 text-[12px] font-medium text-t2-ink-3 hover:text-t2-ink"
-                            >
-                                <span className="inline-flex items-center gap-1.5">
-                                    <Database className="h-3.5 w-3.5" />
-                                    Quellen dieser Analyse ({sources.length})
-                                </span>
-                                {sourcesOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                            </button>
-                            {sourcesOpen && (
-                                <ul className="mt-3 flex flex-wrap gap-2">
-                                    {sources.map((src, i) => (
-                                        <li
-                                            key={`${src.label}-${i}`}
-                                            className="inline-flex items-center gap-1.5 rounded-lg bg-t2-sub px-2.5 py-1 text-[12px] text-t2-ink-3"
-                                        >
-                                            <span className="font-medium text-t2-ink">{src.label}</span>
-                                            {src.count !== undefined && <span>({src.count})</span>}
-                                            {src.detail && <span>· {src.detail}</span>}
-                                        </li>
+            <AnimatePresence initial={false}>
+                {expanded && (
+                    <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.25, ease: "easeInOut" }}
+                        className="overflow-hidden"
+                    >
+                        <div className="px-7 pb-6 pt-2">
+                            {paragraphs.length > 0 && (
+                                <div className="space-y-4 text-[14.5px] leading-[1.75] text-t2-ink-2">
+                                    {paragraphs.map((p, i) => (
+                                        <p key={i}>{renderRichProse(p, onOpenNote, onOpenView)}</p>
                                     ))}
-                                </ul>
+                                </div>
+                            )}
+
+                            {otherSections.map((sec, idx) => (
+                                <div key={`o-${sec.title}-${idx}`} className="mt-6 border-t border-t2-line-soft pt-5">
+                                    <SectionRenderer sec={sec} onOpenNote={onOpenNote} onOpenView={onOpenView} />
+                                </div>
+                            ))}
+
+                            {triageSections.length > 0 && (
+                                <div className="mt-6 grid grid-cols-1 gap-7 border-t border-t2-line-soft pt-5 min-[680px]:grid-cols-2">
+                                    {triageSections.map((sec, idx) => (
+                                        <SectionRenderer key={`t-${sec.title}-${idx}`} sec={sec} onOpenNote={onOpenNote} onOpenView={onOpenView} />
+                                    ))}
+                                </div>
+                            )}
+
+                            {sources.length > 0 && (
+                                <div className="mt-6 border-t border-t2-line-soft pt-4">
+                                    <button
+                                        type="button"
+                                        onClick={() => setSourcesOpen((v) => !v)}
+                                        className="flex w-full cursor-pointer items-center justify-between py-1 text-[12px] font-medium text-t2-ink-3 hover:text-t2-ink"
+                                    >
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <Database className="h-3.5 w-3.5" />
+                                            Quellen dieser Analyse ({sources.length})
+                                        </span>
+                                        {sourcesOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                                    </button>
+                                    {sourcesOpen && (
+                                        <ul className="mt-3 flex flex-wrap gap-2">
+                                            {sources.map((src, i) => (
+                                                <li
+                                                    key={`${src.label}-${i}`}
+                                                    className="inline-flex items-center gap-1.5 rounded-lg bg-t2-sub px-2.5 py-1 text-[12px] text-t2-ink-3"
+                                                >
+                                                    <span className="font-medium text-t2-ink">{src.label}</span>
+                                                    {src.count !== undefined && <span>({src.count})</span>}
+                                                    {src.detail && <span>· {src.detail}</span>}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </div>
                             )}
                         </div>
-                    )}
-                </div>
-            )}
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </section>
     );
 }

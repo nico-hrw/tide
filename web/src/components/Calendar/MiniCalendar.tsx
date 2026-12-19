@@ -3,6 +3,7 @@ import React, { useState, useRef } from 'react';
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek, isSameMonth, isToday, isSameDay } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { useDataStore, useWeekStartsOn } from '@/store/useDataStore';
 import { rotateWeekdayLabels } from '@/lib/calendarWeeks';
 
@@ -16,6 +17,7 @@ export interface MiniCalendarProps {
 
 export default function MiniCalendar({ selectedDate, onSelect, onMonthChange, events, hideVisibleRangeHighlight }: MiniCalendarProps) {
     const [currentDateInternal, setCurrentDateInternal] = useState(new Date());
+    const [dir, setDir] = useState<-1 | 1>(1);
     const touchStartX = useRef<number | null>(null);
     const touchGridX = useRef<number | null>(null);
     const touchGridY = useRef<number | null>(null);
@@ -34,19 +36,23 @@ export default function MiniCalendar({ selectedDate, onSelect, onMonthChange, ev
 
     React.useEffect(() => {
         if (selectedDate && !isSameMonth(selectedDate, currentDateInternal)) {
+            setDir(selectedDate.getTime() >= currentDateInternal.getTime() ? 1 : -1);
             setCurrentDateInternal(selectedDate);
         }
     }, [selectedDate]);
 
     const displayDate = currentDateInternal;
+    const monthKey = format(displayDate, "yyyy-MM");
 
     const nextMonth = () => {
         const next = addMonths(displayDate, 1);
+        setDir(1);
         setCurrentDateInternal(next);
         onMonthChange?.(next);
     };
     const prevMonth = () => {
         const prev = subMonths(displayDate, 1);
+        setDir(-1);
         setCurrentDateInternal(prev);
         onMonthChange?.(prev);
     };
@@ -63,7 +69,7 @@ export default function MiniCalendar({ selectedDate, onSelect, onMonthChange, ev
 
     return (
         <div
-            className="p-3 py-2 bg-transparent select-none cursor-pointer"
+            className="p-3 py-2 bg-transparent select-none cursor-pointer overflow-hidden"
             onClick={() => onSelect?.(new Date())}
             title="Zu Heute"
         >
@@ -117,7 +123,11 @@ export default function MiniCalendar({ selectedDate, onSelect, onMonthChange, ev
                 ))}
             </div>
 
-            <div
+            <motion.div
+                key={monthKey}
+                initial={{ opacity: 0, x: dir * 14 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
                 className="grid grid-cols-7 gap-0.5 text-center"
                 onTouchStart={(e) => {
                     touchGridX.current = e.touches[0].clientX;
@@ -182,8 +192,11 @@ export default function MiniCalendar({ selectedDate, onSelect, onMonthChange, ev
                     }
 
                     return (
-                        <div
+                        <motion.div
                             key={day.toISOString()}
+                            initial={false}
+                            animate={isSelectedDay ? { scale: [0.85, 1.05, 1] } : { scale: 1 }}
+                            transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
                             onClick={(e) => { e.stopPropagation(); onSelect?.(day); }}
                             className={className}
                         >
@@ -205,10 +218,10 @@ export default function MiniCalendar({ selectedDate, onSelect, onMonthChange, ev
                                     ))}
                                 </div>
                             )}
-                        </div>
+                        </motion.div>
                     );
                 })}
-            </div>
+            </motion.div>
         </div>
     );
 }

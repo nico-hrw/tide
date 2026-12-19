@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
     Archive, ArrowLeft, ChevronDown, FileText, Filter, Folder, FolderPlus, Inbox, ListFilter, Loader2, Mail,
     MoreHorizontal, Paperclip, Pencil, Plus, RefreshCw, Rss, Search, Send, ShieldAlert, SlidersHorizontal, Star, Trash2, Workflow,
@@ -102,7 +103,13 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
     return (
         <div className="flex h-full w-full flex-col overflow-hidden bg-t2-sub text-t2-ink">
             {showReader ? (
-                <>
+                <motion.div
+                    key="mobile-mail-reader"
+                    initial={{ x: 24, opacity: 0 }}
+                    animate={{ x: 0, opacity: 1 }}
+                    transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+                    className="flex h-full w-full min-h-0 flex-col"
+                >
                     <header
                         className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-t2-line-soft bg-t2-surface px-2 pb-1.5"
                         style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 6px)' }}
@@ -206,7 +213,7 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
                             />
                         )}
                     </div>
-                </>
+                </motion.div>
             ) : (
                 <>
                     <header
@@ -378,14 +385,30 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
                 </>
             )}
 
-            {sheetOpen && (
-                <div className="fixed inset-0 z-[90] flex flex-col justify-end">
-                    <div className="absolute inset-0 bg-[color-mix(in_srgb,var(--t2-ink)_35%,transparent)]" onClick={() => setSheetOpen(false)} aria-hidden="true" />
-                    <div
+            <AnimatePresence>
+                {sheetOpen && (
+                    <motion.div
+                        key="mail-sheet-backdrop"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.18 }}
+                        className="fixed inset-0 z-[90] bg-[color-mix(in_srgb,var(--t2-ink)_35%,transparent)]"
+                        onClick={() => setSheetOpen(false)}
+                        aria-hidden="true"
+                    />
+                )}
+                {sheetOpen && (
+                    <motion.div
+                        key="mail-sheet-drawer"
                         role="dialog"
                         aria-modal="true"
                         aria-label="Postfächer, Ordner, Filter und Regeln"
-                        className="relative z-[95] flex max-h-[82dvh] flex-col rounded-t-[24px] border-t border-t2-line bg-t2-surface px-3.5 pt-2"
+                        initial={{ y: '100%' }}
+                        animate={{ y: 0 }}
+                        exit={{ y: '100%' }}
+                        transition={{ type: 'spring', stiffness: 400, damping: 38 }}
+                        className="fixed inset-x-0 bottom-0 z-[95] flex max-h-[82dvh] flex-col rounded-t-[24px] border-t border-t2-line bg-t2-surface px-3.5 pt-2"
                         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 18px)' }}
                     >
                         <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-t2-line" aria-hidden="true" />
@@ -598,9 +621,9 @@ export default function MobileMailView({ isActive, onBack }: MobileMailViewProps
                                 </div>
                             )}
                         </div>
-                    </div>
-                </div>
-            )}
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
             <MailAccountModal open={m.accountModalOpen} account={m.editingAccount} onClose={() => m.setAccountModalOpen(false)} onSaved={() => { void m.loadMeta(); void m.loadMessages(); }} />
             <MailFilterModal open={m.filterModalOpen} filter={m.editingFilter} accounts={m.accounts} onClose={() => m.setFilterModalOpen(false)} onSaved={() => { void m.loadMeta(); void m.loadMessages(); }} />

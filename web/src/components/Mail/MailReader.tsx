@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Archive, Eye, FolderInput, Image as ImageIcon, ListFilter, ImageOff, Loader2, Mail as MailIcon, MailOpen, Paperclip, ShieldAlert, Star, Trash2 } from 'lucide-react';
 import { getSafeColor } from '@/lib/designTokens';
 import type { MailFolderInfo, MailMessageDetail, MailRule } from '@/lib/mailApi';
@@ -62,16 +63,16 @@ function MailHtmlFrame({ html, allowImages, title }: { html: string; allowImages
     );
 }
 
-function IconButton({ label, onClick, active, danger, children }: { label: string; onClick: () => void; active?: boolean; danger?: boolean; children: React.ReactNode }) {
+function IconButton({ label, onClick, active, danger, className = '', children }: { label: string; onClick: () => void; active?: boolean; danger?: boolean; className?: string; children: React.ReactNode }) {
     return (
         <button
             type="button"
             title={label}
             aria-label={label}
             onClick={onClick}
-            className={`rounded-lg p-2 transition-colors cursor-pointer ${
+            className={`rounded-lg p-2 transition-[color,background-color,transform] duration-150 cursor-pointer ${
                 danger ? 'text-t2-ink-2 hover:bg-red-500/10 hover:text-red-500' : active ? 'text-amber-500 hover:bg-t2-hover' : 'text-t2-ink-2 hover:bg-t2-hover hover:text-t2-ink'
-            }`}
+            } ${className}`}
         >
             {children}
         </button>
@@ -94,11 +95,14 @@ export default function MailReader({ message: m, loadImagesByDefault, folders, b
         return (
             <article className="relative flex h-full min-h-0 flex-col bg-white dark:bg-t2-surface">
                 <div className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-[92px] pt-3">
-                    {busy && (
-                        <div className="absolute inset-0 z-10 grid place-items-center bg-t2-sub/60">
-                            <Loader2 className="animate-spin text-t2-ink-3" size={20} />
-                        </div>
-                    )}
+                    <div
+                        aria-hidden={!busy}
+                        className={`absolute inset-0 z-10 grid place-items-center bg-t2-sub/60 transition-opacity duration-150 ${
+                            busy ? 'opacity-100' : 'pointer-events-none opacity-0'
+                        }`}
+                    >
+                        {busy && <Loader2 className="animate-spin text-t2-ink-3" size={20} />}
+                    </div>
 
                     <header className="border-b border-t2-line-soft pb-2.5 mb-2.5 px-1">
                         <h1 className="text-[18px] font-medium leading-snug tracking-[-0.01em] text-t2-ink mb-2">
@@ -123,16 +127,26 @@ export default function MailReader({ message: m, loadImagesByDefault, folders, b
                             </button>
                         </div>
 
-                        {detailsOpen && (
-                            <div className="mt-2 grid grid-cols-[48px_1fr] gap-x-2.5 gap-y-1 rounded-xl bg-t2-sub px-2.5 py-2 text-[11.5px] leading-snug">
-                                <span className="font-semibold text-t2-ink-3">Von</span>
-                                <span className="break-words text-t2-ink">{m.from_name ? `${m.from_name} <${m.from_address}>` : m.from_address}</span>
-                                <span className="font-semibold text-t2-ink-3">An</span>
-                                <span className="break-words text-t2-ink">{m.to_addresses.length ? m.to_addresses.join(', ') : 'mich'}</span>
-                                <span className="font-semibold text-t2-ink-3">Datum</span>
-                                <span className="break-words text-t2-ink">{formatFullDate(m.received_at)}</span>
-                            </div>
-                        )}
+                        <AnimatePresence initial={false}>
+                            {detailsOpen && (
+                                <motion.div
+                                    initial={{ height: 0, opacity: 0 }}
+                                    animate={{ height: 'auto', opacity: 1 }}
+                                    exit={{ height: 0, opacity: 0 }}
+                                    transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+                                    className="overflow-hidden"
+                                >
+                                    <div className="mt-2 grid grid-cols-[48px_1fr] gap-x-2.5 gap-y-1 rounded-xl bg-t2-sub px-2.5 py-2 text-[11.5px] leading-snug">
+                                        <span className="font-semibold text-t2-ink-3">Von</span>
+                                        <span className="break-words text-t2-ink">{m.from_name ? `${m.from_name} <${m.from_address}>` : m.from_address}</span>
+                                        <span className="font-semibold text-t2-ink-3">An</span>
+                                        <span className="break-words text-t2-ink">{m.to_addresses.length ? m.to_addresses.join(', ') : 'mich'}</span>
+                                        <span className="font-semibold text-t2-ink-3">Datum</span>
+                                        <span className="break-words text-t2-ink">{formatFullDate(m.received_at)}</span>
+                                    </div>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
                     </header>
 
                     <div className="bg-white">
@@ -159,21 +173,23 @@ export default function MailReader({ message: m, loadImagesByDefault, folders, b
                 >
                     <div className="pointer-events-auto relative flex h-[62px] flex-1 min-w-0 items-center justify-around rounded-[24px] border border-t2-line bg-t2-bg px-2 shadow-[0_6px_18px_-10px_rgba(0,0,0,0.25)]">
                         {moveOpen && (
-                            <div role="menu" className="absolute bottom-[calc(100%+8px)] left-1/2 z-40 max-h-60 w-56 -translate-x-1/2 overflow-y-auto rounded-2xl border border-t2-line bg-t2-surface p-1.5 shadow-[var(--shadow-float)]">
-                                {targets.length === 0 ? (
-                                    <div className="px-3 py-2 text-xs text-t2-ink-3">Keine weiteren Ordner</div>
-                                ) : targets.map((f) => (
-                                    <button
-                                        key={f.name}
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => { setMoveOpen(false); onMove(f.name); }}
-                                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs text-t2-ink hover:bg-t2-hover cursor-pointer"
-                                    >
-                                        <Archive size={14} className="text-t2-ink-3" />
-                                        <span className="truncate">{f.name}</span>
-                                    </button>
-                                ))}
+                            <div className="absolute bottom-[calc(100%+8px)] left-1/2 z-40 w-56 -translate-x-1/2">
+                                <div role="menu" className="max-h-60 w-full overflow-y-auto rounded-2xl border border-t2-line bg-t2-surface p-1.5 shadow-[var(--shadow-float)] origin-bottom animate-in fade-in zoom-in-95 duration-150">
+                                    {targets.length === 0 ? (
+                                        <div className="px-3 py-2 text-xs text-t2-ink-3">Keine weiteren Ordner</div>
+                                    ) : targets.map((f) => (
+                                        <button
+                                            key={f.name}
+                                            type="button"
+                                            role="menuitem"
+                                            onClick={() => { setMoveOpen(false); onMove(f.name); }}
+                                            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs text-t2-ink hover:bg-t2-hover cursor-pointer"
+                                        >
+                                            <Archive size={14} className="text-t2-ink-3" />
+                                            <span className="truncate">{f.name}</span>
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
                         )}
 
@@ -194,7 +210,7 @@ export default function MailReader({ message: m, loadImagesByDefault, folders, b
                             title={m.is_starred ? 'Markierung entfernen' : 'Markieren'}
                             aria-label={m.is_starred ? 'Markierung entfernen' : 'Markieren'}
                             onClick={onToggleStar}
-                            className={`flex h-11 w-11 items-center justify-center rounded-2xl transition-transform active:scale-95 cursor-pointer ${
+                            className={`flex h-11 w-11 items-center justify-center rounded-2xl transition-transform active:scale-125 cursor-pointer ${
                                 m.is_starred ? 'text-amber-500' : 'text-t2-ink-3 hover:text-amber-500'
                             }`}
                         >
@@ -253,7 +269,7 @@ export default function MailReader({ message: m, loadImagesByDefault, folders, b
                         <IconButton label={m.is_read ? 'Als ungelesen markieren' : 'Als gelesen markieren'} onClick={onToggleRead}>
                             {m.is_read ? <MailIcon size={16} /> : <MailOpen size={16} />}
                         </IconButton>
-                        <IconButton label={m.is_starred ? 'Markierung entfernen' : 'Markieren'} onClick={onToggleStar} active={m.is_starred}>
+                        <IconButton label={m.is_starred ? 'Markierung entfernen' : 'Markieren'} onClick={onToggleStar} active={m.is_starred} className="active:scale-125">
                             <Star size={16} className={m.is_starred ? 'fill-amber-400' : ''} />
                         </IconButton>
                         <IconButton label="In den Spam-Ordner verschieben" onClick={() => onMove('@spam')}><ShieldAlert size={16} /></IconButton>
@@ -263,7 +279,7 @@ export default function MailReader({ message: m, loadImagesByDefault, folders, b
                         )}
                         <IconButton label="Löschen" onClick={onDelete} danger><Trash2 size={16} /></IconButton>
                         {rulesOpen && onApplyRule && (
-                            <div role="menu" className="absolute right-0 top-full z-20 mt-1 max-h-64 w-60 overflow-y-auto rounded-xl border border-t2-line bg-t2-surface p-1 shadow-lg">
+                            <div role="menu" className="absolute right-0 top-full z-20 mt-1 max-h-64 w-60 overflow-y-auto rounded-xl border border-t2-line bg-t2-surface p-1 shadow-lg origin-top-right animate-in fade-in zoom-in-95 duration-150">
                                 {applicable.length === 0 ? (
                                     <div className="px-3 py-2 text-xs text-t2-ink-3">Keine Regel für dieses Postfach</div>
                                 ) : applicable.map((r) => (
@@ -274,7 +290,7 @@ export default function MailReader({ message: m, loadImagesByDefault, folders, b
                             </div>
                         )}
                         {moveOpen && (
-                            <div role="menu" className="absolute right-0 top-full z-20 mt-1 max-h-64 w-56 overflow-y-auto rounded-xl border border-t2-line bg-t2-surface p-1 shadow-lg">
+                            <div role="menu" className="absolute right-0 top-full z-20 mt-1 max-h-64 w-56 overflow-y-auto rounded-xl border border-t2-line bg-t2-surface p-1 shadow-lg origin-top-right animate-in fade-in zoom-in-95 duration-150">
                                 {targets.length === 0 ? (
                                     <div className="px-3 py-2 text-xs text-t2-ink-3">Keine weiteren Ordner</div>
                                 ) : targets.map((f) => (
@@ -317,7 +333,14 @@ export default function MailReader({ message: m, loadImagesByDefault, folders, b
             </header>
 
             <div className="relative min-h-0 flex-1 overflow-y-auto bg-white md:bg-transparent px-0 py-0 md:px-8 md:py-6">
-                {busy && <div className="absolute inset-0 z-10 grid place-items-center bg-t2-sub/60"><Loader2 className="animate-spin text-t2-ink-3" size={20} /></div>}
+                <div
+                    aria-hidden={!busy}
+                    className={`absolute inset-0 z-10 grid place-items-center bg-t2-sub/60 transition-opacity duration-150 ${
+                        busy ? 'opacity-100' : 'pointer-events-none opacity-0'
+                    }`}
+                >
+                    {busy && <Loader2 className="animate-spin text-t2-ink-3" size={20} />}
+                </div>
                 <div className="mx-auto max-w-3xl">
                     {m.body_html && remote && !allowImages && (
                         <div role="status" className="mx-3 mt-3 mb-2 md:mx-0 md:mt-0 md:mb-3 flex items-center gap-3 rounded-xl border border-t2-line bg-t2-surface px-4 py-2.5 text-xs text-t2-ink-2">

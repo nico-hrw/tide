@@ -46,9 +46,9 @@ export function RecoveryKeyStep({ secret, email, onDone }: RecoveryKeyStepProps)
                     type="button"
                     disabled={!confirmed}
                     onClick={onDone}
-                    className="text-lg font-medium tracking-wide text-t2-ink hover:text-t2-ink-2 transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                    className="group text-lg font-medium tracking-wide text-t2-ink hover:text-t2-ink-2 transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                 >
-                    Weiter zur Anmeldung →
+                    Weiter zur Anmeldung <span className="inline-block group-hover:translate-x-1 transition-transform">→</span>
                 </button>
                 {!skipArmed && (
                     <button
@@ -62,7 +62,7 @@ export function RecoveryKeyStep({ secret, email, onDone }: RecoveryKeyStepProps)
             </div>
 
             {skipArmed && (
-                <div role="alert" className="mt-6 max-w-md rounded-card bg-t2-sub ring-1 ring-t2-line p-4 text-sm">
+                <div role="alert" className="mt-6 max-w-md rounded-card bg-t2-sub ring-1 ring-t2-line p-4 text-sm animate-in fade-in slide-in-from-top-2 duration-150">
                     <p className="font-medium text-t2-late mb-3">
                         Ohne Schlüssel sind deine Daten bei vergessenem PIN unwiederbringlich verloren.
                     </p>

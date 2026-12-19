@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { format, isToday, isBefore, startOfDay } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { TaskItem } from '@/store/useDataStore';
@@ -123,30 +124,51 @@ export const TodoCard: React.FC<TodoCardProps> = ({
             <span className="shrink-0 rounded-full bg-t2-late px-2 py-0.5 text-[11px] font-bold text-white">Überfällig</span>
           )}
         </div>
-        {canReschedule && rescheduleOpen && onReschedule && (
-          <div
-            className="mt-2.5"
-            onKeyDownCapture={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onToggleReschedule?.(task.id); } }}
-          >
-            <TodoRescheduleBar task={task} onReschedule={onReschedule} onDone={() => onToggleReschedule?.(task.id)} />
-          </div>
-        )}
+        <AnimatePresence initial={false}>
+          {canReschedule && rescheduleOpen && onReschedule && (
+            <motion.div
+              key="reschedule-bar"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="overflow-hidden"
+            >
+              <div
+                className="mt-2.5"
+                onKeyDownCapture={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onToggleReschedule?.(task.id); } }}
+              >
+                <TodoRescheduleBar task={task} onReschedule={onReschedule} onDone={() => onToggleReschedule?.(task.id)} />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         {subs.length > 0 && (
           <div className="mt-2.5 flex flex-col gap-[7px]">
-            {shown.map((s) => {
-              const gone = leaving.has(s.id) || s.isCompleted;
-              return (
-                <div
-                  key={s.id}
-                  className={`flex items-center gap-[9px] text-[13px] transition-all duration-300 ${dark ? 'text-white/70' : 'text-t2-ink-2'} ${
-                    gone ? 'opacity-35 line-through translate-x-1.5' : ''
-                  }`}
-                >
-                  <TodoCheckbox checked={gone} size={15} onDark={dark} label={`${s.title} abhaken`} onClick={(e) => tickSub(e, s)} />
-                  <span className="truncate">{s.title}</span>
-                </div>
-              );
-            })}
+            <AnimatePresence initial={false}>
+              {shown.map((s) => {
+                const gone = leaving.has(s.id) || s.isCompleted;
+                return (
+                  <motion.div
+                    key={s.id}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="overflow-hidden"
+                  >
+                    <div
+                      className={`flex items-center gap-[9px] text-[13px] transition-all duration-300 ${dark ? 'text-white/70' : 'text-t2-ink-2'} ${
+                        gone ? 'opacity-35 line-through translate-x-1.5' : ''
+                      }`}
+                    >
+                      <TodoCheckbox checked={gone} size={15} onDark={dark} label={`${s.title} abhaken`} onClick={(e) => tickSub(e, s)} />
+                      <span className="truncate">{s.title}</span>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
             {!isExpanded && hiddenCount > 0 && <div className={`text-xs pl-6 ${muted}`}>+ {hiddenCount} weitere</div>}
             {openCount === 0 && !isExpanded && <div className={`text-xs pl-6 ${muted}`}>Alle Untertodos erledigt</div>}
           </div>

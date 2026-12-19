@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import { cx } from './cx';
 
@@ -55,6 +56,7 @@ export interface SegmentedProps<T extends string> {
 }
 
 export function Segmented<T extends string>({ value, options, onChange, label, full }: SegmentedProps<T>) {
+    const groupId = useId();
     return (
         <div
             role="radiogroup"
@@ -71,13 +73,23 @@ export function Segmented<T extends string>({ value, options, onChange, label, f
                         aria-checked={active}
                         onClick={() => onChange(o.value)}
                         className={cx(
-                            'flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 py-1 text-[13px] transition-colors',
+                            'relative flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 py-1 text-[13px] transition-colors',
                             full && 'flex-1 sm:flex-none',
-                            active ? 'bg-t2-surface font-semibold text-t2-ink shadow-sm ring-1 ring-t2-line' : 'text-t2-ink-2 hover:text-t2-ink',
+                            active ? 'font-semibold text-t2-ink' : 'text-t2-ink-2 hover:text-t2-ink',
                         )}
                     >
-                        {o.icon}
-                        {o.label}
+                        {active && (
+                            <motion.span
+                                layoutId={groupId}
+                                aria-hidden
+                                transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                                className="absolute inset-0 rounded-[7px] bg-t2-surface shadow-sm ring-1 ring-t2-line"
+                            />
+                        )}
+                        <span className="relative z-10 inline-flex items-center gap-1.5">
+                            {o.icon}
+                            {o.label}
+                        </span>
                     </button>
                 );
             })}

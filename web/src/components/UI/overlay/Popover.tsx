@@ -114,7 +114,7 @@ export function Popover({ open, onClose, anchor, placement = 'below', autoClose 
       ref={ref}
       role="dialog"
       onMouseDown={(e) => e.stopPropagation()}
-      className={`fixed z-[1000] pointer-events-auto text-t2-ink ${bare ? '' : 'border'}`}
+      className={`fixed z-[1000] pointer-events-auto text-t2-ink ${pos ? 'animate-in fade-in zoom-in-95 duration-150' : ''} ${bare ? '' : 'border'}`.trim()}
       style={bare ? {
         top: pos?.top ?? 0,
         left: pos?.left ?? 0,

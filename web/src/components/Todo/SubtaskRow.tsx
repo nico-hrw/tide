@@ -27,7 +27,7 @@ export const SubtaskRow: React.FC<SubtaskRowProps> = ({ task, onOpen, onToggle, 
       type="button"
       onClick={() => onDelete(task.id)}
       aria-label="Untertodo löschen"
-      className="opacity-0 group-hover:opacity-100 p-0.5 text-t2-ink-3 hover:text-t2-ink cursor-pointer"
+      className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 p-0.5 text-t2-ink-3 hover:text-t2-ink cursor-pointer"
     >
       <X size={14} />
     </button>

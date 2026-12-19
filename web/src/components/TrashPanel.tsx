@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { askConfirm, notifyError } from '@/lib/feedback';
 import { apiFetch } from '../lib/api';
 import { useDataStore } from '../store/useDataStore';
@@ -142,49 +143,59 @@ export default function TrashPanel() {
             ) : (
                 <div className="bg-t2-surface  border border-t2-line  rounded-2xl overflow-hidden shadow-sm">
                     <div className="divide-y divide-t2-line-soft ">
-                        {trashedItems.map(item => {
-                            const deletedAt = item.metadata.deleted_at 
-                                ? new Date(item.metadata.deleted_at).toLocaleString() 
-                                : 'Unbekannt';
-                            const isFolder = item.type === 'folder';
+                        <AnimatePresence mode="popLayout" initial={false}>
+                            {trashedItems.map(item => {
+                                const deletedAt = item.metadata.deleted_at 
+                                    ? new Date(item.metadata.deleted_at).toLocaleString() 
+                                    : 'Unbekannt';
+                                const isFolder = item.type === 'folder';
 
-                            return (
-                                <div key={item.id} className="flex items-center justify-between p-4 hover:bg-t2-sub  transition-colors">
-                                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                                        <div className="text-t2-ink-3 shrink-0">
-                                            {isFolder ? <Folder size={20} className="text-t2-accent" /> : <FileText size={20} />}
+                                return (
+                                    <motion.div
+                                        key={item.id}
+                                        layout
+                                        exit={{ opacity: 0, x: -16, height: 0 }}
+                                        transition={{ duration: 0.2 }}
+                                        className="overflow-hidden"
+                                    >
+                                        <div className="flex items-center justify-between p-4 hover:bg-t2-sub  transition-colors">
+                                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                                                <div className="text-t2-ink-3 shrink-0">
+                                                    {isFolder ? <Folder size={20} className="text-t2-accent" /> : <FileText size={20} />}
+                                                </div>
+                                                <div className="truncate pr-4">
+                                                    <p className="font-semibold text-t2-ink  truncate text-sm">
+                                                        {item.title}
+                                                    </p>
+                                                    <p className="text-xs text-t2-ink-3 mt-1 flex items-center gap-1">
+                                                        <Calendar size={12} />
+                                                        Gelöscht am: {deletedAt}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-2 shrink-0">
+                                                <button
+                                                    onClick={() => handleRestore(item.id)}
+                                                    disabled={actionId !== null}
+                                                    title="Wiederherstellen"
+                                                    className="p-2 text-t2-ink-2 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 rounded-lg transition-colors disabled:opacity-50"
+                                                >
+                                                    <RotateCcw size={16} />
+                                                </button>
+                                                <button
+                                                    onClick={() => handlePermanentDelete(item.id, item.title)}
+                                                    disabled={actionId !== null}
+                                                    title="Endgültig löschen"
+                                                    className="p-2 text-t2-ink-2 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg transition-colors disabled:opacity-50"
+                                                >
+                                                    <Trash2 size={16} />
+                                                </button>
+                                            </div>
                                         </div>
-                                        <div className="truncate pr-4">
-                                            <p className="font-semibold text-t2-ink  truncate text-sm">
-                                                {item.title}
-                                            </p>
-                                            <p className="text-xs text-t2-ink-3 mt-1 flex items-center gap-1">
-                                                <Calendar size={12} />
-                                                Gelöscht am: {deletedAt}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-2 shrink-0">
-                                        <button
-                                            onClick={() => handleRestore(item.id)}
-                                            disabled={actionId !== null}
-                                            title="Wiederherstellen"
-                                            className="p-2 text-t2-ink-2 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 rounded-lg transition-colors disabled:opacity-50"
-                                        >
-                                            <RotateCcw size={16} />
-                                        </button>
-                                        <button
-                                            onClick={() => handlePermanentDelete(item.id, item.title)}
-                                            disabled={actionId !== null}
-                                            title="Endgültig löschen"
-                                            className="p-2 text-t2-ink-2 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg transition-colors disabled:opacity-50"
-                                        >
-                                            <Trash2 size={16} />
-                                        </button>
-                                    </div>
-                                </div>
-                            );
-                        })}
+                                    </motion.div>
+                                );
+                            })}
+                        </AnimatePresence>
                     </div>
                 </div>
             )}

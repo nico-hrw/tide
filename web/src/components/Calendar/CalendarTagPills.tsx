@@ -91,7 +91,7 @@ export function CalendarTagPills({ tags, className = '' }: CalendarTagPillsProps
                     key={tag.id}
                     aria-pressed
                     onClick={() => setFilter(toggleTagInFilter(filter, tag.id))}
-                    className={pill(true)}
+                    className={`${pill(true)} animate-in fade-in zoom-in-95 duration-150`}
                 >
                     <WorkspacePrefixBox safe={tagSafe(tag)} />
                     {tag.color && (
@@ -122,9 +122,10 @@ export function CalendarTagPills({ tags, className = '' }: CalendarTagPillsProps
             )}
             {isTagFilterActive(filter) && (
                 <button
+                    key="reset-filter"
                     type="button"
                     onClick={() => setFilter(EMPTY_TAG_FILTER)}
-                    className="px-3 py-1 text-xs font-semibold rounded-full cursor-pointer shrink-0 text-t2-ink-3 hover:text-t2-ink border border-t2-line"
+                    className="px-3 py-1 text-xs font-semibold rounded-full cursor-pointer shrink-0 text-t2-ink-3 hover:text-t2-ink border border-t2-line animate-in fade-in zoom-in-95 duration-150"
                 >
                     ✕ Filter zurücksetzen
                 </button>
@@ -133,7 +134,7 @@ export function CalendarTagPills({ tags, className = '' }: CalendarTagPillsProps
                 <div
                     ref={panelRef}
                     style={{ top: pos.top, left: pos.left }}
-                    className="fixed z-[900] w-64 rounded-2xl border border-t2-line bg-t2-surface p-2 shadow-xl"
+                    className="fixed z-[900] w-64 rounded-2xl border border-t2-line bg-t2-surface p-2 shadow-xl animate-in fade-in zoom-in-95 duration-150"
                 >
                     <div className="mb-1.5 flex items-center gap-1.5 rounded-lg border border-t2-line-soft bg-t2-sub/60 px-2.5 py-1.5">
                         <Search size={12} className="shrink-0 text-t2-ink-3" />

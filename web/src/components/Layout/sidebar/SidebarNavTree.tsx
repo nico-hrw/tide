@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { Folder, FolderOpen, ChevronRight, ChevronDown, EyeOff, Eye } from "lucide-react";
+import { Folder, FolderOpen, ChevronRight, EyeOff, Eye } from "lucide-react";
 import { motion } from "framer-motion";
 import type { DecryptedFile, ContextMenuEvent, DropIndicator, SidebarProps } from "./types";
 import { FileItem } from "./FileItem";
@@ -148,11 +148,7 @@ export default function SidebarNavTree({
                             >
                                 <div className="flex items-center gap-1.5 truncate flex-1">
                                     <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0 text-t2-ink-3  group-hover:text-t2-ink-2  transition-colors">
-                                        {isRelatedFolderOpen ? (
-                                            <ChevronDown size={12} className="shrink-0 transition-transform duration-150" />
-                                        ) : (
-                                            <ChevronRight size={12} className="shrink-0 transition-transform duration-150" />
-                                        )}
+                                        <ChevronRight size={12} className={`shrink-0 transition-transform duration-150 ${isRelatedFolderOpen ? 'rotate-90' : ''}`} />
                                     </span>
                                     {isRelatedFolderOpen ? <FolderOpen size={15} className="text-t2-accent shrink-0" /> : <Folder size={15} className="text-t2-accent shrink-0" />}
                                     <span className="text-sm font-semibold text-t2-ink  truncate">Verwandt</span>
@@ -227,11 +223,7 @@ export default function SidebarNavTree({
                             >
                                 <div className="flex items-center gap-1.5 truncate flex-1">
                                     <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0 text-t2-ink-3  group-hover:text-t2-ink-2  transition-colors">
-                                        {isSharedFolderOpen ? (
-                                            <ChevronDown size={12} className="shrink-0 transition-transform duration-150" />
-                                        ) : (
-                                            <ChevronRight size={12} className="shrink-0 transition-transform duration-150" />
-                                        )}
+                                        <ChevronRight size={12} className={`shrink-0 transition-transform duration-150 ${isSharedFolderOpen ? 'rotate-90' : ''}`} />
                                     </span>
                                     {isSharedFolderOpen ? <FolderOpen size={15} className="text-t2-accent shrink-0" /> : <Folder size={15} className="text-t2-accent shrink-0" />}
                                     <span className="text-sm font-semibold text-t2-ink  truncate">Geteilt mit mir</span>

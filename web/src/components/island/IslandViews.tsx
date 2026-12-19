@@ -24,7 +24,7 @@ export function CloseButton({ label, onClick }: { label: string; onClick: () => 
             type="button"
             aria-label={label}
             onClick={(e) => { e.stopPropagation(); onClick(); }}
-            className="-my-1 -mr-1.5 grid h-[22px] w-[22px] place-items-center rounded-[7px] text-t2-ink-3 hover:bg-t2-hover hover:text-t2-ink"
+            className="-my-1 -mr-1.5 grid h-[22px] w-[22px] place-items-center rounded-[7px] text-t2-ink-3 transition-colors hover:bg-t2-hover hover:text-t2-ink active:scale-95"
         >
             <X size={15} strokeWidth={1.8} />
         </button>
@@ -68,7 +68,7 @@ export function RunningView({ model, text }: { model: IslandModel; text: IslandT
             </div>
             <div className="mt-4 h-0.5 overflow-hidden rounded-[1px] bg-t2-line">
                 <i
-                    className="block h-full origin-left"
+                    className="block h-full origin-left transition-transform duration-700 ease-out"
                     style={{ background: paletteFor(r.event.color).bg, transform: `scaleX(${r.progress})` }}
                 />
             </div>
@@ -171,7 +171,7 @@ export function NoticeView({ model, text }: { model: IslandModel; text: IslandTe
                 <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); n.onAction?.(); model.dismissNotice(); }}
-                    className="mt-3 w-full rounded-[10px] px-2.5 py-2 text-[13px] font-semibold shadow-[inset_0_0_0_1px_var(--t2-line)] hover:bg-t2-hover"
+                    className="mt-3 w-full rounded-[10px] px-2.5 py-2 text-[13px] font-semibold shadow-[inset_0_0_0_1px_var(--t2-line)] transition-colors hover:bg-t2-hover active:scale-95"
                 >
                     {text.tr('open')}
                 </button>

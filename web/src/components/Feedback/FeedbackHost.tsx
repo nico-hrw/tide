@@ -2,7 +2,9 @@
 
 import React, { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, Check, Info, X } from 'lucide-react';
+import { DT } from '@/lib/designTokens';
 import { useFeedbackStore, type Toast } from '@/store/useFeedbackStore';
 import { defaultToastTimerConfig, initialToastTimer, stepToastTimer, toastTimerProgress } from '@/lib/toastTimer';
 import { distanceToRect, getMousePos, trackMouse } from '@/lib/mousePosition';
@@ -44,10 +46,15 @@ function ToastItem({ toast }: { toast: Toast }) {
 
     const Icon = toast.tone === 'error' ? AlertCircle : toast.tone === 'success' ? Check : Info;
     return (
-        <div
+        <motion.div
             ref={rootRef}
+            layout
+            initial={{ opacity: 0, y: 12, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.95 }}
+            transition={{ duration: 0.18, ease: DT.motion.easeOut }}
             role={toast.tone === 'error' ? 'alert' : 'status'}
-            className="pointer-events-auto flex min-w-[260px] max-w-[min(440px,calc(100vw-32px))] items-center gap-3 rounded-2xl border border-t2-line bg-t2-surface px-4 py-3 text-t2-ink shadow-[0_14px_36px_rgba(0,0,0,0.18)] animate-in fade-in slide-in-from-bottom-2 duration-150"
+            className="pointer-events-auto flex min-w-[260px] max-w-[min(440px,calc(100vw-32px))] items-center gap-3 rounded-2xl border border-t2-line bg-t2-surface px-4 py-3 text-t2-ink shadow-[0_14px_36px_rgba(0,0,0,0.18)]"
         >
             <Icon size={16} className={`shrink-0 ${toast.tone === 'error' ? 'text-t2-late' : 'text-t2-ink-3'}`} aria-hidden />
             <span className="min-w-0 flex-1 text-[13.5px] leading-snug">{toast.message}</span>
@@ -64,7 +71,7 @@ function ToastItem({ toast }: { toast: Toast }) {
                 type="button"
                 onClick={() => dismiss(toast.id)}
                 aria-label="Schließen"
-                className="relative -mr-1.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-t2-ink-3 transition-colors hover:bg-t2-hover hover:text-t2-ink cursor-pointer"
+                className="relative -mr-1.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-t2-ink-3 transition-colors hover:bg-t2-hover hover:text-t2-ink active:scale-95 cursor-pointer"
             >
                 <svg className="pointer-events-none absolute inset-0 -rotate-90" viewBox="0 0 28 28" aria-hidden>
                     <circle cx="14" cy="14" r={RING_R} fill="none" stroke="currentColor" strokeOpacity="0.15" strokeWidth="2" />
@@ -73,7 +80,7 @@ function ToastItem({ toast }: { toast: Toast }) {
                 </svg>
                 <X size={13} />
             </button>
-        </div>
+        </motion.div>
     );
 }
 
@@ -121,7 +128,9 @@ export default function FeedbackHost() {
         <>
             <div className="pointer-events-none fixed inset-x-0 z-[1250] flex flex-col items-center gap-2 px-4"
                 style={{ bottom: 'max(1.25rem, calc(env(safe-area-inset-bottom) + 0.5rem))' }}>
-                {toasts.map((t) => <ToastItem key={t.id} toast={t} />)}
+                <AnimatePresence mode="popLayout">
+                    {toasts.map((t) => <ToastItem key={t.id} toast={t} />)}
+                </AnimatePresence>
             </div>
             <ConfirmDialog />
         </>,

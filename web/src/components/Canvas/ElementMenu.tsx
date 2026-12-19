@@ -38,7 +38,7 @@ export function ElementMenu({ x, y, minWidth = 200, onClose, children }: {
         <div
             ref={ref}
             role="menu"
-            className="fixed z-[10000] rounded-xl border border-t2-line bg-t2-surface p-1.5 text-[13px] text-t2-ink shadow-lg"
+            className="fixed z-[10000] rounded-xl border border-t2-line bg-t2-surface p-1.5 text-[13px] text-t2-ink shadow-lg animate-in fade-in zoom-in-95 duration-150"
             style={{ left: x, top: y, minWidth }}
             onContextMenu={(e) => { e.preventDefault(); stop(e); }}
             onMouseDown={stop}

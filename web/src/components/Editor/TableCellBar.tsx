@@ -96,8 +96,13 @@ export function TableCellBar({ editor }: { editor: Editor | null }) {
     const ic = 15;
     return (
         <div
-            className="fixed z-[900] flex items-center gap-0.5 rounded-xl border border-t2-line bg-t2-surface p-[3px] shadow-lg"
-            style={{ left: state.left, top: state.top, fontFamily: 'var(--font-menu)' }}
+            className="fixed z-[900] flex items-center gap-0.5 rounded-xl border border-t2-line bg-t2-surface p-[3px] shadow-lg animate-in fade-in zoom-in-95 duration-150"
+            style={{
+                left: state.left,
+                top: state.top,
+                fontFamily: 'var(--font-menu)',
+                transition: 'left 100ms ease-out, top 100ms ease-out',
+            }}
             onMouseDown={(e) => e.preventDefault()}
         >
             <Btn label="Linksbündig" active={state.h === 'left'} onClick={() => setCellAlign(editor, 'left')}><AlignLeft size={ic} /></Btn>

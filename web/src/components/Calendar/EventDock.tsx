@@ -2,6 +2,7 @@
 "use client";
 
 import React from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import EventPreview from "./EventPreview";
 
 interface DecryptedFile {
@@ -61,37 +62,46 @@ export default function EventDock({
         visibleEventIds.push(activeEventId);
     }
 
-    if (visibleEventIds.length === 0) return null;
-
     return (
-        <div className={`fixed bottom-0 left-0 right-0 z-[50] flex items-end justify-center gap-4 px-4 pointer-events-none transition-transform duration-300 ease-out transform ${visibleEventIds.length > 0 ? 'translate-y-0' : 'translate-y-full'}`}>
-            {visibleEventIds.map(id => {
-                const event = events.find(e => e.id === id);
-                if (!event) return null;
+        <AnimatePresence>
+            {visibleEventIds.length > 0 && (
+                <motion.div
+                    key="event-dock"
+                    initial={{ y: '100%', opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: '100%', opacity: 0 }}
+                    transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+                    className="fixed bottom-0 left-0 right-0 z-[50] flex items-end justify-center gap-4 px-4 pointer-events-none"
+                >
+                    {visibleEventIds.map(id => {
+                        const event = events.find(e => e.id === id);
+                        if (!event) return null;
 
-                // Lookup theme
-                const file = files.find(f => f.id === id);
-                const currentThemeId = file?.parent_id || null;
+                        // Lookup theme
+                        const file = files.find(f => f.id === id);
+                        const currentThemeId = file?.parent_id || null;
 
-                return (
-                    <div key={id} className={`pointer-events-auto transition-all duration-300 ease-out origin-bottom animate-fly-in ${id === activeEventId ? 'scale-[1.02] z-[55]' : 'scale-95 opacity-80 hover:opacity-100'}`}>
-                        <EventPreview
-                            event={event}
-                            themes={themes}
-                            currentThemeId={currentThemeId}
-                            isPinned={pinnedEventIds.includes(id)}
-                            isMinimized={minimizedEventIds.includes(id)}
-                            onClose={() => onClose(id)}
-                            onMinimize={() => onMinimize(id)}
-                            onMaximize={() => onMaximize(id)}
-                            onPin={() => onPin(id)}
-                            onSave={onSave}
-                            onLinkClick={onLinkClick}
-                            onShare={onShare}
-                        />
-                    </div>
-                );
-            })}
-        </div>
+                        return (
+                            <div key={id} className={`pointer-events-auto transition-all duration-300 ease-out origin-bottom animate-fly-in ${id === activeEventId ? 'scale-[1.02] z-[55]' : 'scale-95 opacity-80 hover:opacity-100'}`}>
+                                <EventPreview
+                                    event={event}
+                                    themes={themes}
+                                    currentThemeId={currentThemeId}
+                                    isPinned={pinnedEventIds.includes(id)}
+                                    isMinimized={minimizedEventIds.includes(id)}
+                                    onClose={() => onClose(id)}
+                                    onMinimize={() => onMinimize(id)}
+                                    onMaximize={() => onMaximize(id)}
+                                    onPin={() => onPin(id)}
+                                    onSave={onSave}
+                                    onLinkClick={onLinkClick}
+                                    onShare={onShare}
+                                />
+                            </div>
+                        );
+                    })}
+                </motion.div>
+            )}
+        </AnimatePresence>
     );
 }

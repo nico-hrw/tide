@@ -108,7 +108,7 @@ export function Overlay({ open, onClose, children, closeOnBackdrop = true, backd
     <div
       ref={containerRef}
       tabIndex={-1}
-      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 sm:p-6 outline-none"
+      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 sm:p-6 outline-none animate-in fade-in duration-150"
       style={{ background: backdrop === 'dim' ? DT.overlay.backdrop : 'transparent' }}
       onClick={closeOnBackdrop ? onClose : undefined}
     >

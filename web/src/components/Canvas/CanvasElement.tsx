@@ -350,6 +350,7 @@ export default function CanvasElementComponent({
     const [dragEdges, setDragEdges] = useState<SnapEdge[] | null>(null);
     const [pageWidth, setPageWidth] = useState(0);
     const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
+    const [snappedAngle, setSnappedAngle] = useState<number | null>(null);
     const dragState = useRef<{ startX: number; startY: number; initOX: number; initOY: number } | null>(null);
     const resizeState = useRef<{ startX: number; initWidth: number } | null>(null);
     const rotateState = useRef<{ centerX: number; centerY: number; initRotation: number } | null>(null);
@@ -536,6 +537,13 @@ export default function CanvasElementComponent({
             const angle = Math.atan2(me.clientY - rotateState.current.centerY, me.clientX - rotateState.current.centerX) * 180 / Math.PI;
             const newRotation = snapAngle(rotateState.current.initRotation + (angle - startAngle), me.shiftKey);
             elRef.current.style.transform = `rotate(${newRotation}deg)`;
+            let norm = ((newRotation % 360) + 360) % 360;
+            if (norm > 180) norm -= 360;
+            const isSnapped = !me.shiftKey && Number.isInteger(newRotation) && ((Math.round(norm) % 15) + 15) % 15 === 0;
+            setSnappedAngle((prev) => {
+                const next = isSnapped ? Math.round(norm) : null;
+                return prev === next ? prev : next;
+            });
         };
         const onUp = (me: MouseEvent) => {
             if (!rotateState.current || !elRef.current) return;
@@ -547,6 +555,7 @@ export default function CanvasElementComponent({
             elRef.current.style.transform = '';
             onUpdate(element.id, { rotation: normalized } as Partial<CanvasElement>);
             rotateState.current = null;
+            setSnappedAngle(null);
             window.removeEventListener('mousemove', onMv);
             window.removeEventListener('mouseup', onUp);
         };
@@ -620,9 +629,9 @@ export default function CanvasElementComponent({
                     posLeft={pos?.left}
                 />
             )}
-            {!isMobile && pos !== null && isImageElement(element) && (dragEdges !== null || hovered) && (
+            {!isMobile && pos !== null && isImageElement(element) && (
                 <PageEdgeHatch
-                    edges={dragEdges ?? (element.snapX ? [element.snapX] : [])}
+                    edges={(dragEdges !== null || hovered) ? (dragEdges ?? (element.snapX ? [element.snapX] : [])) : []}
                     left={pos.left}
                     top={pos.top}
                     width={elRef.current?.offsetWidth ?? 0}
@@ -708,6 +717,19 @@ export default function CanvasElementComponent({
                             <polyline points="23 4 23 10 17 10" />
                             <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
                         </svg>
+                    </div>
+                )}
+                {!isMobile && isImageElement(element) && snappedAngle !== null && (
+                    <div
+                        className="pointer-events-none absolute left-1/2 z-30"
+                        style={{ top: -52, transform: `translateX(-50%) rotate(${-snappedAngle}deg)` }}
+                    >
+                        <div
+                            key={snappedAngle}
+                            className="rounded-md bg-t2-ink px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-t2-bg shadow-sm animate-in fade-in duration-100"
+                        >
+                            {snappedAngle}°
+                        </div>
                     </div>
                 )}
             </div>

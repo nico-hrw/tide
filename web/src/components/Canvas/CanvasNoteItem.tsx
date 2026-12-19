@@ -215,7 +215,6 @@ export default function CanvasNoteItemComponent({
     onDrag, onDragEnd,
 }: CanvasNoteItemProps) {
     const elRef = useRef<HTMLDivElement>(null);
-    const [hovered, setHovered] = useState(false);
     const isEditing = isEditingId === item.id;
     const dragState = useRef<{ startX: number; startY: number; initX: number; initY: number } | null>(null);
     const dragCleanupRef = useRef<(() => void) | null>(null);
@@ -332,13 +331,11 @@ export default function CanvasNoteItemComponent({
                 cursor: isEditing ? 'text' : 'grab',
             }}
             onMouseDown={onMouseDown}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
         >
             {/* Delete button */}
-            {hovered && !isEditing && (
+            {!isEditing && (
                 <button
-                    className="absolute -top-6 right-0 p-0.5 bg-gray-900/80 rounded text-white/70 hover:text-red-400 z-10 transition-colors"
+                    className="absolute -top-6 right-0 p-0.5 bg-gray-900/80 rounded text-white/70 hover:text-red-400 z-10 opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto transition-opacity duration-150"
                     onMouseDown={handleDelete}
                     aria-label="Delete item"
                 >
@@ -361,9 +358,9 @@ export default function CanvasNoteItemComponent({
             </div>
 
             {/* Resize handle */}
-            {hovered && !isEditing && (
+            {!isEditing && (
                 <div
-                    className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize z-10 opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize z-10 opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto transition-opacity duration-150"
                     onMouseDown={onResizeMouseDown}
                     style={{ background: 'linear-gradient(135deg, transparent 50%, rgba(99,102,241,0.7) 50%)', borderRadius: '0 0 4px 0' }}
                 />

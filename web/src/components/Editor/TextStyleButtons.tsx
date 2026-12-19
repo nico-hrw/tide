@@ -53,13 +53,13 @@ export default function TextStyleButtons({ editor }: { editor: Editor }) {
                 aria-haspopup="menu"
                 aria-expanded={open}
                 title="Textstil"
-                className="flex h-8 items-center gap-1 rounded-[8px] px-2 text-[13px] text-t2-ink hover:bg-t2-hover"
+                className="flex h-8 items-center gap-1 rounded-[8px] px-2 text-[13px] text-t2-ink hover:bg-t2-hover active:scale-95 transition-transform"
             >
                 {currentLabel}
                 <ChevronDown size={13} className="text-t2-ink-3" />
             </button>
             {open && (
-                <div role="menu" className="absolute left-0 top-full z-[600] mt-1 flex w-40 flex-col gap-0.5 rounded-[12px] bg-t2-surface p-1.5 shadow-[0_0_0_1px_var(--t2-line),0_10px_30px_rgba(0,0,0,0.12)]">
+                <div role="menu" className="absolute left-0 top-full z-[600] mt-1 flex w-40 flex-col gap-0.5 rounded-[12px] bg-t2-surface p-1.5 shadow-[0_0_0_1px_var(--t2-line),0_10px_30px_rgba(0,0,0,0.12)] animate-in fade-in zoom-in-95 duration-150">
                     {STYLES.map((s) => (
                         <button
                             key={String(s.id)}
