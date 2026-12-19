@@ -6,12 +6,29 @@ const withPWA = withPWAInit({
   dest: "public",
   disable: process.env.NODE_ENV === "development",
   register: true,
+  cacheStartUrl: true,
+  dynamicStartUrl: false,
   cacheOnFrontEndNav: true,
   aggressiveFrontEndNavCaching: true,
   reloadOnOnline: false,
   extendDefaultRuntimeCaching: true,
+  fallbacks: {
+    document: "/",
+  },
   workboxOptions: {
     runtimeCaching: [
+      {
+        urlPattern: ({ url }) => url.pathname === "/",
+        handler: "NetworkFirst",
+        options: {
+          cacheName: "start-url",
+          networkTimeoutSeconds: 3,
+          expiration: {
+            maxEntries: 4,
+            maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
+          },
+        },
+      },
       {
         urlPattern: ({ url }) => url.pathname.startsWith("/api/"),
         handler: "NetworkOnly",

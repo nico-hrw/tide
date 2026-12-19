@@ -638,6 +638,42 @@ export function tipTapToMarkdown(arg1: any, arg2?: any): string {
             .join(' ');
     }
 
+    const LIST_NODE_TYPES = new Set(['bulletList', 'orderedList', 'taskList']);
+
+    /** Renders a bullet, ordered, or task list recursively while preserving nested list indentation. */
+    function renderList(node: MdNode, indentLevel: number): string {
+        const items: MdNode[] = node.content ?? [];
+        if (items.length === 0) return '';
+        const pad = '  '.repeat(indentLevel);
+        const start = typeof node.attrs?.start === 'number' ? node.attrs.start : 1;
+        const outLines: string[] = [];
+
+        items.forEach((item, idx) => {
+            const children = item.content ?? [];
+            const inlineBlocks = children.filter((c) => !c.type || !LIST_NODE_TYPES.has(c.type));
+            const nestedLists = children.filter((c) => Boolean(c.type && LIST_NODE_TYPES.has(c.type)));
+            const lineText = inlineBlocks
+                .map((k) => (k.type === 'paragraph' ? inlineOf(k) : renderNode(k).replace(/\s+/g, ' ').trim()))
+                .filter(Boolean)
+                .join(' ');
+
+            const prefix = node.type === 'orderedList'
+                ? `${start + idx}.`
+                : node.type === 'taskList'
+                    ? `- [${item.attrs?.checked ? 'x' : ' '}]`
+                    : '-';
+            outLines.push(lineText ? `${pad}${prefix} ${lineText}` : `${pad}${prefix}`);
+
+            for (const nested of nestedLists) {
+                const renderedNested = renderList(nested, indentLevel + 1);
+                if (renderedNested) outLines.push(renderedNested);
+            }
+        });
+
+        const joined = outLines.join('\n');
+        return indentLevel === 0 ? `${joined}\n\n` : joined;
+    }
+
     function renderNode(node: any): string {
         if (!node) return '';
         if (node.type === 'text') {
@@ -684,11 +720,9 @@ export function tipTapToMarkdown(arg1: any, arg2?: any): string {
             return '---\n\n';
         }
 
-        // Lists: one line per item (no blank lines inside a list), one blank line after it.
-        if (node.type === 'orderedList') {
-            const start = typeof node.attrs?.start === 'number' ? node.attrs.start : 1;
-            const items: MdNode[] = node.content ?? [];
-            return `${items.map((item, idx) => `${start + idx}. ${itemText(item)}`).join('\n')}\n\n`;
+        // Lists: one line per item (no blank lines inside a list), one blank line after top-level list.
+        if (node.type === 'orderedList' || node.type === 'bulletList' || node.type === 'taskList') {
+            return renderList(node, 0);
         }
 
         if (node.type === 'table') {
@@ -711,16 +745,6 @@ export function tipTapToMarkdown(arg1: any, arg2?: any): string {
         // An empty paragraph is a single blank line (see markdownToTipTap: it keeps the gap).
         if (node.type === 'paragraph') {
             return inner ? `${inner}\n\n` : '\n';
-        }
-
-        if (node.type === 'bulletList') {
-            const items: MdNode[] = node.content ?? [];
-            return `${items.map((item) => `- ${itemText(item)}`).join('\n')}\n\n`;
-        }
-
-        if (node.type === 'taskList') {
-            const items: MdNode[] = node.content ?? [];
-            return `${items.map((item) => `- [${item.attrs?.checked ? 'x' : ' '}] ${itemText(item)}`).join('\n')}\n\n`;
         }
 
         if (node.type === 'listItem') {
@@ -1020,6 +1044,129 @@ export function parseInlineMarkdown(text: string): TipTapInlineNode[] {
     return parseInlineWithMarks(text, []);
 }
 
+type ListKind = 'taskList' | 'bulletList' | 'orderedList';
+
+interface MatchedListLine {
+    kind: ListKind;
+    indent: number;
+    text: string;
+    checked?: boolean;
+    start?: number;
+}
+
+function getIndentWidth(rawLine: string): { indent: number; rest: string } {
+    let indent = 0;
+    let idx = 0;
+    while (idx < rawLine.length) {
+        const ch = rawLine[idx];
+        if (ch === ' ') {
+            indent += 1;
+            idx += 1;
+        } else if (ch === '\t') {
+            indent += 4;
+            idx += 1;
+        } else {
+            break;
+        }
+    }
+    return { indent, rest: rawLine.slice(idx) };
+}
+
+function matchListLine(rawLine: string): MatchedListLine | null {
+    const { indent, rest } = getIndentWidth(rawLine);
+    const trimmedRest = rest.trimEnd();
+    if (!trimmedRest || HORIZONTAL_RULE_RE.test(trimmedRest.trim())) return null;
+
+    const taskMatch = trimmedRest.match(TASK_LIST_ITEM_RE);
+    if (taskMatch) {
+        return {
+            kind: 'taskList',
+            indent,
+            checked: taskMatch[1].toLowerCase() === 'x',
+            text: (taskMatch[2] ?? '').trim(),
+        };
+    }
+
+    const bulletMatch = trimmedRest.match(BULLET_LIST_ITEM_RE);
+    if (bulletMatch) {
+        return {
+            kind: 'bulletList',
+            indent,
+            text: bulletMatch[1].trim(),
+        };
+    }
+
+    const orderedMatch = trimmedRest.match(ORDERED_LIST_ITEM_RE);
+    if (orderedMatch) {
+        return {
+            kind: 'orderedList',
+            indent,
+            start: parseInt(orderedMatch[1], 10) || 1,
+            text: orderedMatch[2].trim(),
+        };
+    }
+
+    return null;
+}
+
+function parseListBlock(lines: string[], startIdx: number, baseIndent: number): { node: TipTapBlockNode; nextIndex: number } {
+    const first = matchListLine(lines[startIdx])!;
+    const kind = first.kind;
+    const firstNum = first.start ?? 1;
+    const items: TipTapBlockNode[] = [];
+    let idx = startIdx;
+
+    while (idx < lines.length) {
+        const matched = matchListLine(lines[idx]);
+        if (!matched) break;
+        if (matched.indent < baseIndent) break;
+
+        if (matched.indent > baseIndent) {
+            if (items.length === 0) break;
+            const nested = parseListBlock(lines, idx, matched.indent);
+            const lastItem = items[items.length - 1];
+            lastItem.content = [...(lastItem.content ?? []), nested.node];
+            idx = nested.nextIndex;
+            continue;
+        }
+
+        if (matched.kind !== kind) break;
+
+        const paragraph: TipTapBlockNode = {
+            type: 'paragraph',
+            attrs: { blockId: crypto.randomUUID() },
+            content: parseInlineMarkdown(matched.text),
+        };
+
+        if (kind === 'taskList') {
+            items.push({
+                type: 'taskItem',
+                attrs: { checked: Boolean(matched.checked) },
+                content: [paragraph],
+            });
+        } else {
+            items.push({
+                type: 'listItem',
+                content: [paragraph],
+            });
+        }
+        idx++;
+    }
+
+    const node: TipTapBlockNode = kind === 'orderedList'
+        ? {
+            type: 'orderedList',
+            ...(firstNum !== 1 ? { attrs: { start: firstNum } } : {}),
+            content: items,
+        }
+        : {
+            type: kind,
+            content: items,
+        };
+
+    return { node, nextIndex: idx };
+}
+
 /**
  * Converts Markdown text into a rich TipTap ProseMirror document structure.
  */
@@ -1155,77 +1302,11 @@ export function markdownToTipTap(md: string): TipTapDoc {
             continue;
         }
 
-        if (TASK_LIST_ITEM_RE.test(trimmed)) {
-            const taskItems: TipTapBlockNode[] = [];
-            while (i < lines.length) {
-                const match = lines[i].trim().match(TASK_LIST_ITEM_RE);
-                if (!match) break;
-                taskItems.push({
-                    type: 'taskItem',
-                    attrs: { checked: match[1].toLowerCase() === 'x' },
-                    content: [{
-                        type: 'paragraph',
-                        attrs: { blockId: crypto.randomUUID() },
-                        content: parseInlineMarkdown((match[2] ?? '').trim())
-                    }]
-                });
-                i++;
-            }
-            content.push({
-                type: 'taskList',
-                content: taskItems
-            });
-            continue;
-        }
-
-        if (BULLET_LIST_ITEM_RE.test(trimmed)) {
-            const listItems: TipTapBlockNode[] = [];
-            while (i < lines.length) {
-                const lineTrimmed = lines[i].trim();
-                if (HORIZONTAL_RULE_RE.test(lineTrimmed) || TASK_LIST_ITEM_RE.test(lineTrimmed)) break;
-                const match = lineTrimmed.match(BULLET_LIST_ITEM_RE);
-                if (!match) break;
-                listItems.push({
-                    type: 'listItem',
-                    content: [{
-                        type: 'paragraph',
-                        attrs: { blockId: crypto.randomUUID() },
-                        content: parseInlineMarkdown(match[1].trim())
-                    }]
-                });
-                i++;
-            }
-            content.push({
-                type: 'bulletList',
-                content: listItems
-            });
-            continue;
-        }
-
-        if (ORDERED_LIST_ITEM_RE.test(trimmed)) {
-            const orderedItems: TipTapBlockNode[] = [];
-            let firstNum = 1;
-            while (i < lines.length) {
-                const match = lines[i].trim().match(ORDERED_LIST_ITEM_RE);
-                if (!match) break;
-                if (orderedItems.length === 0) {
-                    firstNum = parseInt(match[1], 10) || 1;
-                }
-                orderedItems.push({
-                    type: 'listItem',
-                    content: [{
-                        type: 'paragraph',
-                        attrs: { blockId: crypto.randomUUID() },
-                        content: parseInlineMarkdown(match[2].trim())
-                    }]
-                });
-                i++;
-            }
-            content.push({
-                type: 'orderedList',
-                ...(firstNum !== 1 ? { attrs: { start: firstNum } } : {}),
-                content: orderedItems
-            });
+        if (matchListLine(rawLine)) {
+            const { indent } = getIndentWidth(rawLine);
+            const { node, nextIndex } = parseListBlock(lines, i, indent);
+            content.push(node);
+            i = nextIndex;
             continue;
         }
 

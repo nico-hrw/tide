@@ -28,6 +28,7 @@ Note: `sys/android/` is the gitignored native Jetpack Compose client (`com.tide.
 - `tide-gotchas` — Known pitfalls & debugging playbooks across all layers
 - `tide-doc-maintenance` — Which docs to update after code changes
 - `tide-cross-layer-feature` — Multi-layer feature & Zero-Knowledge parity checklist
+- `tide-git-branching` — Mandatory branching workflow (always branch off `main` for changes)
 - `tide-deploy` — Fast production deploy to `root@hrw.rocks` (merge → WSL/Go build → `scp` → PM2)
 - `tide-safe-deploy` — Hardened deploy with tests, disk gate, DB backup & log verification
 - `performance-audit` / `performance-audit-html` — Live E2E/bundle/API performance audits

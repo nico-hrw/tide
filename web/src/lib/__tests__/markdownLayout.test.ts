@@ -67,4 +67,61 @@ describe('markdownToTipTap keeps the layout of API writes', () => {
     const md = tipTapToMarkdown(doc);
     expect(types(md)).toEqual(['paragraph', 'paragraph', 'paragraph']);
   });
+
+  it('parses indented bullet lists (2 spaces, 4 spaces, tabs) as nested bulletList nodes', () => {
+    const md = [
+      '- Ebene 1',
+      '  - Ebene 2a',
+      '    - Ebene 3a',
+      '\t- Ebene 3b',
+      '- Zweiter Punkt',
+    ].join('\n');
+
+    const doc = markdownToTipTap(md);
+    expect(types(md)).toEqual(['bulletList']);
+
+    const topList = doc.content[0] as Node;
+    expect(topList.content).toHaveLength(2);
+
+    const firstItem = topList.content![0];
+    expect(firstItem.type).toBe('listItem');
+    expect(firstItem.content?.map((c) => c.type)).toEqual(['paragraph', 'bulletList']);
+
+    const nestedTwoSpace = firstItem.content![1];
+    expect(plain(nestedTwoSpace.content![0].content![0])).toBe('Ebene 2a');
+    expect(nestedTwoSpace.content![0].content?.map((c) => c.type)).toEqual(['paragraph', 'bulletList']);
+
+    const levelThree = nestedTwoSpace.content![0].content![1];
+    expect(levelThree.content).toHaveLength(2);
+    expect(plain(levelThree.content![0].content![0])).toBe('Ebene 3a');
+    expect(plain(levelThree.content![1].content![0])).toBe('Ebene 3b');
+  });
+
+  it('supports mixed nested lists and round-trips indentation cleanly', () => {
+    const md = [
+      '1. Erstens',
+      '  - Unterpunkt A',
+      '  - Unterpunkt B',
+      '    - [x] Erledigt',
+      '    - [ ] Offen',
+      '2. Zweitens',
+    ].join('\n');
+
+    const doc = markdownToTipTap(md);
+    expect(types(md)).toEqual(['orderedList']);
+
+    const ordered = doc.content[0] as Node;
+    const firstItem = ordered.content![0];
+    expect(firstItem.content?.map((c) => c.type)).toEqual(['paragraph', 'bulletList']);
+
+    const subBullets = firstItem.content![1];
+    expect(subBullets.content).toHaveLength(2);
+    expect(subBullets.content![1].content?.map((c) => c.type)).toEqual(['paragraph', 'taskList']);
+
+    const exported = tipTapToMarkdown(doc);
+    expect(exported).toContain(
+      '1. Erstens\n  - Unterpunkt A\n  - Unterpunkt B\n    - [x] Erledigt\n    - [ ] Offen\n2. Zweitens\n',
+    );
+    expect(tipTapToMarkdown(markdownToTipTap(exported))).toBe(exported);
+  });
 });

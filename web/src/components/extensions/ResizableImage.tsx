@@ -7,11 +7,23 @@ import { ElementMenu, ElementMenuItem, ElementMenuSeparator } from '@/components
 
 /** Props the node view needs from TipTap (typed here so no `any` is added). */
 interface ImageNodeViewProps {
-    node: { attrs: Record<string, unknown> };
+    node: { attrs: Record<string, unknown>; nodeSize: number };
     updateAttributes: (attrs: Record<string, unknown>) => void;
     selected: boolean;
     getPos?: () => number | undefined;
-    editor?: { state: { doc: { resolve: (pos: number) => { parent: { attrs: Record<string, unknown> } } } } };
+    editor?: {
+        state: {
+            doc: {
+                resolve: (pos: number) => { parent: { attrs: Record<string, unknown> } };
+                descendants: (fn: (node: { attrs?: Record<string, unknown> }, pos: number) => boolean | void) => void;
+            };
+        };
+        chain: () => {
+            focus: () => {
+                insertContentAt: (range: { from: number; to: number }, content: Record<string, unknown>) => { run: () => boolean };
+            };
+        };
+    };
     deleteNode?: () => void;
 }
 
@@ -99,8 +111,34 @@ const ImageNodeView = ({ node, updateAttributes, selected, getPos, editor, delet
     const floatFree = () => {
         const pos = getPos?.();
         let anchorBlockId: string | null = null;
+        let needsReplacementParagraph = false;
         if (typeof pos === 'number' && editor) {
-            try { anchorBlockId = String(editor.state.doc.resolve(pos).parent.attrs.blockId ?? '') || null; } catch { anchorBlockId = null; }
+            try {
+                const resolved = editor.state.doc.resolve(pos);
+                anchorBlockId = String(resolved.parent?.attrs?.blockId ?? '') || null;
+                if (!anchorBlockId) {
+                    let precedingBlockId: string | null = null;
+                    let followingBlockId: string | null = null;
+                    editor.state.doc.descendants((n, p) => {
+                        if (p === pos) return false;
+                        const bid = typeof n.attrs?.blockId === 'string' && n.attrs.blockId ? n.attrs.blockId : null;
+                        if (!bid) return true;
+                        if (p < pos) {
+                            precedingBlockId = bid;
+                        } else if (!followingBlockId) {
+                            followingBlockId = bid;
+                        }
+                        return true;
+                    });
+                    anchorBlockId = precedingBlockId || followingBlockId;
+                }
+            } catch {
+                anchorBlockId = null;
+            }
+            if (!anchorBlockId) {
+                anchorBlockId = crypto.randomUUID();
+                needsReplacementParagraph = true;
+            }
         }
         setMenu(null);
         if (!anchorBlockId || !assetId || !bek || !iv) return;
@@ -115,7 +153,16 @@ const ImageNodeView = ({ node, updateAttributes, selected, getPos, editor, delet
             handled: false,
         };
         window.dispatchEvent(new CustomEvent('tide:float-image', { detail }));
-        if (detail.handled) deleteNode?.();
+        if (detail.handled) {
+            if (needsReplacementParagraph && typeof pos === 'number' && editor) {
+                editor.chain().focus().insertContentAt(
+                    { from: pos, to: pos + node.nodeSize },
+                    { type: 'paragraph', attrs: { blockId: anchorBlockId } }
+                ).run();
+            } else {
+                deleteNode?.();
+            }
+        }
     };
     const safeWidth = sanitizeDimension(width);
     const safeHeight = sanitizeDimension(height);
@@ -172,8 +219,9 @@ const ImageNodeView = ({ node, updateAttributes, selected, getPos, editor, delet
             className={`relative inline-block align-bottom max-w-full box-border ${selected ? 'ProseMirror-selectednode' : ''}`}
             draggable="true" 
             data-drag-handle="true"
+            data-resizable-image="true"
             ref={containerRef}
-            onContextMenu={assetId ? (e: React.MouseEvent) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); } : undefined}
+            onContextMenu={assetId ? (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }); } : undefined}
             style={{
                 width: cssWidth,
                 maxWidth: '100%',

@@ -540,6 +540,8 @@ export function useTipTapConfig({
                     const ed = editorRef.current;
                     if (!canEditRef.current || !ed || ed.isDestroyed) return false;
                     const e = event as MouseEvent;
+                    const target = e.target as HTMLElement | null;
+                    if (target?.closest?.('[data-resizable-image="true"]')) return false;
                     return openDropdownMenu(ed, e.clientX, e.clientY) ? (e.preventDefault(), true) : false;
                 },
                 dragover: (view, event) => {

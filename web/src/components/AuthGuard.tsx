@@ -6,7 +6,7 @@ import { useDataStore } from "@/store/useDataStore";
 import { normalizePath, getAuthPath } from "@/lib/routeUtils";
 import { getMasterKey } from "@/lib/keyStorage";
 import { apiFetch, clearAllSessionData } from "@/lib/api";
-import { idb } from "@/lib/idb";
+import { getLastMirroredAt, mirrorRead } from "@/lib/offline/store";
 
 const PUBLIC_PATHS = ["/", "/auth", "/verify"];
 
@@ -81,7 +81,9 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
                 if (cancelled) return;
 
                 const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-                const hasOfflineCache = isOffline || Boolean(await idb.get("api_cache_/api/v1/auth/me"));
+                const mirroredAuth = await mirrorRead("/api/v1/auth/me");
+                const hasOfflineMirror = Boolean(mirroredAuth) || (await getLastMirroredAt()) !== null;
+                const hasOfflineCache = isOffline || hasOfflineMirror;
                 if (cancelled) return;
 
                 if (masterKey && hasOfflineCache) {
