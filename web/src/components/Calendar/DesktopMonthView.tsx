@@ -56,10 +56,6 @@ export default function DesktopMonthView({
     const [hoveredSpanKey, setHoveredSpanKey] = useState<string | null>(null);
 
     const handleDay = (day: Date) => {
-        if (sel && isSameDay(sel.day, day)) {
-            setSel(null);
-            return onDayClick(day);
-        }
         setSel({ day, ev: null });
     };
 
@@ -111,10 +107,9 @@ export default function DesktopMonthView({
     return (
         <div className="flex-1 flex h-full min-h-0 select-none overflow-hidden bg-transparent">
             <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden bg-transparent transition-[flex-basis] duration-300">
-                <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-4">
-                    <div className="flex-1 flex flex-col overflow-hidden rounded-xl border border-t2-line bg-t2-surface">
-                        {/* Weekday Header with KW column */}
-                        <div className="grid grid-cols-[34px_repeat(7,minmax(0,1fr))] border-b border-t2-line bg-t2-surface z-10 shrink-0">
+                <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-t2-surface">
+                    {/* Weekday Header with KW column */}
+                    <div className="grid grid-cols-[34px_repeat(7,minmax(0,1fr))] border-t border-b border-t2-line bg-t2-surface z-10 shrink-0">
                             <div className="py-2 text-center text-[10px] font-bold uppercase tracking-wider text-t2-ink-3">
                                 KW
                             </div>
@@ -297,8 +292,7 @@ export default function DesktopMonthView({
                                                                     data-slot-ignore
                                                                     onClick={(e) => {
                                                                         e.stopPropagation();
-                                                                        if (tablet) setSel({ day, ev });
-                                                                        else onEventClick(ev, e.currentTarget.getBoundingClientRect());
+                                                                        setSel({ day, ev });
                                                                     }}
                                                                     style={
                                                                         isCancelled
@@ -364,8 +358,7 @@ export default function DesktopMonthView({
                                                     onMouseLeave={() => setHoveredSpanKey(null)}
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        if (tablet) setSel({ day: weekDays[seg.colStart], ev: seg.event });
-                                                        else onEventClick(seg.event, e.currentTarget.getBoundingClientRect());
+                                                        setSel({ day: weekDays[seg.colStart], ev: seg.event });
                                                     }}
                                                     style={{
                                                         gridColumn: `${seg.colStart + 2} / span ${seg.colSpan}`,
@@ -406,7 +399,6 @@ export default function DesktopMonthView({
                                 );
                             })}
                         </motion.div>
-                    </div>
                 </div>
 
                 {/* Tablet selected event quick info under the calendar */}
@@ -428,8 +420,8 @@ export default function DesktopMonthView({
 
             {/* Split-Peek Day Panel (Desktop & Tablet) */}
             <div
-                className={`shrink-0 overflow-hidden transition-[width,opacity,padding] duration-300 ease-out ${
-                    panelOpen ? "w-[340px] opacity-100 py-3 pr-3 sm:py-4 sm:pr-4" : "w-0 opacity-0"
+                className={`shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out ${
+                    panelOpen ? "w-[340px] opacity-100" : "w-0 opacity-0"
                 }`}
             >
                 {sel && (

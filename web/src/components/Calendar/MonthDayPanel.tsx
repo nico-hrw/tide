@@ -110,7 +110,7 @@ export function MonthDayPanel({
     };
 
     return (
-        <div className="flex h-full min-w-[300px] flex-col rounded-2xl border border-t2-line bg-t2-surface shadow-md overflow-hidden">
+        <div className="flex h-full w-full flex-col border-l border-t2-line bg-t2-surface overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-t2-line-soft px-4 py-3">
                 <button type="button" onClick={onOpenDay} className="min-w-0 text-left cursor-pointer" title="Tagesansicht öffnen">
                     <div className="truncate text-[15px] font-bold text-t2-ink">{format(day, 'EEEE', { locale: de })}</div>
