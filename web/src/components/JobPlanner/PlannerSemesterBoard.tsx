@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { askConfirm } from '@/lib/feedback';
 import { Plus, X, Check, Trash2, Palette } from 'lucide-react';
 import { useJobPlannerStore } from '@/store/useJobPlannerStore';
@@ -40,6 +41,7 @@ export default function PlannerSemesterBoard() {
 
     const [editingSemesterId, setEditingSemesterId] = useState<string | null>(null);
     const [editSemesterTitle, setEditSemesterTitle] = useState('');
+    const [dragOverSemesterId, setDragOverSemesterId] = useState<string | null>(null);
 
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -73,6 +75,7 @@ export default function PlannerSemesterBoard() {
 
     const handleDrop = (e: React.DragEvent, targetSemesterId: string, index: number) => {
         e.preventDefault();
+        setDragOverSemesterId(null);
         const examId = e.dataTransfer.getData('text/plain');
         if (examId) {
             const sourceSemester = semesters.find(s => s.exams.some(ex => ex.id === examId));
@@ -82,9 +85,16 @@ export default function PlannerSemesterBoard() {
         }
     };
 
-    const handleDragOver = (e: React.DragEvent) => {
+    const handleDragOver = (e: React.DragEvent, semesterId: string) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
+        if (dragOverSemesterId !== semesterId) setDragOverSemesterId(semesterId);
+    };
+
+    const handleDragLeave = (e: React.DragEvent, semesterId: string) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setDragOverSemesterId((cur) => (cur === semesterId ? null : cur));
+        }
     };
 
     const sectionTitle = mode === 'job' 
@@ -133,9 +143,10 @@ export default function PlannerSemesterBoard() {
                 {semesters.map((semester) => (
                     <div
                         key={semester.id}
-                        onDragOver={handleDragOver}
+                        onDragOver={(e) => handleDragOver(e, semester.id)}
+                        onDragLeave={(e) => handleDragLeave(e, semester.id)}
                         onDrop={(e) => handleDrop(e, semester.id, semester.exams.length)}
-                        className="bg-t2-surface  border border-t2-line  rounded-xl overflow-hidden flex flex-col shadow-2xs hover:shadow-sm transition-all"
+                        className={`bg-t2-surface  border border-t2-line  rounded-xl overflow-hidden flex flex-col shadow-2xs hover:shadow-sm transition-all ${dragOverSemesterId === semester.id ? 'ring-2 ring-t2-accent/50 scale-[1.01]' : ''}`}
                     >
                         {/* Semester Header */}
                         <div className="flex items-center justify-between px-4 py-3 bg-t2-sub  border-b border-t2-line-soft ">
@@ -211,10 +222,15 @@ export default function PlannerSemesterBoard() {
                                     setEditingExamId(null);
                                 };
                                 return (
-                                    <div
+                                    <motion.div
                                         key={exam.id}
+                                        layout="position"
+                                        transition={{ duration: 0.18, ease: 'easeOut' }}
+                                    >
+                                    <div
                                         draggable={editingExamId !== exam.id}
                                         onDragStart={(e) => handleDragStart(e, exam.id)}
+                                        onDragEnd={() => setDragOverSemesterId(null)}
                                         style={{ '--chip': tint } as React.CSSProperties}
                                         className="mention-chip group relative px-3 py-2 rounded-md transition-colors cursor-grab active:cursor-grabbing"
                                     >
@@ -267,7 +283,7 @@ export default function PlannerSemesterBoard() {
                                             </button>
                                         </div>
                                         {colorExamId === exam.id && (
-                                            <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Farbe">
+                                            <div className="mt-1.5 flex flex-wrap gap-1.5 animate-in fade-in duration-150" role="radiogroup" aria-label="Farbe">
                                                 {COLOR_OPTIONS.map((c) => (
                                                     <button
                                                         key={c.name}
@@ -283,6 +299,7 @@ export default function PlannerSemesterBoard() {
                                             </div>
                                         )}
                                     </div>
+                                    </motion.div>
                                 );
                             })}
 

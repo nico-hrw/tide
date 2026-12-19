@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import { Search } from "lucide-react";
 import { activityDayLabel, groupActivitiesByDay } from "@/lib/activity/dates";
 import { ACTIVITY_LOG_EVENT, readNoteLog } from "@/lib/activity/localLog";
@@ -112,11 +113,19 @@ export function ActivityFeed({
                             type="button"
                             aria-selected={tab === t.key}
                             onClick={() => void setTab(t.key)}
-                            className={`cursor-pointer border-b-2 py-1.5 text-[14px] ${
-                                tab === t.key ? "border-t2-ink font-semibold text-t2-ink" : "border-transparent text-t2-ink-3 hover:text-t2-ink"
+                            className={`relative cursor-pointer py-1.5 text-[14px] transition-colors ${
+                                tab === t.key ? "font-semibold text-t2-ink" : "text-t2-ink-3 hover:text-t2-ink"
                             }`}
                         >
                             {t.label}
+                            {tab === t.key && (
+                                <motion.span
+                                    layoutId="activity-tab-underline"
+                                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                                    aria-hidden="true"
+                                    className="absolute bottom-0 left-0 right-0 h-[2px] bg-t2-ink"
+                                />
+                            )}
                         </button>
                     ))}
                 </div>

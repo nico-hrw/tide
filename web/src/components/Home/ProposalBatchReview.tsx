@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Check, X, FileText, Calendar, CheckSquare, ExternalLink } from "lucide-react";
 import type { AIProposal, AIProposalBatch, AIResourceType } from "@/store/useAIStore";
 
@@ -92,7 +93,7 @@ export function ProposalBatchReview({
                                             type="button"
                                             disabled={busyKey !== null}
                                             onClick={() => void run(`b-ok-${batch.batch_id}`, () => onAcceptBatch(batch.batch_id))}
-                                            className="inline-flex items-center gap-1 rounded-md bg-t2-accent px-2.5 py-1 text-[11.5px] font-medium text-white hover:opacity-90 disabled:opacity-50"
+                                            className="inline-flex items-center gap-1 rounded-md bg-t2-accent px-2.5 py-1 text-[11.5px] font-medium text-white transition-colors active:scale-95 hover:opacity-90 disabled:opacity-50"
                                         >
                                             <Check className="h-3.5 w-3.5" />
                                             Paket übernehmen
@@ -101,7 +102,7 @@ export function ProposalBatchReview({
                                             type="button"
                                             disabled={busyKey !== null}
                                             onClick={() => void run(`b-no-${batch.batch_id}`, () => onRejectBatch(batch.batch_id))}
-                                            className="inline-flex items-center gap-1 rounded-md border border-t2-line bg-t2-surface px-2.5 py-1 text-[11.5px] text-t2-ink-2 hover:text-t2-ink disabled:opacity-50"
+                                            className="inline-flex items-center gap-1 rounded-md border border-t2-line bg-t2-surface px-2.5 py-1 text-[11.5px] text-t2-ink-2 transition-colors active:scale-95 hover:text-t2-ink disabled:opacity-50"
                                         >
                                             <X className="h-3.5 w-3.5" />
                                             Verwerfen
@@ -111,51 +112,59 @@ export function ProposalBatchReview({
                             )}
 
                             <ul className="space-y-1.5">
-                                {batch.items.map((item: AIProposal) => (
-                                    <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-t2-surface px-2.5 py-2 ring-1 ring-t2-line-soft">
-                                        <div className="flex min-w-0 items-center gap-2">
-                                            <ResourceIcon type={item.resource_type} />
-                                            <span className="rounded bg-t2-sub px-1.5 py-0.5 text-[10.5px] font-medium text-t2-ink-3">
-                                                {ACTION_LABEL[item.action] ?? item.action}
-                                            </span>
-                                            <span className="truncate text-[13px] font-medium text-t2-ink">
-                                                {item.title || RESOURCE_LABEL[item.resource_type]}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center gap-1.5">
-                                            {item.resource_type === "note" && item.target_id && onOpenNote && (
+                                <AnimatePresence mode="popLayout">
+                                    {batch.items.map((item: AIProposal) => (
+                                        <motion.li
+                                            key={item.id}
+                                            layout
+                                            exit={{ opacity: 0, x: 16, height: 0 }}
+                                            transition={{ duration: 0.2 }}
+                                            className="flex flex-wrap items-center justify-between gap-2 overflow-hidden rounded-lg bg-t2-surface px-2.5 py-2 ring-1 ring-t2-line-soft"
+                                        >
+                                            <div className="flex min-w-0 items-center gap-2">
+                                                <ResourceIcon type={item.resource_type} />
+                                                <span className="rounded bg-t2-sub px-1.5 py-0.5 text-[10.5px] font-medium text-t2-ink-3">
+                                                    {ACTION_LABEL[item.action] ?? item.action}
+                                                </span>
+                                                <span className="truncate text-[13px] font-medium text-t2-ink">
+                                                    {item.title || RESOURCE_LABEL[item.resource_type]}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center gap-1.5">
+                                                {item.resource_type === "note" && item.target_id && onOpenNote && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => onOpenNote(item.target_id!)}
+                                                        className="inline-flex items-center gap-1 rounded-md border border-t2-line px-2 py-1 text-[11.5px] text-t2-ink-2 hover:text-t2-ink"
+                                                    >
+                                                        <ExternalLink className="h-3 w-3" />
+                                                        Prüfen
+                                                    </button>
+                                                )}
                                                 <button
                                                     type="button"
-                                                    onClick={() => onOpenNote(item.target_id!)}
-                                                    className="inline-flex items-center gap-1 rounded-md border border-t2-line px-2 py-1 text-[11.5px] text-t2-ink-2 hover:text-t2-ink"
+                                                    disabled={busyKey !== null}
+                                                    onClick={() => void run(`ok-${item.id}`, () => onAcceptProposal(item.id))}
+                                                    className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[11.5px] font-medium text-white transition-colors active:scale-95 hover:bg-emerald-500 disabled:opacity-50"
+                                                    title="Übernehmen"
                                                 >
-                                                    <ExternalLink className="h-3 w-3" />
-                                                    Prüfen
+                                                    <Check className="h-3.5 w-3.5" />
+                                                    {!isPackage && "Übernehmen"}
                                                 </button>
-                                            )}
-                                            <button
-                                                type="button"
-                                                disabled={busyKey !== null}
-                                                onClick={() => void run(`ok-${item.id}`, () => onAcceptProposal(item.id))}
-                                                className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[11.5px] font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
-                                                title="Übernehmen"
-                                            >
-                                                <Check className="h-3.5 w-3.5" />
-                                                {!isPackage && "Übernehmen"}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                disabled={busyKey !== null}
-                                                onClick={() => void run(`no-${item.id}`, () => onRejectProposal(item.id))}
-                                                className="inline-flex items-center gap-1 rounded-md border border-t2-line px-2 py-1 text-[11.5px] text-t2-ink-2 hover:text-rose-600 disabled:opacity-50"
-                                                title="Verwerfen"
-                                            >
-                                                <X className="h-3.5 w-3.5" />
-                                                {!isPackage && "Verwerfen"}
-                                            </button>
-                                        </div>
-                                    </li>
-                                ))}
+                                                <button
+                                                    type="button"
+                                                    disabled={busyKey !== null}
+                                                    onClick={() => void run(`no-${item.id}`, () => onRejectProposal(item.id))}
+                                                    className="inline-flex items-center gap-1 rounded-md border border-t2-line px-2 py-1 text-[11.5px] text-t2-ink-2 transition-colors active:scale-95 hover:text-rose-600 disabled:opacity-50"
+                                                    title="Verwerfen"
+                                                >
+                                                    <X className="h-3.5 w-3.5" />
+                                                    {!isPackage && "Verwerfen"}
+                                                </button>
+                                            </div>
+                                        </motion.li>
+                                    ))}
+                                </AnimatePresence>
                             </ul>
                         </div>
                     );

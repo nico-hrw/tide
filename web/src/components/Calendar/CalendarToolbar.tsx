@@ -102,10 +102,10 @@ export function CalendarToolbar({
                             aria-expanded={viewMenuOpen}
                         >
                             {currentLabel}
-                            <ChevronDown size={14} />
+                            <ChevronDown size={14} className={`transition-transform duration-150 ${viewMenuOpen ? 'rotate-180' : ''}`} />
                         </button>
                         {viewMenuOpen && (
-                            <div role="menu" className="absolute right-0 top-full z-[600] mt-1 flex w-44 flex-col gap-0.5 rounded-[12px] bg-t2-surface p-1.5 shadow-[0_0_0_1px_var(--t2-line)]">
+                            <div role="menu" className="absolute right-0 top-full z-[600] mt-1 flex w-44 flex-col gap-0.5 rounded-[12px] bg-t2-surface p-1.5 shadow-[0_0_0_1px_var(--t2-line)] animate-in fade-in zoom-in-95 duration-150">
                                 {VIEW_OPTIONS.map((opt) => (
                                     <button
                                         key={opt.id}

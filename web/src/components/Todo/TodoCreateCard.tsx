@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, X, Tag, Repeat, Calendar } from 'lucide-react';
 import type { Tag as TagItem } from '@/lib/tags';
 import TagPicker from '@/components/Tags/TagPicker';
@@ -105,16 +106,25 @@ export const TodoCreateCard: React.FC<TodoCreateCardProps> = ({
                         {RECURRENCE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </select>
                     </div>
-                    {draft.recurrence !== 'none' && (
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs text-t2-ink-2 ">Bis:</span>
-                        <input
-                          type="date" value={draft.recurrenceEnd} onChange={(e) => setDraft((p) => ({ ...p, recurrenceEnd: e.target.value }))}
-                          className="px-3 py-1.5 text-xs bg-t2-sub  border border-t2-line  rounded-xl text-t2-ink  focus:outline-none cursor-pointer min-h-[36px]"
-                          aria-label="Serie bis"
-                        />
-                      </div>
-                    )}
+                    <AnimatePresence initial={false}>
+                      {draft.recurrence !== 'none' && (
+                        <motion.div
+                          key="recurrence-end"
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.16, ease: 'easeOut' }}
+                          className="overflow-hidden flex items-center gap-1.5"
+                        >
+                          <span className="text-xs text-t2-ink-2 ">Bis:</span>
+                          <input
+                            type="date" value={draft.recurrenceEnd} onChange={(e) => setDraft((p) => ({ ...p, recurrenceEnd: e.target.value }))}
+                            className="px-3 py-1.5 text-xs bg-t2-sub  border border-t2-line  rounded-xl text-t2-ink  focus:outline-none cursor-pointer min-h-[36px]"
+                            aria-label="Serie bis"
+                          />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
 
                     <label className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-t2-sub  border border-t2-line  rounded-xl text-t2-ink  cursor-pointer min-h-[36px] select-none hover:bg-t2-hover  transition-colors">
                       <Calendar size={14} className="text-t2-accent shrink-0" />

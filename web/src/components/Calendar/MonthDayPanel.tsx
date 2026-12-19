@@ -4,6 +4,7 @@ import React from 'react';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { Clock, FileText, Pencil, X } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { getEventGroupIds } from '@/lib/calendarUtils';
 import { resolveCategory } from '@/lib/calendarColors';
 import type { CalendarEvent } from './types';
@@ -46,20 +47,23 @@ export function MonthDayPanel({
             </div>
             <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
                 {sorted.length === 0 && <p className="px-1 py-6 text-center text-sm text-t2-ink-3">Keine Termine</p>}
-                {sorted.map((ev) => {
+                {sorted.map((ev, idx) => {
                     const c = eventColors(ev, themes);
                     const active = ev.id === selectedId;
                     return (
-                        <button
+                        <motion.button
                             key={ev.id}
                             type="button"
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.16, delay: Math.min(idx * 0.025, 0.15) }}
                             onClick={() => onSelect(ev)}
                             style={{ background: c.bg, color: c.ink }}
                             className={`w-full shrink-0 rounded-xl px-3.5 py-2.5 text-left transition-all hover:brightness-[0.94] ${active ? 'ring-2 ring-t2-ink' : ''}`}
                         >
                             <div className="truncate text-[13.5px] font-bold leading-tight">{ev.title || 'Ohne Titel'}</div>
                             <div className="mt-0.5 text-[12px] font-medium opacity-80 tabular-nums">{timeLabel(ev)}</div>
-                        </button>
+                        </motion.button>
                     );
                 })}
             </div>

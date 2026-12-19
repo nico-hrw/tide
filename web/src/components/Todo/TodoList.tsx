@@ -724,18 +724,27 @@ export const TodoList: React.FC<TodoListProps> = ({ className = '', onSelectTask
             });
           }}
           topSlot={(
-            <>
+            <AnimatePresence initial={false}>
               {isCreateOpen && (
-                <TodoCreateCard
-                  draft={draft} setDraft={setDraft} titleInputRef={titleInputRef}
-                  allTags={allTags}
-                  isSubmitting={isSubmitting} handleAddTask={handleAddTask}
-                  handleCreateTag={ensureTag}
-                  onClose={() => setIsCreateOpen(false)}
-                  {...noTagProps}
-                />
+                <motion.div
+                  key="todo-create-card-desktop"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  className="overflow-hidden"
+                >
+                  <TodoCreateCard
+                    draft={draft} setDraft={setDraft} titleInputRef={titleInputRef}
+                    allTags={allTags}
+                    isSubmitting={isSubmitting} handleAddTask={handleAddTask}
+                    handleCreateTag={ensureTag}
+                    onClose={() => setIsCreateOpen(false)}
+                    {...noTagProps}
+                  />
+                </motion.div>
               )}
-            </>
+            </AnimatePresence>
           )}
         />
       ) : (
@@ -788,16 +797,27 @@ export const TodoList: React.FC<TodoListProps> = ({ className = '', onSelectTask
                   className={`flex flex-col ${editingTaskId !== null ? 'h-full flex-1 min-h-0 gap-0' : 'gap-4 sm:gap-5'}`}
                 >
                   {/* Task Creation Form Card (Collapsed by default) */}
-                  {isCreateOpen && (
-                    <TodoCreateCard
-                      draft={draft} setDraft={setDraft} titleInputRef={titleInputRef}
-                      allTags={allTags}
-                      isSubmitting={isSubmitting} handleAddTask={handleAddTask}
-                      handleCreateTag={ensureTag}
-                      onClose={() => setIsCreateOpen(false)}
-                      {...noTagProps}
-                    />
-                  )}
+                  <AnimatePresence initial={false}>
+                    {isCreateOpen && (
+                      <motion.div
+                        key="todo-create-card-mobile"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <TodoCreateCard
+                          draft={draft} setDraft={setDraft} titleInputRef={titleInputRef}
+                          allTags={allTags}
+                          isSubmitting={isSubmitting} handleAddTask={handleAddTask}
+                          handleCreateTag={ensureTag}
+                          onClose={() => setIsCreateOpen(false)}
+                          {...noTagProps}
+                        />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
 
 
 

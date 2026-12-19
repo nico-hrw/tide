@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Calendar, FileText, CheckSquare, MoreHorizontal, Plus } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 export type MobileTab = 'calendar' | 'notes' | 'todos';
 
@@ -56,12 +57,30 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         }}
         aria-label={tab.label}
         aria-current={isActive ? 'page' : undefined}
-        className={`${itemBase} ${isActive ? 'bg-t2-sub text-t2-ink' : 'text-t2-ink-3'}`}
+        className={`${itemBase} ${isActive ? 'text-t2-ink' : 'text-t2-ink-3'}`}
       >
-        <Icon size={20} strokeWidth={1.7} />
-        {isActive && <span>{tab.label}</span>}
+        {isActive && (
+          <motion.span
+            layoutId="mobile-nav-pill"
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            className="absolute inset-0 rounded-2xl bg-t2-sub pointer-events-none"
+          />
+        )}
+        <span className="relative z-10 flex items-center">
+          <Icon size={20} strokeWidth={1.7} />
+        </span>
+        {isActive && (
+          <motion.span
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.15, ease: [0.2, 0.8, 0.2, 1] }}
+            className="relative z-10"
+          >
+            {tab.label}
+          </motion.span>
+        )}
         {typeof badgeCount === 'number' && badgeCount > 0 && (
-          <span className="absolute -top-1 -right-0.5 min-w-[18px] h-[18px] px-1 bg-t2-late text-white text-[11px] font-bold rounded-full flex items-center justify-center pointer-events-none">
+          <span className="absolute z-10 -top-1 -right-0.5 min-w-[18px] h-[18px] px-1 bg-t2-late text-white text-[11px] font-bold rounded-full flex items-center justify-center pointer-events-none">
             {badgeCount > 99 ? '99+' : badgeCount}
           </span>
         )}

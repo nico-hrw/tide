@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import { isSameDay, format, startOfWeek, addDays } from 'date-fns';
 import { useDataStore, useWeekStartsOn } from '@/store/useDataStore';
 import { isItemUnlocked, ItemSecuritySettings } from '@/lib/pinSecurity';
@@ -389,39 +390,47 @@ export default function MobileLayout({
       />
       <AndroidUpdateBanner />
       <MobileAndroidBanner />
-      {activeTab === 'calendar' ? (
-        <MobileCalendarTab
-          activeDate={activeDate} setActiveDate={setActiveDate} calViewMode={calViewMode} expandedEvents={expandedEvents}
-          theme={theme} now={now} weekStartsOn={weekStartsOn} dayViewDays={dayViewDays} setDayViewDays={setDayViewDays}
-          onSelectEvent={setSelectedEvent} onEditEvent={(ev) => { setSelectedEvent(null); setEditingEvent(ev); }}
-          onNewEvent={(date, endDate, meta) => onNewEvent?.(date, endDate, meta)}
-          onCreateEvent={(date) => setCreateModal({ open: true, mode: 'event', date })} onEventClick={onEventClick}
-          onEventUpdate={onEventUpdate} onEventDelete={onEventDelete} onTaskComplete={onTaskComplete} onTodayClick={handleGoToToday} themes={resolvedThemes}
-          onCalViewModeChange={setCalViewMode} onOpenTodos={() => changeTab('todos')}
-          hiddenExternalCount={hiddenExternalCount} showHiddenExternal={showHiddenExternal}
-          onToggleShowHiddenExternal={() => setShowHiddenExternal((v) => !v)}
-          onUnhideAllExternal={() => { unhideAllEvents(); setShowHiddenExternal(false); }}
-        />
-      ) : null}
-      {activeTab === 'notes' ? (
-        <MobileNotesTab
-          files={files} folders={folders} activeNoteId={activeNoteId} onNoteSelect={openNote} onOpenNote={openNote}
-          onNewNote={onNewNote} onNewFolder={onNewFolder} onStartEditing={() => setUi((p) => ({ ...p, editingNote: true }))}
-          searchQuery={searchQuery} notesViewMode={notesViewMode} setNotesViewMode={setNotesViewMode}
-          isSharedFolderOpen={isSharedFolderOpen} setIsSharedFolderOpen={setIsSharedFolderOpen} dragOverFolderId={dragOverFolderId}
-          setDragOverFolderId={setDragOverFolderId} draggingNote={draggingNote} handleNoteDragStart={handleNoteDragStart}
-          setContextMenu={setContextMenu} onPromptPin={setPinPromptItem}
-        />
-      ) : null}
-      {activeTab === 'todos' ? (
-        <div
-          className="mobile-todos-container w-full h-full flex flex-col flex-1 min-h-0 relative max-w-full overflow-hidden bg-t2-sub"
-          style={{ paddingBottom: 'max(64px, calc(56px + env(safe-area-inset-bottom)))' }}
-        >
-          <style>{`.mobile-todos-container .sticky.top-0{padding-top:max(8px,calc(env(safe-area-inset-top) + 4px))!important}.mobile-todos-container .max-w-4xl,.mobile-todos-container .md\\:max-w-5xl{padding:12px 12px calc(28px + env(safe-area-inset-bottom)) 12px!important;gap:12px!important;max-width:100%!important}`}</style>
-          <MobileTodoStyleProvider><MobileTodoView /></MobileTodoStyleProvider>
-        </div>
-      ) : null}
+      <motion.div
+        key={activeTab}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.14 }}
+        className="flex-1 min-h-0 flex flex-col overflow-hidden"
+      >
+        {activeTab === 'calendar' ? (
+          <MobileCalendarTab
+            activeDate={activeDate} setActiveDate={setActiveDate} calViewMode={calViewMode} expandedEvents={expandedEvents}
+            theme={theme} now={now} weekStartsOn={weekStartsOn} dayViewDays={dayViewDays} setDayViewDays={setDayViewDays}
+            onSelectEvent={setSelectedEvent} onEditEvent={(ev) => { setSelectedEvent(null); setEditingEvent(ev); }}
+            onNewEvent={(date, endDate, meta) => onNewEvent?.(date, endDate, meta)}
+            onCreateEvent={(date) => setCreateModal({ open: true, mode: 'event', date })} onEventClick={onEventClick}
+            onEventUpdate={onEventUpdate} onEventDelete={onEventDelete} onTaskComplete={onTaskComplete} onTodayClick={handleGoToToday} themes={resolvedThemes}
+            onCalViewModeChange={setCalViewMode} onOpenTodos={() => changeTab('todos')}
+            hiddenExternalCount={hiddenExternalCount} showHiddenExternal={showHiddenExternal}
+            onToggleShowHiddenExternal={() => setShowHiddenExternal((v) => !v)}
+            onUnhideAllExternal={() => { unhideAllEvents(); setShowHiddenExternal(false); }}
+          />
+        ) : null}
+        {activeTab === 'notes' ? (
+          <MobileNotesTab
+            files={files} folders={folders} activeNoteId={activeNoteId} onNoteSelect={openNote} onOpenNote={openNote}
+            onNewNote={onNewNote} onNewFolder={onNewFolder} onStartEditing={() => setUi((p) => ({ ...p, editingNote: true }))}
+            searchQuery={searchQuery} notesViewMode={notesViewMode} setNotesViewMode={setNotesViewMode}
+            isSharedFolderOpen={isSharedFolderOpen} setIsSharedFolderOpen={setIsSharedFolderOpen} dragOverFolderId={dragOverFolderId}
+            setDragOverFolderId={setDragOverFolderId} draggingNote={draggingNote} handleNoteDragStart={handleNoteDragStart}
+            setContextMenu={setContextMenu} onPromptPin={setPinPromptItem}
+          />
+        ) : null}
+        {activeTab === 'todos' ? (
+          <div
+            className="mobile-todos-container w-full h-full flex flex-col flex-1 min-h-0 relative max-w-full overflow-hidden bg-t2-sub"
+            style={{ paddingBottom: 'max(64px, calc(56px + env(safe-area-inset-bottom)))' }}
+          >
+            <style>{`.mobile-todos-container .sticky.top-0{padding-top:max(8px,calc(env(safe-area-inset-top) + 4px))!important}.mobile-todos-container .max-w-4xl,.mobile-todos-container .md\\:max-w-5xl{padding:12px 12px calc(28px + env(safe-area-inset-bottom)) 12px!important;gap:12px!important;max-width:100%!important}`}</style>
+            <MobileTodoStyleProvider><MobileTodoView /></MobileTodoStyleProvider>
+          </div>
+        ) : null}
+      </motion.div>
       <MobileBottomDock
         activeTab={activeTab} setActiveTab={changeTab} navBadges={navBadges} editingTodoId={editingTodoId}
         onCancelEditTodo={() => dispatchTodoAction('tide:todo-cancel-edit', { source: 'mobile' })}

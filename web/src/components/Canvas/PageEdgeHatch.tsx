@@ -11,7 +11,6 @@ const hatch: React.CSSProperties = {
     zIndex: 0,
     backgroundColor: 'color-mix(in srgb, var(--t2-accent) 10%, transparent)',
     backgroundImage: 'repeating-linear-gradient(135deg, var(--t2-accent) 0 1.5px, transparent 1.5px 6px)',
-    opacity: 0.6,
     borderRadius: 4,
     transition: 'opacity 0.12s',
 };
@@ -33,9 +32,9 @@ interface PageEdgeHatchProps {
 export function PageEdgeHatch({ edges, left, top, width, height, pageWidth }: PageEdgeHatchProps) {
     return (
         <>
-            {edges.includes('left') && <div aria-hidden style={{ ...hatch, left: -STRIP - GAP, top, width: STRIP, height }} />}
-            {edges.includes('right') && <div aria-hidden style={{ ...hatch, left: pageWidth + GAP, top, width: STRIP, height }} />}
-            {edges.includes('top') && <div aria-hidden style={{ ...hatch, left, top: -STRIP - GAP, width, height: STRIP }} />}
+            <div aria-hidden style={{ ...hatch, left: -STRIP - GAP, top, width: STRIP, height, opacity: edges.includes('left') ? 1 : 0 }} />
+            <div aria-hidden style={{ ...hatch, left: pageWidth + GAP, top, width: STRIP, height, opacity: edges.includes('right') ? 1 : 0 }} />
+            <div aria-hidden style={{ ...hatch, left, top: -STRIP - GAP, width, height: STRIP, opacity: edges.includes('top') ? 1 : 0 }} />
         </>
     );
 }

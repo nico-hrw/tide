@@ -123,6 +123,16 @@ export const DT = {
         cancel: '#EA580C',
         share: '#0D9488',
     },
+
+    // Motion & Microanimation presets
+    motion: {
+        fast: 0.12,
+        normal: 0.2,
+        slow: 0.3,
+        easeOut: [0.2, 0.8, 0.2, 1] as const,
+        spring: { type: 'spring' as const, stiffness: 420, damping: 32 },
+        springSnappy: { type: 'spring' as const, stiffness: 520, damping: 34 },
+    },
 };
 
 /**

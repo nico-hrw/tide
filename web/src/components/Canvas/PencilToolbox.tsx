@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
     Pen,
     Highlighter,
@@ -196,38 +197,46 @@ export const PencilToolbox: React.FC<PencilToolboxProps> = ({
     );
 
     const isVisible = isTabletOrPenDetected || manuallyOpened;
-    if (!isVisible) {
-        return null;
-    }
-
-    if (isMinimized) {
-        return (
-            <button
-                type="button"
-                onClick={() => {
-                    setManuallyOpened(true);
-                    setIsMinimized(false);
-                }}
-                title="Zeichenwerkzeuge öffnen"
-                aria-label="Zeichenwerkzeuge öffnen"
-                className={`${FLOAT} fixed right-4 z-[110] flex h-11 items-center gap-2 rounded-full px-4 text-[13px] font-medium text-t2-ink active:scale-95 transition-transform`}
-                style={{ bottom: 'max(16px, env(safe-area-inset-bottom))' }}
-            >
-                <Pencil size={16} className={mode === 'draw' ? 'text-t2-blue' : ''} />
-                Stift
-                {strokeCount > 0 && <span className="rounded-full bg-t2-sub px-1.5 text-[11px] text-t2-ink-2">{strokeCount}</span>}
-            </button>
-        );
-    }
 
     return (
-        <div
-            role="toolbar"
-            aria-label="Zeichenwerkzeuge"
-            onPointerDown={(e) => e.stopPropagation()}
-            className={`${FLOAT} fixed left-1/2 z-[120] flex max-w-[96vw] -translate-x-1/2 items-center gap-1 rounded-[18px] p-1.5 text-t2-ink select-none`}
-            style={{ bottom: 'max(16px, env(safe-area-inset-bottom))' }}
-        >
+        <AnimatePresence initial={false}>
+            {isVisible && isMinimized && (
+                <motion.button
+                    key="minimized"
+                    type="button"
+                    onClick={() => {
+                        setManuallyOpened(true);
+                        setIsMinimized(false);
+                    }}
+                    title="Zeichenwerkzeuge öffnen"
+                    aria-label="Zeichenwerkzeuge öffnen"
+                    initial={{ opacity: 0, scale: 0.9, y: 10 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.9, y: 10 }}
+                    transition={{ duration: 0.18, ease: 'easeOut' }}
+                    whileTap={{ scale: 0.95 }}
+                    className={`${FLOAT} fixed right-4 z-[110] flex h-11 items-center gap-2 rounded-full px-4 text-[13px] font-medium text-t2-ink`}
+                    style={{ bottom: 'max(16px, env(safe-area-inset-bottom))' }}
+                >
+                    <Pencil size={16} className={mode === 'draw' ? 'text-t2-blue' : ''} />
+                    Stift
+                    {strokeCount > 0 && <span className="rounded-full bg-t2-sub px-1.5 text-[11px] text-t2-ink-2">{strokeCount}</span>}
+                </motion.button>
+            )}
+
+            {isVisible && !isMinimized && (
+                <motion.div
+                    key="expanded"
+                    role="toolbar"
+                    aria-label="Zeichenwerkzeuge"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    initial={{ opacity: 0, scale: 0.95, y: 12, x: '-50%' }}
+                    animate={{ opacity: 1, scale: 1, y: 0, x: '-50%' }}
+                    exit={{ opacity: 0, scale: 0.95, y: 12, x: '-50%' }}
+                    transition={{ duration: 0.18, ease: 'easeOut' }}
+                    className={`${FLOAT} fixed left-1/2 z-[120] flex max-w-[96vw] items-center gap-1 rounded-[18px] p-1.5 text-t2-ink select-none`}
+                    style={{ bottom: 'max(16px, env(safe-area-inset-bottom))' }}
+                >
             {/* Mode: handwriting converted to text vs. free drawing */}
             <div className="flex items-center gap-0.5 rounded-[12px] bg-t2-sub p-0.5">
                 <button
@@ -333,23 +342,32 @@ export const PencilToolbox: React.FC<PencilToolboxProps> = ({
                     <Redo2 size={17} />
                 </button>
 
-                {selectedCount > 0 && (
-                    <button
-                        type="button"
-                        onClick={onDeleteSelected}
-                        title={`Auswahl löschen (${selectedCount})`}
-                        className="flex h-10 items-center gap-1.5 rounded-[12px] px-3 text-[13px] font-medium text-t2-now hover:bg-t2-hover"
-                    >
-                        <Trash2 size={15} />
-                        {selectedCount}
-                    </button>
-                )}
+                <AnimatePresence initial={false}>
+                    {selectedCount > 0 && (
+                        <motion.button
+                            key="delete-selected"
+                            type="button"
+                            onClick={onDeleteSelected}
+                            title={`Auswahl löschen (${selectedCount})`}
+                            initial={{ opacity: 0, width: 0, paddingLeft: 0, paddingRight: 0 }}
+                            animate={{ opacity: 1, width: 'auto', paddingLeft: 12, paddingRight: 12 }}
+                            exit={{ opacity: 0, width: 0, paddingLeft: 0, paddingRight: 0 }}
+                            transition={{ duration: 0.16, ease: 'easeOut' }}
+                            className="flex h-10 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-[12px] text-[13px] font-medium text-t2-now hover:bg-t2-hover"
+                        >
+                            <Trash2 size={15} className="shrink-0" />
+                            <span>{selectedCount}</span>
+                        </motion.button>
+                    )}
+                </AnimatePresence>
 
                 <button type="button" onClick={() => setIsMinimized(true)} title="Leiste minimieren" aria-label="Leiste minimieren" className={`${TOUCH} rounded-[12px] text-t2-ink-3 hover:bg-t2-hover`}>
                     <ChevronDown size={17} />
                 </button>
             </div>
-        </div>
+                </motion.div>
+            )}
+        </AnimatePresence>
     );
 };
 

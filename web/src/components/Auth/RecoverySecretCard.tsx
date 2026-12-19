@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Download, Mail } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, Copy, Download, Mail } from "lucide-react";
 import { buildRecoveryMailto, buildRecoveryText, RECOVERY_FILE_NAME } from "@/lib/recovery/recoveryMail";
 
 export interface RecoverySecretCardLabels {
@@ -77,7 +78,31 @@ export function RecoverySecretCard({ secret, email, labels = DE_LABELS, onSaved 
                     {labels.mail}
                 </a>
                 <button type="button" onClick={copy} className={buttonClass}>
-                    <Copy className="h-4 w-4" aria-hidden />
+                    <AnimatePresence mode="wait" initial={false}>
+                        {copied ? (
+                            <motion.span
+                                key="check"
+                                initial={{ opacity: 0, scale: 0.75 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.75 }}
+                                transition={{ duration: 0.15 }}
+                                className="inline-flex items-center"
+                            >
+                                <Check className="h-4 w-4" aria-hidden />
+                            </motion.span>
+                        ) : (
+                            <motion.span
+                                key="copy"
+                                initial={{ opacity: 0, scale: 0.75 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.75 }}
+                                transition={{ duration: 0.15 }}
+                                className="inline-flex items-center"
+                            >
+                                <Copy className="h-4 w-4" aria-hidden />
+                            </motion.span>
+                        )}
+                    </AnimatePresence>
                     {copied ? labels.copied : labels.copy}
                 </button>
                 <button type="button" onClick={download} className={buttonClass}>

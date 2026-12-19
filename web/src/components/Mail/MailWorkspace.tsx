@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Loader2, Mail, Paperclip, RefreshCw, Search, Star, Trash2 } from 'lucide-react';
 import { highlightBackground } from '@/lib/mailRules';
 import MailAccountModal from './MailAccountModal';
@@ -140,44 +141,51 @@ export default function MailWorkspace({ isActive }: MailWorkspaceProps) {
                     ) : messages.length === 0 ? (
                         <div className="px-4 py-12 text-center text-xs text-t2-ink-3">Keine Nachrichten gefunden.</div>
                     ) : (
-                        messages.map((msg) => {
-                            const isSelected = selectedMessage?.id === msg.id;
-                            const bg = msg.highlighted ? highlightBackground(msg.highlight_color) : undefined;
-                            return (
-                                <div
-                                    key={msg.id}
-                                    className={`group relative transition-colors ${isSelected ? 'bg-t2-sub' : 'hover:bg-t2-hover'}`}
-                                    style={!isSelected && bg ? { backgroundColor: bg } : undefined}
-                                >
-                                    <button type="button" onClick={() => void openMessage(msg)} className="flex w-full flex-col gap-1 px-3.5 py-2.5 text-left cursor-pointer">
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="flex min-w-0 items-center gap-1.5 text-xs">
-                                                {selection.kind !== 'account' && <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: msg.account_color || '#3B82F6' }} title={msg.account_label} />}
-                                                <span className={`truncate ${msg.is_read ? 'text-t2-ink-2' : 'font-semibold text-t2-ink'}`}>{msg.from_name || msg.from_address}</span>
-                                            </span>
-                                            <span className="shrink-0 text-[11px] text-t2-ink-3">{formatMailDate(msg.received_at)}</span>
-                                        </div>
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className={`truncate text-xs ${msg.is_read ? 'text-t2-ink-2' : 'font-semibold text-t2-ink'}`}>{msg.subject || '(Kein Betreff)'}</span>
-                                            <div className="flex shrink-0 items-center gap-1 text-t2-ink-3">
-                                                {msg.has_attachments && <Paperclip size={11} />}
-                                                {msg.is_starred && <Star size={11} className="fill-amber-400 text-amber-400" />}
-                                            </div>
-                                        </div>
-                                        <p className="line-clamp-1 text-[11px] text-t2-ink-3">{msg.snippet}</p>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        title="Löschen"
-                                        aria-label={`Mail „${msg.subject || 'ohne Betreff'}“ löschen`}
-                                        onClick={() => void deleteMessage(msg)}
-                                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-t2-surface p-1.5 text-t2-ink-3 opacity-0 shadow-sm hover:text-red-500 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                        <AnimatePresence initial={false}>
+                            {messages.map((msg) => {
+                                const isSelected = selectedMessage?.id === msg.id;
+                                const bg = msg.highlighted ? highlightBackground(msg.highlight_color) : undefined;
+                                return (
+                                    <motion.div
+                                        key={msg.id}
+                                        layout="position"
+                                        initial={{ opacity: 0 }}
+                                        animate={{ opacity: 1 }}
+                                        exit={{ opacity: 0, height: 0, overflow: 'hidden' }}
+                                        transition={{ duration: 0.15, ease: [0.2, 0.8, 0.2, 1] }}
+                                        className={`group relative transition-colors ${isSelected ? 'bg-t2-sub' : 'hover:bg-t2-hover'}`}
+                                        style={!isSelected && bg ? { backgroundColor: bg } : undefined}
                                     >
-                                        <Trash2 size={13} />
-                                    </button>
-                                </div>
-                            );
-                        })
+                                        <button type="button" onClick={() => void openMessage(msg)} className="flex w-full flex-col gap-1 px-3.5 py-2.5 text-left cursor-pointer">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="flex min-w-0 items-center gap-1.5 text-xs">
+                                                    {selection.kind !== 'account' && <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: msg.account_color || '#3B82F6' }} title={msg.account_label} />}
+                                                    <span className={`truncate ${msg.is_read ? 'text-t2-ink-2' : 'font-semibold text-t2-ink'}`}>{msg.from_name || msg.from_address}</span>
+                                                </span>
+                                                <span className="shrink-0 text-[11px] text-t2-ink-3">{formatMailDate(msg.received_at)}</span>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className={`truncate text-xs ${msg.is_read ? 'text-t2-ink-2' : 'font-semibold text-t2-ink'}`}>{msg.subject || '(Kein Betreff)'}</span>
+                                                <div className="flex shrink-0 items-center gap-1 text-t2-ink-3">
+                                                    {msg.has_attachments && <Paperclip size={11} />}
+                                                    {msg.is_starred && <Star size={11} className="fill-amber-400 text-amber-400" />}
+                                                </div>
+                                            </div>
+                                            <p className="line-clamp-1 text-[11px] text-t2-ink-3">{msg.snippet}</p>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            title="Löschen"
+                                            aria-label={`Mail „${msg.subject || 'ohne Betreff'}“ löschen`}
+                                            onClick={() => void deleteMessage(msg)}
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-t2-surface p-1.5 text-t2-ink-3 opacity-0 shadow-sm transition-opacity duration-150 hover:text-red-500 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                                        >
+                                            <Trash2 size={13} />
+                                        </button>
+                                    </motion.div>
+                                );
+                            })}
+                        </AnimatePresence>
                     )}
                 </div>
             </section>
@@ -203,19 +211,20 @@ export default function MailWorkspace({ isActive }: MailWorkspaceProps) {
                         )}
                     </div>
                 ) : (
-                    <MailReader
-                        key={selectedMessage.id}
-                        message={selectedMessage}
-                        loadImagesByDefault={Boolean(messageAccount?.load_remote_images)}
-                        folders={folderCache[selectedMessage.account_id] ?? []}
-                        busy={acting}
-                        onToggleRead={() => void toggleRead(selectedMessage)}
-                        onToggleStar={() => void toggleStar(selectedMessage)}
-                        onDelete={() => void deleteMessage(selectedMessage)}
-                        onMove={(target) => void moveMessage(selectedMessage, target)}
-                        rules={rules}
-                        onApplyRule={(rule) => void applyRuleToMessage(selectedMessage, rule)}
-                    />
+                    <div key={selectedMessage.id} className="flex min-h-0 flex-1 flex-col animate-in fade-in duration-150">
+                        <MailReader
+                            message={selectedMessage}
+                            loadImagesByDefault={Boolean(messageAccount?.load_remote_images)}
+                            folders={folderCache[selectedMessage.account_id] ?? []}
+                            busy={acting}
+                            onToggleRead={() => void toggleRead(selectedMessage)}
+                            onToggleStar={() => void toggleStar(selectedMessage)}
+                            onDelete={() => void deleteMessage(selectedMessage)}
+                            onMove={(target) => void moveMessage(selectedMessage, target)}
+                            rules={rules}
+                            onApplyRule={(rule) => void applyRuleToMessage(selectedMessage, rule)}
+                        />
+                    </div>
                 )}
             </main>
 

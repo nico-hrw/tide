@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { motion } from 'framer-motion';
 import { Search, FileText, Calendar, CheckSquare, X, Loader2 } from 'lucide-react';
 import Fuse from 'fuse.js';
 import { loadSearchIndex, SearchIndexEntry } from '@/lib/searchIndex';
@@ -188,18 +189,26 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                                             type="button"
                                             onClick={() => handleSelect(item)}
                                             onMouseEnter={() => setSelectedIndex(idx)}
-                                            className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-left text-sm transition-colors ${
+                                            className={`relative w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-left text-sm transition-colors ${
                                                 isSelected
-                                                    ? 'bg-t2-sub  text-t2-accent '
+                                                    ? 'text-t2-accent '
                                                     : 'hover:bg-t2-hover '
                                             }`}
                                         >
-                                            <div className="flex items-center gap-2.5 min-w-0">
+                                            {isSelected && (
+                                                <motion.span
+                                                    layoutId="cmd-palette-active"
+                                                    aria-hidden="true"
+                                                    transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                                                    className="pointer-events-none absolute inset-0 rounded-lg bg-t2-sub"
+                                                />
+                                            )}
+                                            <div className="relative z-10 flex items-center gap-2.5 min-w-0">
                                                 {getItemIcon(item.type)}
                                                 <span className="truncate font-medium">{item.title}</span>
                                             </div>
                                             <span
-                                                className="text-[11px] uppercase tracking-wide px-1.5 py-0.5 rounded border shrink-0"
+                                                className="relative z-10 text-[11px] uppercase tracking-wide px-1.5 py-0.5 rounded border shrink-0"
                                                 style={{ borderColor: DT.borderColor, color: DT.mutedText(isDark) }}
                                             >
                                                 {item.type}

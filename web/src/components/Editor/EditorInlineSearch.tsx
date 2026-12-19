@@ -346,101 +346,112 @@ export function EditorInlineSearch({ editor }: EditorInlineSearchProps) {
         return { top, left };
     }, [position]);
 
-    if (typeof document === 'undefined' || !isOpen || !position) return null;
+    if (typeof document === 'undefined') return null;
 
     return createPortal(
         <AnimatePresence>
-            <motion.div
-                ref={containerRef}
-                initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                transition={{ duration: 0.15, ease: 'easeOut' }}
-                style={{
-                    position: 'fixed',
-                    top: computedPosition.top,
-                    left: computedPosition.left,
-                    width: POPUP_WIDTH,
-                    zIndex: 9999,
-                    borderRadius: DT.radiusLg,
-                }}
-                className="bg-t2-surface  backdrop-blur-xl border border-t2-line  shadow-2xl p-2.5 flex flex-col gap-2 text-t2-ink  select-none"
-            >
-                {/* Search Input */}
-                <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-t2-hover  border border-t2-line  shadow-inner">
-                    <Search size={14} className="text-t2-ink-3  flex-shrink-0" />
-                    <input
-                        ref={inputRef}
-                        type="text"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        onKeyDown={handleKeyDown}
-                        placeholder="Suchen oder eingeben..."
-                        className="bg-transparent text-xs font-medium text-t2-ink  placeholder:text-t2-ink-3  outline-none w-full"
-                    />
-                    {query.trim().length > 0 && (
-                        <CornerDownLeft size={12} className="text-t2-ink-3  flex-shrink-0" />
-                    )}
-                </div>
+            {isOpen && position && (
+                <motion.div
+                    key="editor-inline-search"
+                    ref={containerRef}
+                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                    transition={{ duration: 0.15, ease: 'easeOut' }}
+                    style={{
+                        position: 'fixed',
+                        top: computedPosition.top,
+                        left: computedPosition.left,
+                        width: POPUP_WIDTH,
+                        zIndex: 9999,
+                        borderRadius: DT.radiusLg,
+                    }}
+                    className="bg-t2-surface  backdrop-blur-xl border border-t2-line  shadow-2xl p-2.5 flex flex-col gap-2 text-t2-ink  select-none"
+                >
+                    {/* Search Input */}
+                    <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-t2-hover  border border-t2-line  shadow-inner">
+                        <Search size={14} className="text-t2-ink-3  flex-shrink-0" />
+                        <input
+                            ref={inputRef}
+                            type="text"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            onKeyDown={handleKeyDown}
+                            placeholder="Suchen oder eingeben..."
+                            className="bg-transparent text-xs font-medium text-t2-ink  placeholder:text-t2-ink-3  outline-none w-full"
+                        />
+                        {query.trim().length > 0 && (
+                            <CornerDownLeft size={12} className="text-t2-ink-3  flex-shrink-0" />
+                        )}
+                    </div>
 
-                {/* Results list */}
-                {searchItems.length > 0 ? (
-                    <div className="flex flex-col gap-1 max-h-56 overflow-y-auto pr-0.5">
-                        {searchItems.map((item, idx) => {
-                            const isSelected = idx === selectedIndex;
-                            return (
-                                <button
-                                    key={item.id}
-                                    type="button"
-                                    onClick={() => handleSelectItem(item)}
-                                    className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg cursor-pointer transition-colors text-left w-full ${
-                                        isSelected
-                                            ? 'bg-t2-sub  border border-t2-line  text-t2-accent '
-                                            : 'hover:bg-t2-hover  text-t2-ink  border border-transparent'
-                                    }`}
-                                >
-                                    {item.type === 'date' && (
-                                        <Calendar size={13} className="text-t2-accent  flex-shrink-0" />
-                                    )}
-                                    {item.type === 'create-event' && (
-                                        <Plus size={13} className="text-t2-ink-2  flex-shrink-0" />
-                                    )}
-                                    {item.type === 'holiday' && (
-                                        <Sparkles size={13} className="text-amber-500 dark:text-amber-400 flex-shrink-0" />
-                                    )}
-                                    {item.type === 'note' && (
-                                        <NoteIcon size={13} className="text-t2-ink-2  flex-shrink-0" />
-                                    )}
-                                    {item.type === 'event' && (
-                                        <CalendarIcon size={13} className="text-t2-accent  flex-shrink-0" />
-                                    )}
-                                    <div className="flex flex-col min-w-0 flex-1">
-                                        <span className="text-xs font-semibold truncate leading-tight">
-                                            {item.label}
-                                        </span>
-                                        {item.sublabel && (
-                                            <span className="text-[11px] text-t2-ink-2  truncate leading-tight mt-0.5">
-                                                {item.sublabel}
-                                            </span>
+                    {/* Results list */}
+                    {searchItems.length > 0 ? (
+                        <div className="flex flex-col gap-1 max-h-56 overflow-y-auto pr-0.5">
+                            {searchItems.map((item, idx) => {
+                                const isSelected = idx === selectedIndex;
+                                return (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        onClick={() => handleSelectItem(item)}
+                                        className={`relative flex items-center gap-2.5 px-2.5 py-2 rounded-lg cursor-pointer transition-colors text-left w-full border border-transparent ${
+                                            isSelected
+                                                ? 'text-t2-accent '
+                                                : 'hover:bg-t2-hover  text-t2-ink '
+                                        }`}
+                                    >
+                                        {isSelected && (
+                                            <motion.span
+                                                layoutId="inline-search-active"
+                                                aria-hidden="true"
+                                                transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                                                className="pointer-events-none absolute inset-0 rounded-lg bg-t2-sub border border-t2-line"
+                                            />
                                         )}
-                                    </div>
-                                </button>
-                            );
-                        })}
-                    </div>
-                ) : (
-                    <div className="py-3 px-2 text-center text-xs text-t2-ink-3 ">
-                        Keine Ergebnisse gefunden.
-                    </div>
-                )}
+                                        {item.type === 'date' && (
+                                            <Calendar size={13} className="relative z-10 text-t2-accent  flex-shrink-0" />
+                                        )}
+                                        {item.type === 'create-event' && (
+                                            <Plus size={13} className="relative z-10 text-t2-ink-2  flex-shrink-0" />
+                                        )}
+                                        {item.type === 'holiday' && (
+                                            <Sparkles size={13} className="relative z-10 text-amber-500 dark:text-amber-400 flex-shrink-0" />
+                                        )}
+                                        {item.type === 'note' && (
+                                            <NoteIcon size={13} className="relative z-10 text-t2-ink-2  flex-shrink-0" />
+                                        )}
+                                        {item.type === 'event' && (
+                                            <CalendarIcon size={13} className="relative z-10 text-t2-accent  flex-shrink-0" />
+                                        )}
+                                        <div className="relative z-10 flex flex-col min-w-0 flex-1">
+                                            <span className="text-xs font-semibold truncate leading-tight">
+                                                {item.label}
+                                            </span>
+                                            {item.sublabel && (
+                                                <span className="text-[11px] text-t2-ink-2  truncate leading-tight mt-0.5">
+                                                    {item.sublabel}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <div className="py-3 px-2 text-center text-xs text-t2-ink-3 ">
+                            Keine Ergebnisse gefunden.
+                        </div>
+                    )}
 
-                {/* Footer hints */}
-                <div className="flex items-center justify-between px-1.5 pt-1 border-t border-t2-line-soft  text-[11px] text-t2-ink-3 ">
-                    <span>↑↓ navigieren</span>
-                    <span>↵ auswählen</span>
-                    <span>esc schließen</span>
-                </div>
-            </motion.div>
+                    {/* Footer hints */}
+                    <div className="flex items-center justify-between px-1.5 pt-1 border-t border-t2-line-soft  text-[11px] text-t2-ink-3 ">
+                        <span>↑↓ navigieren</span>
+                        <span>↵ auswählen</span>
+                        <span>esc schließen</span>
+                    </div>
+                </motion.div>
+            )}
         </AnimatePresence>,
         document.body
     );

@@ -11,6 +11,7 @@ import {
     isSameDay,
 } from "date-fns";
 import { Plus, CheckSquare, Square } from "lucide-react";
+import { motion } from "framer-motion";
 import { getHolidayForDate } from "@/lib/holidays";
 import { getEventGroupIds } from "@/lib/calendarUtils";
 import { useJobEventMatcher } from "@/hooks/useJobEventMatcher";
@@ -67,6 +68,7 @@ export default function DesktopMonthView({
     };
 
     const monthStart = startOfMonth(currentDate);
+    const monthKey = format(monthStart, "yyyy-MM");
     const monthEnd = endOfMonth(monthStart);
     const startDate = startOfWeek(monthStart, { weekStartsOn });
     const endDate = endOfWeek(monthEnd, { weekStartsOn });
@@ -113,7 +115,15 @@ export default function DesktopMonthView({
                 </div>
 
                 {/* Month Day Grid */}
-                <div ref={gridRef} style={{ touchAction: "manipulation" }} className="grid grid-cols-[repeat(7,minmax(0,1fr))] flex-1 auto-rows-[minmax(96px,1fr)] overflow-y-auto gap-1.5 p-2">
+                <motion.div
+                    ref={gridRef}
+                    key={monthKey}
+                    initial={{ opacity: 0.6 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.16 }}
+                    style={{ touchAction: "manipulation" }}
+                    className="grid grid-cols-[repeat(7,minmax(0,1fr))] flex-1 auto-rows-[minmax(96px,1fr)] overflow-y-auto gap-1.5 p-2"
+                >
                     {days.map((day) => {
                         const dayKey = format(day, "yyyy-MM-dd");
                         const isCurMonth = isSameMonth(day, currentDate);
@@ -281,7 +291,7 @@ export default function DesktopMonthView({
                         </div>
                     );
                 })}
-                </div>
+                </motion.div>
             </div>
         </div>
         {/* Details of the selected event: a few lines under the calendar */}

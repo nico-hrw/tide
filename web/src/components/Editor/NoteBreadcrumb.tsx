@@ -27,7 +27,7 @@ export default function NoteBreadcrumb({ noteId, files }: NoteBreadcrumbProps) {
     if (trail.length === 0) return null;
     const path = "/" + trail.map((name) => `${name}/`).join("");
     return (
-        <nav aria-label="Pfad" className="mb-1 text-xs font-normal text-t2-ink-3 truncate">
+        <nav key={path} aria-label="Pfad" className="mb-1 text-xs font-normal text-t2-ink-3 truncate animate-in fade-in duration-150">
             {path}
         </nav>
     );

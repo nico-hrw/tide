@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { motion } from "framer-motion";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
-import { Check, MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { getEventGroupIds } from "../../lib/calendarUtils";
 import { isFromOtherWorkspace } from "@/lib/todoSafes";
 import { DT } from "@/lib/designTokens";
@@ -341,10 +342,38 @@ export default function EventPopover({
                                     </div>
                                     <div className="mt-1 flex items-start gap-2.5 pr-2.5">
                                         {isTask && (
-                                            <button type="button" role="checkbox" aria-checked={isCompleted} aria-label="Erledigt" onClick={() => setIsCompleted(!isCompleted)}
-                                                className="mt-1 grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[7px] border-2 border-current cursor-pointer">
-                                                {isCompleted && <Check size={14} strokeWidth={3} />}
-                                            </button>
+                                            <motion.button
+                                                type="button"
+                                                role="checkbox"
+                                                aria-checked={isCompleted}
+                                                aria-label="Erledigt"
+                                                onClick={() => setIsCompleted(!isCompleted)}
+                                                whileTap={{ scale: 0.88 }}
+                                                animate={isCompleted ? { scale: [1, 1.18, 1] } : { scale: 1 }}
+                                                transition={{ duration: 0.24, ease: 'easeOut' }}
+                                                className="mt-1 grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[7px] border-2 border-current cursor-pointer"
+                                            >
+                                                {isCompleted && (
+                                                    <svg
+                                                        width={14}
+                                                        height={14}
+                                                        viewBox="0 0 24 24"
+                                                        fill="none"
+                                                        stroke="currentColor"
+                                                        strokeWidth={3}
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        aria-hidden="true"
+                                                    >
+                                                        <motion.path
+                                                            d="M4 12.5l5 5L20 6.5"
+                                                            initial={{ pathLength: 0 }}
+                                                            animate={{ pathLength: 1 }}
+                                                            transition={{ duration: 0.18, ease: 'easeOut' }}
+                                                        />
+                                                    </svg>
+                                                )}
+                                            </motion.button>
                                         )}
                                         {/* Wraps instead of scrolling, so the whole title is readable here (cards show one line only). */}
                                         <textarea

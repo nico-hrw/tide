@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { TaskItem } from '@/store/useDataStore';
 import { ArchiveTier, ARCHIVE_TIER_CONFIG, FilterStatus, TaskWithChildren } from './types';
@@ -114,19 +115,20 @@ export const TodoDesktopView: React.FC<TodoDesktopViewProps> = ({
   };
 
   const card = (n: Node) => (
-    <TodoCard
-      key={n.id}
-      task={asTree(n)}
-      isSelected={n.id === highlightedId}
-      isExpanded={n.id === expandedId}
-      isCompleting={completingTaskIds.has(n.id)}
-      onActivate={activate}
-      onToggleTask={onToggleTask}
-      onToggleSubtask={onToggleSubtask}
-      rescheduleOpen={n.id === rescheduleId}
-      onToggleReschedule={toggleReschedule}
-      onReschedule={reschedule}
-    />
+    <motion.div key={n.id} layout="position" transition={{ duration: 0.18, ease: 'easeOut' }}>
+      <TodoCard
+        task={asTree(n)}
+        isSelected={n.id === highlightedId}
+        isExpanded={n.id === expandedId}
+        isCompleting={completingTaskIds.has(n.id)}
+        onActivate={activate}
+        onToggleTask={onToggleTask}
+        onToggleSubtask={onToggleSubtask}
+        rescheduleOpen={n.id === rescheduleId}
+        onToggleReschedule={toggleReschedule}
+        onReschedule={reschedule}
+      />
+    </motion.div>
   );
 
   const archiveOpen = showArchive || filterStatus === 'archived';
@@ -149,7 +151,20 @@ export const TodoDesktopView: React.FC<TodoDesktopViewProps> = ({
                     onClick={() => setCollapsed((p) => ({ ...p, [s.key]: !p[s.key] }))}
                   />
                 </div>
-                {!isCollapsed && s.items.map(card)}
+                <AnimatePresence initial={false}>
+                  {!isCollapsed && (
+                    <motion.div
+                      key={`${s.key}-list`}
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                      className="overflow-hidden flex flex-col gap-2 px-0.5"
+                    >
+                      {s.items.map(card)}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </React.Fragment>
             );
           })}
@@ -159,42 +174,87 @@ export const TodoDesktopView: React.FC<TodoDesktopViewProps> = ({
           {showRecent && (
             <>
               <GroupHeader label="Kürzlich erledigt" open={showCompleted} onClick={() => setShowCompleted((p) => !p)} />
-              {showCompleted && recentlyCompletedTasks.map(card)}
+              <AnimatePresence initial={false}>
+                {showCompleted && (
+                  <motion.div
+                    key="recent-completed-list"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    className="overflow-hidden flex flex-col gap-2 px-0.5"
+                  >
+                    {recentlyCompletedTasks.map(card)}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </>
           )}
           {archivedTasks.length > 0 && filterStatus !== 'completed' && (
             <>
               <GroupHeader label="Archiv" open={archiveOpen} onClick={() => setShowArchive((p) => !p)} />
-              {archiveOpen && ARCHIVE_TIER_CONFIG.map((tier) => {
-                const items = archivedByTier[tier.key];
-                if (!items.length) return null;
-                return (
-                  <React.Fragment key={tier.key}>
-                    <div className="text-xs text-t2-ink-3 mx-1 mt-1">{tier.label}</div>
-                    {items.map(card)}
-                  </React.Fragment>
-                );
-              })}
+              <AnimatePresence initial={false}>
+                {archiveOpen && (
+                  <motion.div
+                    key="archive-list"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    className="overflow-hidden flex flex-col gap-2 px-0.5"
+                  >
+                    {ARCHIVE_TIER_CONFIG.map((tier) => {
+                      const items = archivedByTier[tier.key];
+                      if (!items.length) return null;
+                      return (
+                        <React.Fragment key={tier.key}>
+                          <div className="text-xs text-t2-ink-3 mx-1 mt-1">{tier.label}</div>
+                          {items.map(card)}
+                        </React.Fragment>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </>
           )}
           {filterStatus === 'completed' && tasksToRender.length === 0 && <p className="text-sm text-t2-ink-3 px-1 py-6">Keine erledigten Todos</p>}
         </div>
       </div>
-      {selected ? (
-        <TodoDetailPane
-          key={selected.id}
-          task={selected}
-          parent={parentTask}
-          subtasks={subtasks}
-          onUpdate={onUpdateTask}
-          onToggleSubtask={onToggleSubtask}
-          onAddSubtask={onAddSubtask}
-          onDelete={onDeleteTask}
-          onOpenTask={setSelectedId}
-        />
-      ) : (
-        <TodoWeekStats tasks={tasks} />
-      )}
+      <AnimatePresence mode="wait">
+        {selected ? (
+          <motion.div
+            key={`detail-${selected.id}`}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 4 }}
+            transition={{ duration: 0.14, ease: 'easeOut' }}
+            className="min-h-0 grid"
+          >
+            <TodoDetailPane
+              task={selected}
+              parent={parentTask}
+              subtasks={subtasks}
+              onUpdate={onUpdateTask}
+              onToggleSubtask={onToggleSubtask}
+              onAddSubtask={onAddSubtask}
+              onDelete={onDeleteTask}
+              onOpenTask={setSelectedId}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="week-stats"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 4 }}
+            transition={{ duration: 0.14, ease: 'easeOut' }}
+            className="min-h-0 grid"
+          >
+            <TodoWeekStats tasks={tasks} />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

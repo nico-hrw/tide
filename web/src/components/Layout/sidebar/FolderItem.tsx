@@ -1,4 +1,4 @@
-import { Plus, Folder, FolderOpen, Book, BookOpen, Trash, Edit2, Share, Eye, EyeOff, ChevronRight, ChevronDown, MessageSquare, User, Lock, Pin, Users, Puzzle, Globe, Check, Loader2, X, FileText } from "lucide-react";
+import { Plus, Folder, FolderOpen, Book, BookOpen, Trash, Edit2, Share, Eye, EyeOff, ChevronRight, MessageSquare, User, Lock, Pin, Users, Puzzle, Globe, Check, Loader2, X, FileText } from "lucide-react";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { motion, Reorder, AnimatePresence } from "framer-motion";
 import { Tab } from '@/components/Layout/TabList';
@@ -269,11 +269,7 @@ export const FolderItem = ({ folder, allFiles, level, onSelect, onDelete, onRena
             >
                 <div className="flex items-center gap-1.5 truncate flex-1">
                     <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0 text-t2-ink-3  group-hover:text-t2-ink-2  transition-colors">
-                        {isOpen ? (
-                            <ChevronDown size={12} className="shrink-0 transition-transform duration-150" />
-                        ) : (
-                            <ChevronRight size={12} className="shrink-0 transition-transform duration-150" />
-                        )}
+                        <ChevronRight size={12} className={`shrink-0 transition-transform duration-150 ${isOpen ? 'rotate-90' : ''}`} />
                     </span>
                     <div className="relative shrink-0 flex items-center justify-center">
                         {isLoading ? (
@@ -315,9 +311,17 @@ export const FolderItem = ({ folder, allFiles, level, onSelect, onDelete, onRena
                     )}
                 </div>
             </motion.div>
-            {isOpen && (
-                <div
-                    onDragOver={(e) => {
+            <AnimatePresence initial={false}>
+                {isOpen && (
+                    <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+                        className="overflow-hidden"
+                    >
+                        <div
+                            onDragOver={(e) => {
                         if (e.dataTransfer.types.includes('tide/calendar-event')) return;
                         e.preventDefault();
                         e.dataTransfer.dropEffect = 'move';
@@ -501,7 +505,9 @@ export const FolderItem = ({ folder, allFiles, level, onSelect, onDelete, onRena
                     </>
                     )}
                 </div>
-            )}
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 };

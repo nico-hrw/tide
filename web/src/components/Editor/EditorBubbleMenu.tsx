@@ -172,7 +172,7 @@ export function EditorBubbleMenu({
         else editor.chain().unsetFontSize().run();
     };
 
-    const btnBase = "p-1.5 rounded-lg transition-colors";
+    const btnBase = "p-1.5 rounded-lg transition-colors active:scale-95 transition-transform";
     const btnActive = "bg-t2-sub text-t2-accent  ";
     const btnInactive = "hover:bg-t2-hover  text-t2-ink ";
 
@@ -245,7 +245,7 @@ export function EditorBubbleMenu({
                     <Type size={16} />
                 </button>
                 {showColorPicker === 'text' && (
-                    <div className="absolute top-full mt-2 left-0 bg-t2-surface  shadow-lg border border-t2-line  rounded-xl p-2 flex gap-1 z-50">
+                    <div className="absolute top-full mt-2 left-0 bg-t2-surface  shadow-lg border border-t2-line  rounded-xl p-2 flex gap-1 z-50 animate-in fade-in zoom-in-95 duration-150">
                         {COLORS.map(c => (
                             <button key={c} onClick={() => { editor.chain().focus().setColor(c).run(); setShowColorPicker(null); }}
                                 className="w-6 h-6 rounded-full border border-t2-line " style={{ backgroundColor: c }} />
@@ -266,7 +266,7 @@ export function EditorBubbleMenu({
                     <Highlighter size={16} />
                 </button>
                 {showColorPicker === 'highlight' && (
-                    <div className="absolute top-full mt-2 left-0 bg-t2-surface  shadow-lg border border-t2-line  rounded-xl p-2 flex gap-1 z-50">
+                    <div className="absolute top-full mt-2 left-0 bg-t2-surface  shadow-lg border border-t2-line  rounded-xl p-2 flex gap-1 z-50 animate-in fade-in zoom-in-95 duration-150">
                         {COLORS.map(c => (
                             <button key={c} onClick={() => { editor.chain().focus().setHighlight({ color: c }).run(); setShowColorPicker(null); }}
                                 className="w-6 h-6 rounded-full border border-t2-line " style={{ backgroundColor: c }} />
@@ -292,30 +292,32 @@ export function EditorBubbleMenu({
                     <LinkIcon size={15} />
                 </button>
                 {showLinkInput && (
-                    <form
-                        className="absolute top-full mt-2 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 bg-t2-surface shadow-lg border border-t2-line rounded-xl p-1.5"
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            const raw = linkValue.trim();
-                            if (raw) {
-                                const href = /^(https?:|mailto:)/i.test(raw) ? raw : `https://${raw}`;
-                                editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
-                            } else {
-                                editor.chain().focus().extendMarkRange('link').unsetLink().run();
-                            }
-                            setShowLinkInput(false);
-                        }}
-                    >
-                        <input
-                            autoFocus
-                            value={linkValue}
-                            onChange={(e) => setLinkValue(e.target.value)}
-                            onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setShowLinkInput(false); editor.commands.focus(); } }}
-                            placeholder="https://… (leer = entfernen)"
-                            className="w-56 bg-transparent px-2 py-1 text-sm outline-none text-t2-ink"
-                        />
-                        <button type="submit" className="px-2 py-1 rounded-md text-sm font-semibold text-t2-accent hover:bg-t2-sub">OK</button>
-                    </form>
+                    <div className="absolute top-full mt-2 left-1/2 -translate-x-1/2 z-50">
+                        <form
+                            className="flex items-center gap-1 bg-t2-surface shadow-lg border border-t2-line rounded-xl p-1.5 animate-in fade-in zoom-in-95 duration-150"
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                const raw = linkValue.trim();
+                                if (raw) {
+                                    const href = /^(https?:|mailto:)/i.test(raw) ? raw : `https://${raw}`;
+                                    editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
+                                } else {
+                                    editor.chain().focus().extendMarkRange('link').unsetLink().run();
+                                }
+                                setShowLinkInput(false);
+                            }}
+                        >
+                            <input
+                                autoFocus
+                                value={linkValue}
+                                onChange={(e) => setLinkValue(e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setShowLinkInput(false); editor.commands.focus(); } }}
+                                placeholder="https://… (leer = entfernen)"
+                                className="w-56 bg-transparent px-2 py-1 text-sm outline-none text-t2-ink"
+                            />
+                            <button type="submit" className="px-2 py-1 rounded-md text-sm font-semibold text-t2-accent hover:bg-t2-sub active:scale-95 transition-transform">OK</button>
+                        </form>
+                    </div>
                 )}
             </div>
 
@@ -347,12 +349,14 @@ export function EditorBubbleMenu({
 
                         {showReferencePicker && (
                             <div className="absolute top-full mt-2 left-1/2 -translate-x-1/2 z-50">
-                                <ReferenceForm
-                                    mode="create"
-                                    term={pendingRefRange ? editor.state.doc.textBetween(pendingRefRange.from, pendingRefRange.to, ' ').trim() : ''}
-                                    onSave={(v) => handleCreateReference(v.definition, v.color, v.emoji)}
-                                    onCancel={() => { setShowReferencePicker(false); setPendingRefRange(null); }}
-                                />
+                                <div className="animate-in fade-in zoom-in-95 duration-150">
+                                    <ReferenceForm
+                                        mode="create"
+                                        term={pendingRefRange ? editor.state.doc.textBetween(pendingRefRange.from, pendingRefRange.to, ' ').trim() : ''}
+                                        onSave={(v) => handleCreateReference(v.definition, v.color, v.emoji)}
+                                        onCancel={() => { setShowReferencePicker(false); setPendingRefRange(null); }}
+                                    />
+                                </div>
                             </div>
                         )}
                     </div>
@@ -380,7 +384,7 @@ export function EditorBubbleMenu({
                                         anchorElement: btn,
                                     });
                                 }}
-                                className="p-1.5 rounded-lg hover:bg-orange-100 dark:hover:bg-orange-900/50 text-t2-ink  hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
+                                className="p-1.5 rounded-lg hover:bg-orange-100 dark:hover:bg-orange-900/50 text-t2-ink  hover:text-orange-600 dark:hover:text-orange-400 transition-colors active:scale-95 transition-transform"
                             >
                                 <Clock size={14} />
                             </button>
@@ -390,7 +394,7 @@ export function EditorBubbleMenu({
 
                     <button
                         title="Pop out to canvas" onMouseDown={(e) => e.preventDefault()} onClick={handlePopOut}
-                        className="p-1.5 rounded-lg hover:bg-t2-sub  text-t2-ink  hover:text-t2-accent  transition-colors"
+                        className="p-1.5 rounded-lg hover:bg-t2-sub  text-t2-ink  hover:text-t2-accent  transition-colors active:scale-95 transition-transform"
                     >
                         <PinIcon size={14} />
                     </button>
@@ -402,7 +406,7 @@ export function EditorBubbleMenu({
                     <div className="w-px h-5 bg-t2-line  mx-1" />
                     <button
                         title="Connect Image to this text block" onMouseDown={(e) => e.preventDefault()} onClick={handleConnectImage}
-                        className="p-1.5 rounded-lg hover:bg-t2-sub  text-t2-ink  hover:text-t2-accent transition-colors"
+                        className="p-1.5 rounded-lg hover:bg-t2-sub  text-t2-ink  hover:text-t2-accent transition-colors active:scale-95 transition-transform"
                     >
                         <Link2 size={14} />
                     </button>

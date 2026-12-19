@@ -150,7 +150,7 @@ function SettingsModalBody({
                         </button>
 
                         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-                            <div className="mx-auto max-w-[660px] px-5 pb-20 pt-[18px] sm:px-10 sm:pt-9">
+                            <div key={page} className="mx-auto max-w-[660px] px-5 pb-20 pt-[18px] sm:px-10 sm:pt-9 animate-in fade-in duration-150">
                                 {page === 'account' && <AccountPage userProfile={userProfile} onClose={onClose} onLogout={onLogout} />}
                                 {page === 'appearance' && <AppearancePage />}
                                 {page === 'calendar' && <CalendarPage enabledExtensions={enabledExtensions} groups={groups} onCreateGroup={onCreateGroup} />}

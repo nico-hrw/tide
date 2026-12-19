@@ -74,7 +74,7 @@ export function Dialog({
         aria-labelledby={!bare && title ? titleId : undefined}
         aria-describedby={description ? descriptionId : undefined}
         aria-busy={isBusy || undefined}
-        className={`relative w-full ${SIZE_CLASS[size]} max-h-[calc(100vh-64px)] flex flex-col overflow-hidden border ${className}`.trim()}
+        className={`relative w-full ${SIZE_CLASS[size]} max-h-[calc(100vh-64px)] flex flex-col overflow-hidden border animate-in fade-in zoom-in-95 duration-150 ${className}`.trim()}
         style={{
           background: DT.overlay.surface,
           borderColor: DT.overlay.border,
@@ -98,7 +98,7 @@ export function Dialog({
                   onClick={onClose}
                   disabled={isBusy}
                   aria-label="Close dialog"
-                  className="absolute flex items-center justify-center border cursor-pointer text-t2-ink disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="absolute flex items-center justify-center border cursor-pointer text-t2-ink transition-all duration-150 hover:bg-t2-hover active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
                   style={{
                     top: 6,
                     right: 6,

@@ -87,7 +87,7 @@ export function SegmentedDigitInput({
     };
 
     return (
-        <div className={`flex items-center ${gapClassName}`}>
+        <div className={`flex items-center ${gapClassName}${hasError ? " tide-shake" : ""}`}>
             {digits.map((digit, i) => (
                 <input
                     key={i}
@@ -104,7 +104,7 @@ export function SegmentedDigitInput({
                     onPaste={handlePaste}
                     className={`${inputClassName} rounded-none bg-transparent border-0 border-b-2 ${
                         hasError ? "border-b-red-500 text-red-900" : "border-b-t2-line text-t2-ink focus:border-b-t2-ink"
-                    } focus:outline-none transition-colors duration-200`}
+                    }${digit ? " tide-digit-pop" : ""} focus:outline-none transition-colors duration-200`}
                 />
             ))}
         </div>
