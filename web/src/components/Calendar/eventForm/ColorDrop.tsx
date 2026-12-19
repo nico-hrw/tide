@@ -4,7 +4,7 @@ import React from 'react';
 
 /** Width of one colour slot in px; the drop slides in these steps. */
 const SLOT = 33;
-const DROP_WIDTH = 56;
+const DROP_WIDTH = 44;
 
 export interface ColorDropProps {
     colors: ReadonlyArray<{ key: string; name: string; bg: string }>;
@@ -21,20 +21,27 @@ export interface ColorDropProps {
 export function ColorDrop({ colors, selectedKey, onSelect, surface }: ColorDropProps) {
     const index = Math.max(0, colors.findIndex((c) => c.key === selectedKey));
     const offset = index * SLOT - (colors.length * SLOT) / 2 + SLOT / 2 - DROP_WIDTH / 2;
+    const isFirst = index === 0;
+    const isLast = index === colors.length - 1;
+    const dropPath = isFirst
+        ? 'M5 10 H44 V12 C36 12 39 22 39 34 A17 17 0 0 1 5 34 Z'
+        : isLast
+        ? 'M0 10 H39 V34 A17 17 0 0 1 5 34 C5 22 8 12 0 12 Z'
+        : 'M0 10 H44 V12 C36 12 39 22 39 34 A17 17 0 0 1 5 34 C5 22 8 12 0 12 Z';
     return (
         <div className="relative h-11">
             <svg
                 aria-hidden="true"
                 width={DROP_WIDTH}
                 height={52}
-                viewBox="0 0 56 52"
+                viewBox="0 0 44 52"
                 className="absolute -top-3 transition-[left] duration-[350ms] ease-in-out"
                 style={{ left: `calc(50% + ${offset}px)` }}
             >
                 <path
                     className="transition-[fill] duration-[350ms] ease-in-out"
                     style={{ fill: colors[index]?.bg }}
-                    d="M0 11 H56 V12 C42 12 45 23 45 34 A17 17 0 0 1 11 34 C11 23 14 12 0 12 Z"
+                    d={dropPath}
                 />
             </svg>
             <div role="radiogroup" aria-label="Farbe" className="relative flex justify-center pt-2">

@@ -15,7 +15,7 @@ import { NoTagConfirm } from "@/components/Tags/NoTagConfirm";
 import { useTagCreate } from "@/components/Tags/useTagCreate";
 import { isInsideTagPickerPanel } from "@/components/Tags/tagPickerPanelMarker";
 import { Popover } from "@/components/UI/overlay/Popover";
-import { CALENDAR_CATEGORIES, resolveCategory } from "@/lib/calendarColors";
+import { CALENDAR_CATEGORIES, CALENDAR_PALETTES, resolveCategoryForPalette } from "@/lib/calendarColors";
 import { EventPrivateToggle } from "./EventPrivateToggle";
 import { EventMentionField } from "./EventMentionField";
 import { AllDaySwitch, SeriesRows, WorkspaceRow, seriesEndIso } from "./EventPopoverParts";
@@ -96,6 +96,7 @@ export default function EventPopover({
     }, []);
     const activeSafes = useDataStore((s) => s.activeSafes);
     const allEvents = useDataStore((s) => s.events);
+    const calendarColorPalette = useDataStore((s) => s.calendarColorPalette || 'balsam');
     const { hiddenIds: hiddenEventIds, hide: hideExternalEvent, unhide: unhideExternalEvent } = useHiddenExternal('event');
     const baseEventId = event.id.includes('_') ? event.id.split('_')[0] : event.id;
     const isExternalEvent = isFromOtherWorkspace(event, activeSafes ?? []);
@@ -267,7 +268,8 @@ export default function EventPopover({
     const pickerValue = selectedGroupIds.filter(id => themes.some(t => t.id === id));
 
     if (typeof document === 'undefined') return null;
-    const category = resolveCategory(color);
+    const paletteColors = CALENDAR_PALETTES[calendarColorPalette]?.colors ?? CALENDAR_CATEGORIES;
+    const category = resolveCategoryForPalette(color, calendarColorPalette);
     const accent = { bg: category.bg, ink: category.ink };
     const done = () => setSide(null);
 
@@ -390,7 +392,7 @@ export default function EventPopover({
                                         />
                                     </div>
                                 </div>
-                                <ColorDrop colors={CALENDAR_CATEGORIES} selectedKey={category.key} onSelect={setColor} surface="var(--t2-surface)" />
+                                <ColorDrop colors={paletteColors} selectedKey={category.key} onSelect={setColor} surface="var(--t2-surface)" />
                             </div>
 
                             <div className="flex flex-col gap-2.5">

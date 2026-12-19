@@ -158,7 +158,7 @@ export default function DesktopMonthView({
                                         {/* KW Column */}
                                         <div
                                             style={{ gridColumn: 1, gridRow: "1 / -1" }}
-                                            className="flex items-start justify-center pt-2 text-[10.5px] font-semibold text-t2-ink-3 bg-t2-sub tabular-nums"
+                                            className="flex items-start justify-center pt-2 text-[10.5px] font-semibold text-t2-ink-3 bg-t2-surface tabular-nums"
                                         >
                                             {isoWeek}
                                         </div>
@@ -197,11 +197,10 @@ export default function DesktopMonthView({
                                                         style={{
                                                             gridColumn: col,
                                                             gridRow: "1 / -1",
-                                                            ...(isTod
+                                                            ...(isTod && !isWeekend
                                                                 ? {
-                                                                      backgroundColor: isWeekend
-                                                                          ? "color-mix(in srgb, var(--t2-accent) 7%, var(--t2-sub))"
-                                                                          : "color-mix(in srgb, var(--t2-accent) 7%, var(--t2-surface))",
+                                                                      backgroundColor:
+                                                                          "color-mix(in srgb, var(--t2-accent) 6%, var(--t2-surface))",
                                                                   }
                                                                 : {}),
                                                             ...(isCurMonth && isWeekend
@@ -213,12 +212,25 @@ export default function DesktopMonthView({
                                                         }}
                                                         className={`group/day relative border-l border-t2-line-soft cursor-pointer transition-colors ${
                                                             isTod
-                                                                ? "shadow-[inset_0_0_0_1.5px_var(--t2-accent)] z-[1]"
+                                                                ? isWeekend
+                                                                    ? "bg-t2-sub z-[1]"
+                                                                    : "bg-t2-surface z-[1]"
                                                                 : !isCurMonth
                                                                 ? "bg-t2-sub hover:bg-t2-hover"
                                                                 : "bg-t2-surface hover:bg-t2-hover"
-                                                        } ${isSelected ? "shadow-[inset_0_0_0_2px_var(--t2-accent)] z-[2]" : ""}`}
-                                                    />
+                                                        } ${isSelected ? "z-[2]" : ""}`}
+                                                    >
+                                                        {(isSelected || isTod) && (
+                                                            <div
+                                                                className="pointer-events-none absolute inset-[2px] rounded-lg"
+                                                                style={{
+                                                                    border: isSelected
+                                                                        ? "1.5px solid color-mix(in srgb, var(--t2-ink) 28%, transparent)"
+                                                                        : "1px solid color-mix(in srgb, var(--t2-accent) 28%, transparent)",
+                                                                }}
+                                                            />
+                                                        )}
+                                                    </div>
 
                                                     {/* Cell Header */}
                                                     <div
@@ -317,7 +329,7 @@ export default function DesktopMonthView({
                                                                                   color: colors.ink,
                                                                               }
                                                                     }
-                                                                    className={`pointer-events-auto flex shrink-0 items-center gap-1.5 px-1.5 py-[2.5px] min-h-[20px] rounded-md text-[11px] leading-tight font-semibold truncate cursor-pointer transition-[filter] hover:brightness-[0.94] ${
+                                                                    className={`pointer-events-auto flex shrink-0 items-center gap-1.5 px-2 py-[2.5px] min-h-[20px] rounded-lg text-[11px] leading-tight font-semibold truncate cursor-pointer transition-[filter] hover:brightness-[0.94] ${
                                                                         isCancelled
                                                                             ? "border border-dashed border-t2-line bg-t2-sub text-t2-ink-2 opacity-65 line-through"
                                                                             : ""
@@ -360,10 +372,10 @@ export default function DesktopMonthView({
                                             const radiusClass = seg.wrapLeft && seg.wrapRight
                                                 ? "rounded-none mx-0"
                                                 : seg.wrapLeft
-                                                ? "rounded-r-md rounded-l-none ml-0 mr-1"
+                                                ? "rounded-r-lg rounded-l-none ml-0 mr-1"
                                                 : seg.wrapRight
-                                                ? "rounded-l-md rounded-r-none ml-1 mr-0"
-                                                : "rounded-md mx-1";
+                                                ? "rounded-l-lg rounded-r-none ml-1 mr-0"
+                                                : "rounded-lg mx-1";
 
                                             return (
                                                 <div
