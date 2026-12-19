@@ -32,7 +32,7 @@ var (
 	}
 	sectionEnumRules = map[string]map[string][]string{
 		"profile":    {"avatar_style": {"notionists", "openPeeps"}},
-		"appearance": {"theme": {"light", "dark", "system"}, "app_palette": {"tide", "warm", "slate"}, "language": {"en", "de"}, "navigation_mode": {"sidebar", "folders"}},
+		"appearance": {"theme": {"light", "dark", "system"}, "app_palette": {"tide", "warm", "slate", "christmas"}, "language": {"en", "de"}, "navigation_mode": {"sidebar", "folders"}},
 		"notes": {
 			"note_layout": {"a4", "thin", "normal", "wide", "extra-wide"}, "note_margin": {"compact", "normal", "wide"},
 			"paper_pattern": {"blanko", "ruled", "grid"}, "date_detection_mode": {"auto", "manual"},

@@ -36,6 +36,8 @@ export interface GraphSceneOptions {
     kind: 'island' | 'full';
     /** Most dots drawn; the rest is left out (most linked first), keeps the simulation cheap */
     maxNodes?: number;
+    /** Scale and center the whole graph into the viewport (default true for 'full', false for 'island') */
+    fitToView?: boolean;
 }
 
 const SETTLE_STEPS = 320;
@@ -59,11 +61,16 @@ export class GraphScene {
     private dragging: SceneNode | null = null;
     private highlightId: string | null = null;
     private readonly floor: number;
+    private readonly fitToView: boolean;
+    private viewScale = 1;
+    private viewTx = 0;
+    private viewTy = 0;
 
     constructor(private canvas: HTMLCanvasElement, private opts: GraphSceneOptions) {
         this.ctx = canvas.getContext('2d');
         this.sim = { ...(opts.kind === 'island' ? ISLAND_SIM : FULL_SIM), width: opts.width, height: opts.height };
         this.floor = opts.kind === 'island' ? 0.03 : 0.02;
+        this.fitToView = opts.fitToView ?? opts.kind === 'full';
         this.applySize(opts.width, opts.height);
     }
 
@@ -82,6 +89,7 @@ export class GraphScene {
         if (w === this.opts.width && h === this.opts.height) return;
         this.opts = { ...this.opts, width: w, height: h };
         this.applySize(w, h);
+        this.computeFitTransform(true);
         this.wake(0.4);
     }
 
@@ -103,6 +111,53 @@ export class GraphScene {
         for (const n of this.nodes) { n.shownR = nodeRadius(n.degree); n.shownS = nodeStrength(n.degree); }
         for (let i = 0; i < SETTLE_STEPS; i++) stepSim(this.nodes, this.edges, this.sim, 1);
         this.alpha = 0.3;
+        this.computeFitTransform(true);
+    }
+
+    private computeFitTransform(snap: boolean): void {
+        if (!this.fitToView || this.nodes.length === 0) {
+            this.viewScale = 1;
+            this.viewTx = 0;
+            this.viewTy = 0;
+            return;
+        }
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minY = Infinity;
+        let maxY = -Infinity;
+        for (const n of this.nodes) {
+            const r = nodeRadius(n.degree);
+            if (n.x - r < minX) minX = n.x - r;
+            if (n.x + r > maxX) maxX = n.x + r;
+            if (n.y - r < minY) minY = n.y - r;
+            if (n.y + r > maxY) maxY = n.y + r;
+        }
+        const pad = 22;
+        const availW = Math.max(20, this.sim.width - pad * 2);
+        const availH = Math.max(20, this.sim.height - pad * 2);
+        const boxW = Math.max(1, maxX - minX);
+        const boxH = Math.max(1, maxY - minY);
+        const targetScale = Math.min(1, Math.max(0.1, Math.min(availW / boxW, availH / boxH)));
+        const cx = (minX + maxX) / 2;
+        const cy = (minY + maxY) / 2;
+        const targetTx = this.sim.width / 2 - cx * targetScale;
+        const targetTy = this.sim.height / 2 - cy * targetScale;
+        if (snap) {
+            this.viewScale = targetScale;
+            this.viewTx = targetTx;
+            this.viewTy = targetTy;
+        } else {
+            this.viewScale += (targetScale - this.viewScale) * 0.15;
+            this.viewTx += (targetTx - this.viewTx) * 0.15;
+            this.viewTy += (targetTy - this.viewTy) * 0.15;
+        }
+    }
+
+    private screenToWorld(sx: number, sy: number): { x: number; y: number } {
+        return {
+            x: (sx - this.viewTx) / this.viewScale,
+            y: (sy - this.viewTy) / this.viewScale,
+        };
     }
 
     private addNode(n: GraphNode, x: number, y: number, born: number): SceneNode {
@@ -147,10 +202,12 @@ export class GraphScene {
 
     // ── pointer interaction (settings view) ───────────────────────────────────
     pick(x: number, y: number): string | null {
+        const p = this.screenToWorld(x, y);
         let best: SceneNode | null = null;
-        let bestD = 14 * 14;
+        const hitR = 14 / this.viewScale;
+        let bestD = hitR * hitR;
         for (const n of this.nodes) {
-            const d = (n.x - x) ** 2 + (n.y - y) ** 2;
+            const d = (n.x - p.x) ** 2 + (n.y - p.y) ** 2;
             if (d < bestD) { bestD = d; best = n; }
         }
         return best?.id ?? null;
@@ -180,7 +237,8 @@ export class GraphScene {
 
     dragTo(x: number, y: number): void {
         if (!this.dragging) return;
-        this.dragging.x = x; this.dragging.y = y;
+        const p = this.screenToWorld(x, y);
+        this.dragging.x = p.x; this.dragging.y = p.y;
         this.wake(0.5, 3000);
     }
 
@@ -201,6 +259,7 @@ export class GraphScene {
                 n.shownS += (nodeStrength(n.degree) - n.shownS) * 0.06;
             }
         }
+        if (this.fitToView && !this.dragging) this.computeFitTransform(false);
         this.draw(now);
         return active;
     }
@@ -214,6 +273,9 @@ export class GraphScene {
         const c = this.ctx;
         if (!c) return;
         const ink = this.inkRgb();
+        const sx = (wx: number) => wx * this.viewScale + this.viewTx;
+        const sy = (wy: number) => wy * this.viewScale + this.viewTy;
+        const rScale = this.fitToView ? Math.max(0.45, Math.min(1, Math.pow(this.viewScale, 0.55))) : 1;
         c.clearRect(0, 0, this.sim.width, this.sim.height);
         c.lineCap = 'round';
         for (const e of this.edges) {
@@ -226,17 +288,21 @@ export class GraphScene {
             const hot = now - e.hotAt < 2000;
             const faded = (e.a.dim || e.b.dim);
             c.strokeStyle = hot ? `rgba(${ink},.7)` : `rgba(${ink},${faded ? 0.06 : 0.2})`;
-            c.lineWidth = hot ? 1.6 : 1;
+            c.lineWidth = hot ? 1.5 : (this.fitToView && this.viewScale < 0.7 ? 0.85 : 1);
+            const ax = sx(e.a.x);
+            const ay = sy(e.a.y);
+            const bx = sx(e.b.x);
+            const by = sy(e.b.y);
             c.beginPath();
-            c.moveTo(e.a.x, e.a.y);
-            c.lineTo(e.a.x + (e.b.x - e.a.x) * p, e.a.y + (e.b.y - e.a.y) * p);
+            c.moveTo(ax, ay);
+            c.lineTo(ax + (bx - ax) * p, ay + (by - ay) * p);
             c.stroke();
             const sp = (now - e.sparkAt) / 950;
             if (sp >= 0 && sp < 1) {
                 const q = sp * sp * (3 - 2 * sp);
                 c.fillStyle = `rgba(${ink},${(1 - sp) * 0.8})`;
                 c.beginPath();
-                c.arc(e.a.x + (e.b.x - e.a.x) * q, e.a.y + (e.b.y - e.a.y) * q, 2.6, 0, Math.PI * 2);
+                c.arc(ax + (bx - ax) * q, ay + (by - ay) * q, 2.6 * rScale, 0, Math.PI * 2);
                 c.fill();
             }
         }
@@ -244,27 +310,29 @@ export class GraphScene {
             const age = (now - n.born) / 700;
             // pops in with a little overshoot
             const scale = age >= 1 ? 1 : age < 0 ? 0 : 1 + 2.2 * Math.pow(age - 1, 3) + 1.2 * Math.pow(age - 1, 2);
-            const r = Math.max(0, n.shownR * scale * (n.kind === 'note' ? 1 : 0.8));
+            const r = Math.max(0, n.shownR * scale * rScale * (n.kind === 'note' ? 1 : 0.8));
+            const nx = sx(n.x);
+            const ny = sy(n.y);
             const dim = n.dim ? 0.2 : 1;
             c.globalAlpha = dim;
             const shade = `rgba(${ink},${0.28 + 0.72 * n.shownS})`;
             if (n.kind === 'event') {
                 // hollow ring: an event that is linked to a note
                 c.strokeStyle = shade;
-                c.lineWidth = 1.6;
+                c.lineWidth = Math.max(1, 1.6 * rScale);
                 c.beginPath();
-                c.arc(n.x, n.y, Math.max(0, r - 0.8), 0, Math.PI * 2);
+                c.arc(nx, ny, Math.max(0, r - 0.8), 0, Math.PI * 2);
                 c.stroke();
             } else if (n.kind === 'todo') {
                 // small rounded square: a todo that is linked to a note
                 c.fillStyle = shade;
                 c.beginPath();
-                c.roundRect(n.x - r, n.y - r, r * 2, r * 2, r * 0.35);
+                c.roundRect(nx - r, ny - r, r * 2, r * 2, r * 0.35);
                 c.fill();
             } else {
                 c.fillStyle = shade;
                 c.beginPath();
-                c.arc(n.x, n.y, r, 0, Math.PI * 2);
+                c.arc(nx, ny, r, 0, Math.PI * 2);
                 c.fill();
             }
             if (n.tint) {
@@ -274,7 +342,7 @@ export class GraphScene {
                     const [tr, tg, tb] = hexToRgb(n.tint);
                     c.fillStyle = `rgba(${tr},${tg},${tb},${(1 - fade) * dim})`;
                     c.beginPath();
-                    c.arc(n.x, n.y, r, 0, Math.PI * 2);
+                    c.arc(nx, ny, r, 0, Math.PI * 2);
                     c.fill();
                 }
             }
@@ -284,7 +352,7 @@ export class GraphScene {
                 c.strokeStyle = `rgba(${gc},${(1 - glow) * 0.5})`;
                 c.lineWidth = 1.3;
                 c.beginPath();
-                c.arc(n.x, n.y, r + 3 + glow * 10, 0, Math.PI * 2);
+                c.arc(nx, ny, r + (3 + glow * 10) * rScale, 0, Math.PI * 2);
                 c.stroke();
             }
             const showLabel = (now - n.labelAt) / 3200;
@@ -296,7 +364,9 @@ export class GraphScene {
                 c.font = '500 12px system-ui, sans-serif';
                 c.textAlign = 'center';
                 const text = n.title.length > 22 ? `${n.title.slice(0, 21)}…` : n.title;
-                c.fillText(text, n.x, n.y + r + 15);
+                const lx = Math.min(this.sim.width - 48, Math.max(48, nx));
+                const ly = Math.min(this.sim.height - 8, Math.max(16, ny + r + 15));
+                c.fillText(text, lx, ly);
             }
             c.globalAlpha = 1;
         }
