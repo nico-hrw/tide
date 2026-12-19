@@ -3,19 +3,30 @@
 import React from 'react';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
-import { CheckSquare, Clock, FileText, Pencil, Plus, Square, X } from 'lucide-react';
+import { Check, Clock, FileText, Pencil, Plus, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { getEventGroupIds } from '@/lib/calendarUtils';
-import { resolveCategory } from '@/lib/calendarColors';
+import { resolveCategoryForPalette } from '@/lib/calendarColors';
+import { useDataStore } from '@/store/useDataStore';
+import type { CalendarColorPalette } from '@/store/slices/types';
+import { resolveEventColor } from './CalendarEventItem';
 import { getSpanDayProgress, isSpanningMonthEvent } from './monthSpanLayout';
 import type { CalendarEvent } from './types';
 
 type Theme = { id: string; title: string; effect?: string; color?: string };
 
-/** Fill and text colour of an event: its category colour (or the colour of its first tag). */
-export function eventColors(ev: CalendarEvent, themes: Theme[]): { bg: string; ink: string } {
+const HATCH =
+    "repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--t2-ink) 7%, transparent) 7px 8px)";
+
+/** Fill and text colour of an event: resolved for the active calendar palette (matching DesktopAgendaView). */
+export function eventColors(
+    ev: CalendarEvent,
+    themes: Theme[],
+    palette: CalendarColorPalette = 'balsam',
+): { bg: string; ink: string } {
     const matched = themes.find((t) => getEventGroupIds(ev).includes(t.id));
-    const cat = resolveCategory(ev.color || matched?.color);
+    const raw = resolveEventColor(ev.color) ?? ev.color ?? resolveEventColor(matched?.color) ?? matched?.color;
+    const cat = resolveCategoryForPalette(raw, palette);
     return { bg: cat.bg, ink: cat.ink };
 }
 
@@ -48,6 +59,7 @@ export function MonthDayPanel({
     onEventClick?: (ev: CalendarEvent, rect: DOMRect) => void;
     holidayName?: string;
 }) {
+    const calendarColorPalette = useDataStore((s) => s.calendarColorPalette || 'balsam');
     const tasks = events.filter((e) => e.is_task);
     const nonTasks = events.filter((e) => !e.is_task);
     const spanning = nonTasks
@@ -58,7 +70,7 @@ export function MonthDayPanel({
         .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime() || (a.title || '').localeCompare(b.title || ''));
 
     const renderEventCard = (ev: CalendarEvent, idx: number, isSpan: boolean) => {
-        const c = eventColors(ev, themes);
+        const c = eventColors(ev, themes, calendarColorPalette);
         const active = ev.id === selectedId;
         const isCancelled = !!ev.is_cancelled;
         const isCompleted = !!ev.is_completed;
@@ -75,31 +87,29 @@ export function MonthDayPanel({
                     if (onEventClick) onEventClick(ev, e.currentTarget.getBoundingClientRect());
                     else onSelect(ev);
                 }}
-                style={
+                style={isCancelled ? undefined : { background: c.bg, color: c.ink }}
+                className={`w-full shrink-0 rounded-[14px] px-3.5 py-2.5 text-left transition-all hover:brightness-[0.95] cursor-pointer ${
                     isCancelled
-                        ? undefined
-                        : {
-                              background: `color-mix(in srgb, ${c.bg} ${isSpan ? 18 : 14}%, transparent)`,
-                              borderColor: `color-mix(in srgb, ${c.bg} 22%, transparent)`,
-                          }
-                }
-                className={`w-full shrink-0 rounded-xl border px-3.5 py-2.5 text-left transition-all hover:brightness-[0.95] cursor-pointer ${
-                    isCancelled
-                        ? 'border-dashed border-t2-line bg-t2-sub text-t2-ink-2 opacity-65 line-through'
-                        : 'text-t2-ink'
-                } ${isCompleted && !isCancelled ? 'opacity-65' : ''} ${active ? 'ring-2 ring-t2-ink' : ''}`}
+                        ? 'border border-dashed border-t2-line bg-t2-sub text-t2-ink-2 opacity-65 line-through'
+                        : ''
+                } ${isCompleted && !isCancelled ? 'opacity-60' : ''} ${
+                    active ? 'shadow-[0_0_0_2px_var(--t2-bg),0_0_0_4px_var(--t2-ink)]' : ''
+                }`}
             >
                 <div className="flex items-center justify-between gap-2">
-                    <span className={`truncate text-[13px] font-bold leading-tight ${isCompleted ? 'line-through' : ''}`}>
+                    <span className={`truncate text-[13.5px] font-semibold leading-tight ${isCompleted ? 'line-through' : ''}`}>
                         {ev.title || 'Ohne Titel'}
                     </span>
                     {progress && (
-                        <span className="shrink-0 text-[10.5px] font-semibold text-t2-ink-2 tabular-nums">
+                        <span
+                            className="shrink-0 rounded-[6px] px-[7px] py-px text-[11px] font-semibold tabular-nums"
+                            style={{ backgroundColor: 'color-mix(in srgb, currentColor 18%, transparent)' }}
+                        >
                             Tag {progress.dayNum}/{progress.totalDays}
                         </span>
                     )}
                 </div>
-                <div className="mt-0.5 text-[11.5px] font-medium text-t2-ink-2 tabular-nums">
+                <div className="mt-0.5 text-[12px] font-medium opacity-80 tabular-nums">
                     {progress
                         ? `${format(new Date(ev.start), 'd. MMM', { locale: de })} – ${format(new Date(ev.end), 'd. MMM', { locale: de })}`
                         : timeLabel(ev)}
@@ -178,16 +188,19 @@ export function MonthDayPanel({
                                     key={task.id}
                                     type="button"
                                     onClick={() => onTaskToggle?.(task.id, done)}
-                                    className="flex items-center gap-2.5 rounded-xl border border-t2-line-soft bg-t2-sub px-3 py-2 text-left text-[12.5px] font-medium text-t2-ink hover:bg-t2-hover transition-colors cursor-pointer"
+                                    style={{ backgroundImage: HATCH }}
+                                    className={`flex items-center gap-2.5 rounded-[10px] bg-t2-surface px-3 py-2 text-left text-[13px] font-medium text-t2-ink shadow-[0_0_0_1px_var(--t2-line)] hover:bg-t2-hover transition-colors cursor-pointer ${
+                                        done ? 'text-t2-ink-3 line-through' : ''
+                                    }`}
                                 >
-                                    {done ? (
-                                        <CheckSquare size={15} className="shrink-0 text-emerald-500 dark:text-emerald-400" />
-                                    ) : (
-                                        <Square size={15} className="shrink-0 text-t2-accent" />
-                                    )}
-                                    <span className={`truncate ${done ? 'line-through opacity-60' : ''}`}>
-                                        {task.title || 'Ohne Titel'}
+                                    <span
+                                        className={`grid h-[17px] w-[17px] shrink-0 place-items-center rounded-full ${
+                                            done ? 'bg-t2-ink text-t2-bg' : 'shadow-[inset_0_0_0_1.5px_var(--t2-ink-3)]'
+                                        }`}
+                                    >
+                                        {done && <Check size={10} strokeWidth={3} />}
                                     </span>
+                                    <span className="truncate">{task.title || 'Ohne Titel'}</span>
                                 </button>
                             );
                         })}
@@ -215,7 +228,8 @@ export function MonthEventInfo({
     onEdit: (rect: DOMRect) => void;
     onClose: () => void;
 }) {
-    const c = eventColors(event, themes);
+    const calendarColorPalette = useDataStore((s) => s.calendarColorPalette || 'balsam');
+    const c = eventColors(event, themes, calendarColorPalette);
     const tags = themes.filter((t) => getEventGroupIds(event).includes(t.id));
     return (
         <div className="mx-3 mb-3 rounded-2xl border border-t2-line bg-t2-surface p-3.5 shadow-md">

@@ -52,6 +52,7 @@ export default function DesktopMonthView({
     const isJobOrUniEvent = (e: CalendarEvent) => isJob(e);
 
     const tablet = useDataStore((st) => st.navigationMode === "folders");
+    const calendarColorPalette = useDataStore((st) => st.calendarColorPalette || "balsam");
     const [sel, setSel] = useState<{ day: Date; ev: CalendarEvent | null } | null>(null);
     const [hoveredSpanKey, setHoveredSpanKey] = useState<string | null>(null);
 
@@ -298,7 +299,7 @@ export default function DesktopMonthView({
                                                         {visibleTimed.map((ev) => {
                                                             const isCompleted = !!ev.is_completed;
                                                             const isCancelled = !!ev.is_cancelled;
-                                                            const colors = eventColors(ev, themes);
+                                                            const colors = eventColors(ev, themes, calendarColorPalette);
 
                                                             return (
                                                                 <div
@@ -312,18 +313,18 @@ export default function DesktopMonthView({
                                                                         isCancelled
                                                                             ? undefined
                                                                             : {
-                                                                                  background: `color-mix(in srgb, ${colors.bg} 14%, transparent)`,
-                                                                                  borderColor: `color-mix(in srgb, ${colors.bg} 18%, transparent)`,
+                                                                                  background: colors.bg,
+                                                                                  color: colors.ink,
                                                                               }
                                                                     }
-                                                                    className={`pointer-events-auto flex shrink-0 items-center gap-1.5 px-1.5 py-[2.5px] min-h-[20px] rounded-md border text-[11px] leading-tight font-semibold truncate cursor-pointer transition-[filter] hover:brightness-[0.94] ${
+                                                                    className={`pointer-events-auto flex shrink-0 items-center gap-1.5 px-1.5 py-[2.5px] min-h-[20px] rounded-md text-[11px] leading-tight font-semibold truncate cursor-pointer transition-[filter] hover:brightness-[0.94] ${
                                                                         isCancelled
-                                                                            ? "border-dashed border-t2-line bg-t2-sub text-t2-ink-2 opacity-65 line-through"
-                                                                            : "text-t2-ink"
+                                                                            ? "border border-dashed border-t2-line bg-t2-sub text-t2-ink-2 opacity-65 line-through"
+                                                                            : ""
                                                                     } ${isCompleted && !isCancelled ? "opacity-60" : ""}`}
                                                                     title={`${ev.title} (${format(new Date(ev.start), "HH:mm")})`}
                                                                 >
-                                                                    <span className="text-[10.5px] font-semibold text-t2-ink-2 shrink-0 tabular-nums">
+                                                                    <span className="text-[10.5px] font-semibold opacity-80 shrink-0 tabular-nums">
                                                                         {format(new Date(ev.start), "HH:mm")}
                                                                     </span>
                                                                     <span className={`truncate ${isCompleted ? "line-through" : ""}`}>
@@ -352,16 +353,16 @@ export default function DesktopMonthView({
 
                                         {/* Multi-Day & All-Day Soft Span Lanes */}
                                         {segments.map((seg) => {
-                                            const colors = eventColors(seg.event, themes);
+                                            const colors = eventColors(seg.event, themes, calendarColorPalette);
                                             const isCancelled = !!seg.event.is_cancelled;
                                             const isCompleted = !!seg.event.is_completed;
                                             const isHovered = hoveredSpanKey === seg.key;
                                             const radiusClass = seg.wrapLeft && seg.wrapRight
-                                                ? "rounded-none mx-0 border-x-0"
+                                                ? "rounded-none mx-0"
                                                 : seg.wrapLeft
-                                                ? "rounded-r-md rounded-l-none ml-0 mr-1 border-l-0"
+                                                ? "rounded-r-md rounded-l-none ml-0 mr-1"
                                                 : seg.wrapRight
-                                                ? "rounded-l-md rounded-r-none ml-1 mr-0 border-r-0"
+                                                ? "rounded-l-md rounded-r-none ml-1 mr-0"
                                                 : "rounded-md mx-1";
 
                                             return (
@@ -380,14 +381,14 @@ export default function DesktopMonthView({
                                                         ...(isCancelled
                                                             ? {}
                                                             : {
-                                                                  background: `color-mix(in srgb, ${colors.bg} 18%, transparent)`,
-                                                                  borderColor: `color-mix(in srgb, ${colors.bg} 22%, transparent)`,
+                                                                  background: colors.bg,
+                                                                  color: colors.ink,
                                                               }),
                                                     }}
-                                                    className={`z-[3] h-[20px] my-[1px] px-2 border flex items-center justify-between gap-1.5 text-[11px] font-bold truncate cursor-pointer transition-[filter] ${radiusClass} ${
+                                                    className={`z-[3] h-[20px] my-[1px] px-2 flex items-center justify-between gap-1.5 text-[11px] font-bold truncate cursor-pointer transition-[filter] ${radiusClass} ${
                                                         isCancelled
-                                                            ? "border-dashed border-t2-line bg-t2-sub text-t2-ink-2 opacity-65 line-through"
-                                                            : "text-t2-ink"
+                                                            ? "border border-dashed border-t2-line bg-t2-sub text-t2-ink-2 opacity-65 line-through"
+                                                            : ""
                                                     } ${isCompleted && !isCancelled ? "opacity-60 line-through" : ""} ${
                                                         isHovered ? "brightness-[0.93]" : "hover:brightness-[0.95]"
                                                     }`}
@@ -398,11 +399,11 @@ export default function DesktopMonthView({
                                                         {seg.event.title || "Ohne Titel"}
                                                     </span>
                                                     {seg.wrapRight ? (
-                                                        <span className="shrink-0 text-[10px] font-semibold text-t2-ink-2">
+                                                        <span className="shrink-0 text-[10px] font-semibold opacity-80">
                                                             Fortsetzung →
                                                         </span>
                                                     ) : seg.totalDays > 1 ? (
-                                                        <span className="shrink-0 text-[10px] font-semibold text-t2-ink-2 tabular-nums">
+                                                        <span className="shrink-0 text-[10px] font-semibold opacity-80 tabular-nums">
                                                             {seg.totalDays} Tage
                                                         </span>
                                                     ) : null}
