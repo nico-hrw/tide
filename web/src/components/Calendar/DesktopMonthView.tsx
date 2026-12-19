@@ -197,8 +197,13 @@ export default function DesktopMonthView({
                                                             gridColumn: col,
                                                             gridRow: "1 / -1",
                                                             ...(isTod
-                                                                ? { background: "color-mix(in srgb, var(--t2-accent) 7%, var(--t2-surface))" }
-                                                                : isCurMonth && isWeekend
+                                                                ? {
+                                                                      backgroundColor: isWeekend
+                                                                          ? "color-mix(in srgb, var(--t2-accent) 7%, var(--t2-sub))"
+                                                                          : "color-mix(in srgb, var(--t2-accent) 7%, var(--t2-surface))",
+                                                                  }
+                                                                : {}),
+                                                            ...(isCurMonth && isWeekend
                                                                 ? {
                                                                       backgroundImage:
                                                                           "repeating-linear-gradient(-45deg, transparent 0px, transparent 7px, color-mix(in srgb, var(--t2-line) 42%, transparent) 7px, color-mix(in srgb, var(--t2-line) 42%, transparent) 8px)",
