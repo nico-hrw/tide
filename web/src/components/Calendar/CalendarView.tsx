@@ -388,6 +388,9 @@ export default function CalendarView({
                             setActivePopover({ id: clickedEvent.id, rect });
                         }}
                         onEventCreate={onEventCreate}
+                        onTaskToggle={(id, isCompleted) => {
+                            if (onEventSave) onEventSave(id, { is_completed: isCompleted });
+                        }}
                         themes={themes}
                     />
                 )}
