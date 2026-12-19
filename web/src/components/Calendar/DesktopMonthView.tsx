@@ -198,14 +198,17 @@ export default function DesktopMonthView({
                                                             gridRow: "1 / -1",
                                                             ...(isTod
                                                                 ? { background: "color-mix(in srgb, var(--t2-accent) 7%, var(--t2-surface))" }
+                                                                : isCurMonth && isWeekend
+                                                                ? {
+                                                                      backgroundImage:
+                                                                          "repeating-linear-gradient(-45deg, transparent 0px, transparent 7px, color-mix(in srgb, var(--t2-line) 42%, transparent) 7px, color-mix(in srgb, var(--t2-line) 42%, transparent) 8px)",
+                                                                  }
                                                                 : {}),
                                                         }}
                                                         className={`group/day relative border-l border-t2-line-soft cursor-pointer transition-colors ${
                                                             isTod
                                                                 ? "shadow-[inset_0_0_0_1.5px_var(--t2-accent)] z-[1]"
                                                                 : !isCurMonth
-                                                                ? "bg-t2-hover hover:bg-t2-stage"
-                                                                : isWeekend
                                                                 ? "bg-t2-sub hover:bg-t2-hover"
                                                                 : "bg-t2-surface hover:bg-t2-hover"
                                                         } ${isSelected ? "shadow-[inset_0_0_0_2px_var(--t2-accent)] z-[2]" : ""}`}
