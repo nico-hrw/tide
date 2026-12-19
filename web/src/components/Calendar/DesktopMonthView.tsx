@@ -157,7 +157,7 @@ export default function DesktopMonthView({
                                         {/* KW Column */}
                                         <div
                                             style={{ gridColumn: 1, gridRow: "1 / -1" }}
-                                            className="flex items-start justify-center pt-2 text-[10.5px] font-semibold text-t2-ink-3 bg-t2-sub/60 tabular-nums"
+                                            className="flex items-start justify-center pt-2 text-[10.5px] font-semibold text-t2-ink-3 bg-t2-sub tabular-nums"
                                         >
                                             {isoWeek}
                                         </div>
@@ -193,14 +193,20 @@ export default function DesktopMonthView({
                                                     <div
                                                         data-month-day={dayKey}
                                                         onClick={() => handleDay(day)}
-                                                        style={{ gridColumn: col, gridRow: "1 / -1" }}
+                                                        style={{
+                                                            gridColumn: col,
+                                                            gridRow: "1 / -1",
+                                                            ...(isTod
+                                                                ? { background: "color-mix(in srgb, var(--t2-accent) 7%, var(--t2-surface))" }
+                                                                : {}),
+                                                        }}
                                                         className={`group/day relative border-l border-t2-line-soft cursor-pointer transition-colors ${
                                                             isTod
-                                                                ? "bg-t2-accent/[0.07] shadow-[inset_0_0_0_1.5px_var(--t2-accent)] z-[1]"
+                                                                ? "shadow-[inset_0_0_0_1.5px_var(--t2-accent)] z-[1]"
                                                                 : !isCurMonth
-                                                                ? "bg-t2-hover/75 hover:bg-t2-hover"
+                                                                ? "bg-t2-hover hover:bg-t2-stage"
                                                                 : isWeekend
-                                                                ? "bg-t2-sub/45 hover:bg-t2-hover"
+                                                                ? "bg-t2-sub hover:bg-t2-hover"
                                                                 : "bg-t2-surface hover:bg-t2-hover"
                                                         } ${isSelected ? "shadow-[inset_0_0_0_2px_var(--t2-accent)] z-[2]" : ""}`}
                                                     />
