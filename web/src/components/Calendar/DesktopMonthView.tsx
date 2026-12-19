@@ -196,13 +196,13 @@ export default function DesktopMonthView({
                                                         style={{ gridColumn: col, gridRow: "1 / -1" }}
                                                         className={`group/day relative border-l border-t2-line-soft cursor-pointer transition-colors ${
                                                             isTod
-                                                                ? "bg-t2-accent/[0.06] shadow-[inset_0_2px_0_var(--t2-accent)]"
+                                                                ? "bg-t2-accent/[0.07] shadow-[inset_0_0_0_1.5px_var(--t2-accent)] z-[1]"
                                                                 : !isCurMonth
-                                                                ? "bg-t2-sub/70 hover:bg-t2-hover/70"
+                                                                ? "bg-t2-hover/75 hover:bg-t2-hover"
                                                                 : isWeekend
                                                                 ? "bg-t2-sub/45 hover:bg-t2-hover"
                                                                 : "bg-t2-surface hover:bg-t2-hover"
-                                                        } ${isSelected ? "shadow-[inset_0_0_0_2px_var(--t2-accent)] z-[1]" : ""}`}
+                                                        } ${isSelected ? "shadow-[inset_0_0_0_2px_var(--t2-accent)] z-[2]" : ""}`}
                                                     />
 
                                                     {/* Cell Header */}
@@ -212,12 +212,12 @@ export default function DesktopMonthView({
                                                     >
                                                         <div className="flex items-center gap-1 min-w-0">
                                                             <span
-                                                                className={`inline-flex items-center justify-center w-[22px] h-[22px] rounded-full text-[11.5px] font-bold shrink-0 tabular-nums ${
+                                                                className={`inline-flex items-center justify-center w-[22px] h-[22px] rounded-full text-[11.5px] shrink-0 tabular-nums ${
                                                                     isTod
-                                                                        ? "bg-t2-accent text-t2-accent-ink shadow-xs"
+                                                                        ? "bg-t2-accent text-t2-accent-ink font-bold shadow-xs"
                                                                         : isCurMonth
-                                                                        ? "text-t2-ink"
-                                                                        : "text-t2-ink-3"
+                                                                        ? "text-t2-ink font-bold"
+                                                                        : "text-t2-ink-3 font-medium"
                                                                 }`}
                                                             >
                                                                 {format(day, "d")}
