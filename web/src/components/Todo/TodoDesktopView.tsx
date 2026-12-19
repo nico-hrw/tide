@@ -159,7 +159,7 @@ export const TodoDesktopView: React.FC<TodoDesktopViewProps> = ({
                       animate={{ height: 'auto', opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                      className="overflow-hidden flex flex-col gap-2 px-0.5"
+                      className="shrink-0 overflow-hidden flex flex-col gap-2 px-0.5"
                     >
                       {s.items.map(card)}
                     </motion.div>
@@ -182,7 +182,7 @@ export const TodoDesktopView: React.FC<TodoDesktopViewProps> = ({
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                    className="overflow-hidden flex flex-col gap-2 px-0.5"
+                    className="shrink-0 overflow-hidden flex flex-col gap-2 px-0.5"
                   >
                     {recentlyCompletedTasks.map(card)}
                   </motion.div>
@@ -201,7 +201,7 @@ export const TodoDesktopView: React.FC<TodoDesktopViewProps> = ({
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                    className="overflow-hidden flex flex-col gap-2 px-0.5"
+                    className="shrink-0 overflow-hidden flex flex-col gap-2 px-0.5"
                   >
                     {ARCHIVE_TIER_CONFIG.map((tier) => {
                       const items = archivedByTier[tier.key];

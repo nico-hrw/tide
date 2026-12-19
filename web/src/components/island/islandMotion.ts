@@ -7,7 +7,7 @@ const subscribeNever = () => () => undefined;
 /** true erst nach dem Mounten im Browser (für Portale). */
 export const useIsClient = (): boolean => useSyncExternalStore(subscribeNever, () => true, () => false);
 
-const EASE = 'cubic-bezier(.32,.72,0,1)';
+const EASE = 'cubic-bezier(0.22, 1.16, 0.36, 1)';
 
 /**
  * Animiert den Wechsel zwischen Quadrat und Karte (FLIP): die neue Größe wird von der alten aus
@@ -28,11 +28,11 @@ export function useIslandFlip(ref: React.RefObject<HTMLElement | null>, key: str
         if (p.w !== w || p.h !== h) {
             el.animate(
                 [{ transform: `scale(${p.w / w},${p.h / h})` }, { transform: 'scale(1,1)' }],
-                { duration: 440, easing: EASE }
+                { duration: 480, easing: EASE }
             );
         }
         Array.from(el.children).forEach((c) =>
-            c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 440, easing: 'ease-out' })
+            c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 480, easing: 'ease-out' })
         );
     });
 }

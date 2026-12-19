@@ -92,4 +92,10 @@ export interface SidebarProps {
     avatarMenuRef?: React.RefObject<HTMLDivElement | null>;
     onOpenTrash?: () => void;
     onLogout?: () => void;
+    /** Mail tab: render sidebar as compact 56px icon rail. */
+    railCollapsed?: boolean;
+    /** Programmatically expand the rail overlay (e.g. clicking a folder or plugins). */
+    onExpandRail?: () => void;
+    /** Notify parent when the portalled Smart Island is hovered so the expanded rail stays open. */
+    onIslandHoverChange?: (hovering: boolean) => void;
 }

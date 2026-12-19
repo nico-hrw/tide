@@ -1484,11 +1484,6 @@ span.task-mention-pill,
   background-image: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, currentColor 32%, transparent) 5px 6.5px);
 }
 
-/* Mail page: the sidebar collapsed to its icons. Text is hidden, icons keep their size. */
-.sidebar-rail *:not(svg):not(path) { font-size: 0 !important; }
-.sidebar-rail input, .sidebar-rail textarea { display: none !important; }
-.sidebar-rail { --sidebar-rail: 1; }
-
 /* Lightweight tailwindcss-animate compatible entrance utilities + shared microanimation keyframes */
 @keyframes fadeIn {
   from { opacity: 0; }

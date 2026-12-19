@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
 import { useShallow } from "zustand/react/shallow";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Editor as TipTapEditor, JSONContent } from "@tiptap/react";
@@ -101,6 +102,55 @@ export default function Dashboard() {
     // While the mail page is open the sidebar becomes an icon rail (hover expands it), so mail gets the room.
     const [railHover, setRailHover] = useState(false);
     const railMode = activeTabId === "mail" && isSidebarOpen;
+    const prefersReducedMotion = useReducedMotion();
+    const railTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const isRailHoveredRef = useRef(false);
+    const isIslandHoveredRef = useRef(false);
+
+    const clearRailTimer = useCallback(() => {
+        if (railTimerRef.current !== null) {
+            clearTimeout(railTimerRef.current);
+            railTimerRef.current = null;
+        }
+    }, []);
+
+    const scheduleRailOpen = useCallback(() => {
+        clearRailTimer();
+        railTimerRef.current = setTimeout(() => setRailHover(true), 55);
+    }, [clearRailTimer]);
+
+    const scheduleRailClose = useCallback(() => {
+        clearRailTimer();
+        railTimerRef.current = setTimeout(() => {
+            if (!isRailHoveredRef.current && !isIslandHoveredRef.current) {
+                setRailHover(false);
+            }
+        }, 220);
+    }, [clearRailTimer]);
+
+    const handleIslandHoverChange = useCallback(
+        (hovering: boolean) => {
+            isIslandHoveredRef.current = hovering;
+            if (!railMode) return;
+            if (hovering) {
+                clearRailTimer();
+            } else if (!isRailHoveredRef.current) {
+                scheduleRailClose();
+            }
+        },
+        [railMode, clearRailTimer, scheduleRailClose],
+    );
+
+    useEffect(() => {
+        if (!railMode) {
+            clearRailTimer();
+            isRailHoveredRef.current = false;
+            isIslandHoveredRef.current = false;
+            setRailHover(false);
+        }
+    }, [railMode, clearRailTimer]);
+
+    useEffect(() => () => clearRailTimer(), [clearRailTimer]);
 
     const [showBackups, setShowBackups] = useState(false);
     const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null);
@@ -510,16 +560,24 @@ export default function Dashboard() {
             ) : (
                 <>
                     <div style={{ width: railMode ? `${RAIL_WIDTH}px` : shouldShowSidebar ? `${sidebarWidth}px` : "0px" }}
-                        onMouseEnter={railMode ? () => setRailHover(true) : undefined}
-                        onMouseLeave={railMode ? () => setRailHover(false) : undefined}
+                        onMouseEnter={railMode ? () => { isRailHoveredRef.current = true; scheduleRailOpen(); } : undefined}
+                        onMouseLeave={railMode ? () => { isRailHoveredRef.current = false; if (!isAvatarMenuOpen) scheduleRailClose(); } : undefined}
                         className={`hidden md:flex flex-col h-full bg-[var(--sidebar-bg)] border-r border-[var(--border-color)] shrink-0 z-[100] transition-[width,opacity] duration-300 ease-in-out relative ${
                             shouldShowSidebar ? "opacity-100 overflow-visible" : "opacity-0 border-r-0 pointer-events-none overflow-hidden"
                         }`}>
-                        {/* Mail page: the same sidebar, collapsed in place to its icons; hover opens it over the page. */}
-                        <div style={{ width: railMode && !railHover ? `${RAIL_WIDTH}px` : `${sidebarWidth}px` }}
+                        {/* Mail page: the same sidebar, collapsed in place to a 56px icon rail; hover springs it open over the page. */}
+                        <motion.div
+                            initial={false}
+                            animate={railMode ? { width: railHover ? sidebarWidth : RAIL_WIDTH } : { width: sidebarWidth }}
+                            transition={
+                                prefersReducedMotion
+                                    ? { duration: 0 }
+                                    : { type: "spring", stiffness: 360, damping: 30, mass: 0.85 }
+                            }
                             className={railMode
-                                ? `flex flex-col overflow-hidden bg-[var(--sidebar-bg)] transition-[width,box-shadow] duration-300 ease-in-out ${railHover ? "absolute inset-y-0 left-0 z-[120] shadow-xl" : "h-full sidebar-rail"}`
-                                : "h-full flex flex-col shrink-0"}>
+                                ? `flex flex-col overflow-hidden bg-[var(--sidebar-bg)] transition-shadow duration-200 ${railHover ? "absolute inset-y-0 left-0 z-[120] shadow-xl border-r border-[var(--border-color)]" : "h-full"}`
+                                : "h-full flex flex-col shrink-0"}
+                        >
                             <Sidebar userProfile={userProfile || undefined} files={sidebarFiles} onFileSelect={handleFileSelect}
                                 onNewNote={handleNewNote} onNewCanvasNote={handleNewCanvasNote} onDeleteNote={handleDeleteNote}
                                 onRenameNote={handleRenameNote} onToggleVisibility={handleToggleVisibility} onShare={handleShare}
@@ -537,8 +595,11 @@ export default function Dashboard() {
                                 onOpenStudium={() => handleTabSelect("job_planner", "job_planner")}
                                 isAvatarMenuOpen={isAvatarMenuOpen} setIsAvatarMenuOpen={shouldShowSidebar ? setIsAvatarMenuOpen : undefined} avatarMenuRef={avatarMenuRef}
                                 onOpenSettings={() => setSettingsModalOpen(true)} onOpenTrash={() => setActiveTabId("trash")}
-                                onLogout={handleAvatarLogout} />
-                        </div>
+                                onLogout={handleAvatarLogout}
+                                railCollapsed={railMode && !railHover}
+                                onExpandRail={() => { clearRailTimer(); setRailHover(true); }}
+                                onIslandHoverChange={handleIslandHoverChange} />
+                        </motion.div>
                         {shouldShowSidebar && !railMode && (
                             <div onMouseDown={startSidebarDrag} title="Drag to resize sidebar"
                                 className="absolute right-0 top-0 bottom-0 w-1 cursor-col-resize hover:bg-t2-sub active:bg-indigo-500/50 transition-colors z-20" />

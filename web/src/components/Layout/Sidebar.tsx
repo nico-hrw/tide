@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import DT from "@/lib/designTokens";
 import SidebarIsland from "./sidebar/SidebarIsland";
+import SidebarRailView from "./sidebar/SidebarRailView";
 import AvatarMenu from "./AvatarMenu";
 import PluginsMenu from "./PluginsMenu";
 import { useDataStore } from "@/store/useDataStore";
@@ -82,6 +85,9 @@ export default function Sidebar({
     onOpenTrash,
     onLogout,
     onOpenExams,
+    railCollapsed = false,
+    onExpandRail,
+    onIslandHoverChange,
 }: SidebarProps) {
     const { orderedNoteIds, setOrderedNoteIds, navigationMode } = useDataStore();
     const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -345,10 +351,11 @@ export default function Sidebar({
     const handleExport = (itemId: string, format: 'bundle' | 'markdown') => actions.handleExport(files, itemId, format);
     const handleCopyToMyNotes = (file: DecryptedFile) => actions.handleCopyToMyNotes(file, onFileSelect, setContextMenu, setToastMessage);
     const isChristmas = useIsChristmasTheme();
+    const prefersReduced = useReducedMotion();
 
     return (
         <div
-            className="w-56 md:w-60 lg:w-64 h-full flex flex-col shrink-0 relative z-[100] transition-all duration-300 overflow-visible"
+            className="w-full h-full flex flex-col shrink-0 relative z-[100] overflow-visible"
             onContextMenu={(e) => {
                 if (e.defaultPrevented) return;
                 e.preventDefault();
@@ -357,7 +364,7 @@ export default function Sidebar({
             }}
         >
             {setIsAvatarMenuOpen && avatarMenuRef && (
-                <div className="flex items-center gap-2.5 px-3 pt-5 pb-1">
+                <div className={`flex items-center transition-[padding] duration-200 ${railCollapsed ? 'justify-center px-2 pt-4 pb-1' : 'gap-2.5 px-3 pt-5 pb-1'}`}>
                     <AvatarMenu
                         userProfile={userProfile}
                         myId={myId}
@@ -371,137 +378,188 @@ export default function Sidebar({
                         size={36}
                         placement="left"
                     />
-                    <span className="min-w-0 truncate text-[14px] font-semibold text-t2-ink">{validUsername || emailPrefix || 'Profil'}</span>
+                    <AnimatePresence initial={false}>
+                        {!railCollapsed && (
+                            <motion.span
+                                key="sidebar-username"
+                                initial={prefersReduced ? false : { opacity: 0, width: 0 }}
+                                animate={{ opacity: 1, width: 'auto' }}
+                                exit={prefersReduced ? undefined : { opacity: 0, width: 0 }}
+                                transition={{ duration: 0.16, ease: DT.motion.easeOut }}
+                                className="min-w-0 truncate whitespace-nowrap text-[14px] font-semibold text-t2-ink"
+                            >
+                                {validUsername || emailPrefix || 'Profil'}
+                            </motion.span>
+                        )}
+                    </AnimatePresence>
                 </div>
             )}
-            <div className="mx-3 my-2 h-px shrink-0 bg-t2-line-soft" role="separator" />
-            <nav aria-label="Bereiche" className={`flex flex-col gap-0.5 px-2 pt-0.5 transition-opacity duration-300 ${isBubbleTraversing ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}>
-                {onOpenHome && (
-                    <button
-                        type="button"
-                        onClick={onOpenHome}
-                        aria-current={activeTabId === 'home' ? 'page' : undefined}
-                        className={`flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-left text-[14px] transition-colors cursor-pointer select-none ${
-                            activeTabId === 'home' ? 'bg-t2-sub font-semibold text-t2-ink' : 'text-t2-ink-2 hover:bg-t2-hover'
-                        }`}
+            <div className={`${railCollapsed ? 'mx-auto w-6 my-1.5' : 'mx-3 my-2'} h-px shrink-0 bg-t2-line-soft transition-all duration-200`} role="separator" />
+            <AnimatePresence mode="wait" initial={false}>
+                {railCollapsed ? (
+                    <motion.div
+                        key="sidebar-rail-body"
+                        initial={prefersReduced ? false : { opacity: 0, x: -6 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={prefersReduced ? undefined : { opacity: 0, x: -6 }}
+                        transition={{ duration: 0.16, ease: DT.motion.easeOut }}
+                        className="flex flex-1 min-h-0 flex-col"
                     >
-                        {isChristmas ? (
-                            <GingerbreadHouseIcon size={16} className="shrink-0" />
-                        ) : (
-                            <Home size={16} className="shrink-0 text-t2-ink-3" aria-hidden="true" />
-                        )}
-                        <span className="flex-1 truncate">Home</span>
-                    </button>
+                        <SidebarRailView
+                            activeTabId={activeTabId}
+                            journalFolder={showJournal ? journalFolder : undefined}
+                            orderedItems={orderedItems}
+                            onOpenHome={onOpenHome}
+                            onExpandRail={onExpandRail}
+                            onSelectFile={handleProtectedSelect}
+                        />
+                    </motion.div>
+                ) : (
+                    <motion.div
+                        key="sidebar-full-body"
+                        initial={prefersReduced ? false : { opacity: 0, x: -6 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={prefersReduced ? undefined : { opacity: 0, x: -6 }}
+                        transition={{ duration: 0.16, ease: DT.motion.easeOut }}
+                        className="flex flex-1 min-h-0 flex-col"
+                    >
+                        <nav aria-label="Bereiche" className={`flex flex-col gap-0.5 px-2 pt-0.5 transition-opacity duration-300 ${isBubbleTraversing ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}>
+                            {onOpenHome && (
+                                <button
+                                    type="button"
+                                    onClick={onOpenHome}
+                                    aria-current={activeTabId === 'home' ? 'page' : undefined}
+                                    className={`flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-left text-[14px] transition-colors cursor-pointer select-none ${
+                                        activeTabId === 'home' ? 'bg-t2-sub font-semibold text-t2-ink' : 'text-t2-ink-2 hover:bg-t2-hover'
+                                    }`}
+                                >
+                                    {isChristmas ? (
+                                        <GingerbreadHouseIcon size={16} className="shrink-0" />
+                                    ) : (
+                                        <Home size={16} className="shrink-0 text-t2-ink-3" aria-hidden="true" />
+                                    )}
+                                    <span className="flex-1 truncate">Home</span>
+                                </button>
+                            )}
+                            <PluginsMenu
+                                variant="row"
+                                activeTabId={activeTabId ?? ''}
+                                enabledExtensions={enabledExtensions}
+                                onTabSelect={(id, type) => onTabSelect?.(id, type)}
+                                onOpenSocial={onOpenSocial}
+                                onOpenSettings={onOpenSettings}
+                                onOpenVariables={() => useDataStore.getState().setVariablesModalOpen(true)}
+                            />
+                        </nav>
+                        <div className={`transition-opacity duration-300 ${isBubbleTraversing ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}>
+                            <SidebarQuickNotes
+                                compact
+                                activeTabId={activeTabId}
+                                enabledExtensions={enabledExtensions}
+                                onOpenSocial={onOpenSocial}
+                                onOpenExams={onOpenExams}
+                                onCreateFolder={onCreateFolder}
+                                onNewNote={onNewNote}
+                                onImport={() => handleImport(null)}
+                            />
+                        </div>
+                        <div className="mx-3 my-2 h-px shrink-0 bg-t2-line-soft" role="separator" />
+                        {/* Scrollable notes section — flex-based height so RECENT expansion doesn't push content under Smart Island */}
+                        <div
+                            ref={scrollContainerRef}
+                            className="overflow-y-auto overflow-x-visible px-2 no-scrollbar overscroll-contain"
+                            style={{
+                                flex: '1 1 0',
+                                minHeight: 0,
+                                paddingBottom: '32px',
+                                touchAction: 'pan-y',
+                                overscrollBehavior: 'contain',
+                                WebkitOverflowScrolling: 'touch',
+                            }}
+                            onDragOver={(e) => {
+                                e.preventDefault();
+                                e.dataTransfer.dropEffect = 'move';
+                                const container = scrollContainerRef.current;
+                                if (!container) return;
+                                const rect = container.getBoundingClientRect();
+                                const ZONE = 60;
+                                const SPEED = 6;
+                                if (e.clientY < rect.top + ZONE) {
+                                    if (scrollIntervalRef.current === null) {
+                                        scrollIntervalRef.current = setInterval(() => container.scrollBy(0, -SPEED), 16);
+                                    }
+                                } else if (e.clientY > rect.bottom - ZONE) {
+                                    if (scrollIntervalRef.current === null) {
+                                        scrollIntervalRef.current = setInterval(() => container.scrollBy(0, SPEED), 16);
+                                    }
+                                } else {
+                                    clearScrollInterval();
+                                }
+                            }}
+                            onDragLeave={(e) => {
+                                const container = scrollContainerRef.current;
+                                if (!container) return;
+                                const rect = container.getBoundingClientRect();
+                                if (e.clientY < rect.top || e.clientY > rect.bottom || e.clientX < rect.left || e.clientX > rect.right) {
+                                    clearScrollInterval();
+                                }
+                            }}
+                            onDrop={(e) => {
+                                clearScrollInterval();
+                                e.preventDefault();
+                                const id = e.dataTransfer.getData("text/plain");
+                                if (id && e.target === e.currentTarget) {
+                                    onMoveItem?.(id, null);
+                                }
+                                setDropIndicator(null);
+                            }}
+                        >
+                            <SidebarNavTree
+                                files={sidebarFiles}
+                                journalFolder={showJournal ? journalFolder : undefined}
+                                onDeleteNote={onDeleteNote}
+                                onRenameNote={onRenameNote}
+                                onToggleVisibility={onToggleVisibility}
+                                onShare={onShare}
+                                editingFileId={editingFileId}
+                                onRenameSubmit={onRenameSubmit}
+                                onCreateFolder={onCreateFolder}
+                                onMoveItem={onMoveItem}
+                                hiddenThemeIds={hiddenThemeIds}
+                                onToggleThemeVisibility={onToggleThemeVisibility}
+                                enabledExtensions={enabledExtensions}
+                                activeTabId={activeTabId}
+                                openTabs={openTabs}
+                                myId={myId}
+                                sharedWithMeItems={sharedWithMeItems}
+                                pendingShareCount={pendingShareCount}
+                                isSharedFolderOpen={isSharedFolderOpen}
+                                setIsSharedFolderOpen={setIsSharedFolderOpen}
+                                orderedItems={orderedItems}
+                                dropIndicator={dropIndicator}
+                                setDropIndicator={setDropIndicator}
+                                orderedNoteIds={orderedNoteIds}
+                                setOrderedNoteIds={setOrderedNoteIds}
+                                handleReorder={handleReorder}
+                                handleProtectedSelect={handleProtectedSelect}
+                                handleContextMenu={handleContextMenu}
+                            />
+                        </div>
+                    </motion.div>
                 )}
-                <PluginsMenu
-                    variant="row"
-                    activeTabId={activeTabId ?? ''}
-                    enabledExtensions={enabledExtensions}
-                    onTabSelect={(id, type) => onTabSelect?.(id, type)}
-                    onOpenSocial={onOpenSocial}
-                    onOpenSettings={onOpenSettings}
-                    onOpenVariables={() => useDataStore.getState().setVariablesModalOpen(true)}
-                />
-            </nav>
-            <div className={`transition-opacity duration-300 ${isBubbleTraversing ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}>
-                <SidebarQuickNotes
-                    compact
-                    activeTabId={activeTabId}
-                    enabledExtensions={enabledExtensions}
-                    onOpenSocial={onOpenSocial}
-                    onOpenExams={onOpenExams}
-                    onCreateFolder={onCreateFolder}
-                    onNewNote={onNewNote}
-                    onImport={() => handleImport(null)}
-                />
-            </div>
-            <div className="mx-3 my-2 h-px shrink-0 bg-t2-line-soft" role="separator" />
-            {/* Scrollable notes section — flex-based height so RECENT expansion doesn't push content under Smart Island */}
-            <div
-                ref={scrollContainerRef}
-                className="overflow-y-auto overflow-x-visible px-2 no-scrollbar overscroll-contain"
-                style={{
-                    flex: '1 1 0',
-                    minHeight: 0,
-                    paddingBottom: '32px',
-                    touchAction: 'pan-y',
-                    overscrollBehavior: 'contain',
-                    WebkitOverflowScrolling: 'touch',
-                }}
-                onDragOver={(e) => {
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = 'move';
-                    const container = scrollContainerRef.current;
-                    if (!container) return;
-                    const rect = container.getBoundingClientRect();
-                    const ZONE = 60;
-                    const SPEED = 6;
-                    if (e.clientY < rect.top + ZONE) {
-                        if (scrollIntervalRef.current === null) {
-                            scrollIntervalRef.current = setInterval(() => container.scrollBy(0, -SPEED), 16);
-                        }
-                    } else if (e.clientY > rect.bottom - ZONE) {
-                        if (scrollIntervalRef.current === null) {
-                            scrollIntervalRef.current = setInterval(() => container.scrollBy(0, SPEED), 16);
-                        }
-                    } else {
-                        clearScrollInterval();
-                    }
-                }}
-                onDragLeave={(e) => {
-                    const container = scrollContainerRef.current;
-                    if (!container) return;
-                    const rect = container.getBoundingClientRect();
-                    if (e.clientY < rect.top || e.clientY > rect.bottom || e.clientX < rect.left || e.clientX > rect.right) {
-                        clearScrollInterval();
-                    }
-                }}
-                onDrop={(e) => {
-                    clearScrollInterval();
-                    e.preventDefault();
-                    const id = e.dataTransfer.getData("text/plain");
-                    if (id && e.target === e.currentTarget) {
-                        onMoveItem?.(id, null);
-                    }
-                    setDropIndicator(null);
-                }}
-            >
-                <SidebarNavTree
-                    files={sidebarFiles}
-                    journalFolder={showJournal ? journalFolder : undefined}
-                    onDeleteNote={onDeleteNote}
-                    onRenameNote={onRenameNote}
-                    onToggleVisibility={onToggleVisibility}
-                    onShare={onShare}
-                    editingFileId={editingFileId}
-                    onRenameSubmit={onRenameSubmit}
-                    onCreateFolder={onCreateFolder}
-                    onMoveItem={onMoveItem}
-                    hiddenThemeIds={hiddenThemeIds}
-                    onToggleThemeVisibility={onToggleThemeVisibility}
-                    enabledExtensions={enabledExtensions}
-                    activeTabId={activeTabId}
-                    openTabs={openTabs}
-                    myId={myId}
-                    sharedWithMeItems={sharedWithMeItems}
-                    pendingShareCount={pendingShareCount}
-                    isSharedFolderOpen={isSharedFolderOpen}
-                    setIsSharedFolderOpen={setIsSharedFolderOpen}
-                    orderedItems={orderedItems}
-                    dropIndicator={dropIndicator}
-                    setDropIndicator={setDropIndicator}
-                    orderedNoteIds={orderedNoteIds}
-                    setOrderedNoteIds={setOrderedNoteIds}
-                    handleReorder={handleReorder}
-                    handleProtectedSelect={handleProtectedSelect}
-                    handleContextMenu={handleContextMenu}
-                />
-            </div>
-
+            </AnimatePresence>
 
             {/* Smart Island: Quadrat in der Seitenleiste, die Karte wächst per Portal darüber hinaus */}
             {navigationMode !== 'folders' && (
-                <><div className="mx-3 h-px shrink-0 bg-t2-line-soft" role="separator" /><SidebarIsland selectedDate={selectedDate} onSelect={onDateSelect} /></>
+                <>
+                    <div className={`${railCollapsed ? 'mx-auto w-6' : 'mx-3'} h-px shrink-0 bg-t2-line-soft transition-all duration-200`} role="separator" />
+                    <SidebarIsland
+                        selectedDate={selectedDate}
+                        onSelect={onDateSelect}
+                        compact={railCollapsed}
+                        onHoverChange={onIslandHoverChange}
+                    />
+                </>
             )}
 
             <SidebarContextMenu

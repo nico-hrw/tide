@@ -732,7 +732,7 @@ export const TodoList: React.FC<TodoListProps> = ({ className = '', onSelectTask
                   animate={{ height: 'auto', opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
                   transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                  className="overflow-hidden"
+                  className="shrink-0 overflow-hidden"
                 >
                   <TodoCreateCard
                     draft={draft} setDraft={setDraft} titleInputRef={titleInputRef}
@@ -805,7 +805,7 @@ export const TodoList: React.FC<TodoListProps> = ({ className = '', onSelectTask
                         animate={{ height: 'auto', opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
                         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                        className="overflow-hidden"
+                        className="shrink-0 overflow-hidden"
                       >
                         <TodoCreateCard
                           draft={draft} setDraft={setDraft} titleInputRef={titleInputRef}
