@@ -82,16 +82,61 @@ export function subscribeNotePreviews(cb: () => void): () => void {
   return () => { listeners.delete(cb); };
 }
 
-/** Gleiche Schutz-Prüfung wie in der mobilen Liste: geschützte Notizen werden nie vorab geladen. */
-export function isProtectedFile(f: Record<string, unknown>): boolean {
-  const meta = (f.metadata ?? {}) as Record<string, unknown>;
-  const sec = (meta.security_settings ?? {}) as Record<string, unknown>;
+function parseMeta(raw: unknown): Record<string, unknown> {
+  if (raw && typeof raw === 'object') return raw as Record<string, unknown>;
+  if (typeof raw === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+function isDirectlyProtected(f: Record<string, unknown>): boolean {
+  const meta = parseMeta(f.metadata);
+  const sec = parseMeta(meta.security_settings);
   const title = typeof f.title === 'string' ? f.title : '';
   return Boolean(
-    f.has_pin || f.is_locked || f.isLocked ||
+    f.has_pin || f.is_locked ||
     meta.has_custom_password || sec.has_custom_password ||
     title.startsWith('#'),
   );
+}
+
+/**
+ * Gleiche Schutz-Prüfung wie in der mobilen Liste: geschützte Notizen (auch in geschützten
+ * Ordnern) werden nie vorab geladen.
+ */
+export function isProtectedFile(
+  f: Record<string, unknown>,
+  allFiles?: Array<Record<string, unknown>>,
+): boolean {
+  if (isDirectlyProtected(f)) return true;
+
+  let parentId = typeof f.parent_id === 'string' ? f.parent_id : '';
+  if (!parentId) return false;
+
+  const lookupSource = allFiles ?? (useDataStore.getState().notes as unknown as Array<Record<string, unknown>>);
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const item of lookupSource) {
+    if (typeof item?.id === 'string') byId.set(item.id, item);
+  }
+
+  const visited = new Set<string>();
+  if (typeof f.id === 'string') visited.add(f.id);
+
+  while (parentId && !visited.has(parentId)) {
+    visited.add(parentId);
+    const parent = byId.get(parentId);
+    if (!parent) break;
+    if (isDirectlyProtected(parent)) return true;
+    parentId = typeof parent.parent_id === 'string' ? parent.parent_id : '';
+  }
+
+  return false;
 }
 
 /**
@@ -120,7 +165,10 @@ const DECRYPT_ERROR = /DECRYPTION ERROR/;
 const inFlight = new Set<string>();
 
 /** Entschlüsselt die übergebenen Notizen im Hintergrund und merkt sich den Text. Die ersten Einträge kommen zuerst dran. */
-export async function preloadNotePreviews(files: Array<Record<string, unknown>>): Promise<void> {
+export async function preloadNotePreviews(
+  files: Array<Record<string, unknown>>,
+  allFiles?: Array<Record<string, unknown>>,
+): Promise<void> {
   const { privateKey, myId } = useDataStore.getState();
   if (!privateKey) return;
   let changed = false;
@@ -128,7 +176,7 @@ export async function preloadNotePreviews(files: Array<Record<string, unknown>>)
   for (const f of files) {
     const id = typeof f.id === 'string' ? f.id : '';
     if (!id || f.type === 'folder') continue;
-    if (isProtectedFile(f)) {
+    if (isProtectedFile(f, allFiles)) {
       // Geschützt: nie vorab laden und eine evtl. alte Vorschau verwerfen.
       if (previews.delete(id)) changed = true;
       seenStamp.delete(id);

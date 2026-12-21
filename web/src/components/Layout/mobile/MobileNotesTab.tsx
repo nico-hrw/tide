@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronRight, FileText, Folder, FolderOpen } from 'lucide-react';
 import { useDataStore } from '@/store/useDataStore';
-import { getNotePreview, preloadNotePreviews, subscribeNotePreviews } from '@/lib/notePreview';
+import { getNotePreview, isProtectedFile, preloadNotePreviews, subscribeNotePreviews } from '@/lib/notePreview';
 import { MobileNoteCard } from './MobileNoteCard';
 import { FolderCard, NoteCard } from './MobileNoteGridCards';
 import {
@@ -89,17 +89,39 @@ export function MobileNotesTab({
 }: MobileNotesTabProps) {
   // Vorschau der zuletzt bearbeiteten Notizen: vorab entschlüsseln und bei Fertigstellung neu zeichnen.
   const privateKey = useDataStore((s) => s.privateKey);
+  const myId = useDataStore((s) => s.myId);
   const [, setPreviewTick] = useState(0);
   useEffect(() => subscribeNotePreviews(() => setPreviewTick((t) => t + 1)), []);
+
+  const allLookupFiles = React.useMemo(() => {
+    const map = new Map<string, Record<string, unknown>>();
+    for (const f of files || []) map.set(f.id, f as unknown as Record<string, unknown>);
+    for (const f of folders || []) map.set(f.id, f as unknown as Record<string, unknown>);
+    return Array.from(map.values());
+  }, [files, folders]);
+
   useEffect(() => {
-    const latest = (files || [])
-      .filter((f) => f.type !== 'folder')
+    const allNotes = (files || []).filter((f) => f.type !== 'folder');
+    const sharedSet = new Set(
+      allNotes
+        .filter((f) => f.share_status === 'pending' || f.share_status === 'accepted' || Boolean(f.is_shared))
+        .map((f) => f.id),
+    );
+    const nonSharedSorted = allNotes
+      .filter((f) => !sharedSet.has(f.id))
+      .slice()
+      .sort((a, b) => getItemTimestamp(b) - getItemTimestamp(a));
+    const recentTop3 = nonSharedSorted.slice(0, 3);
+    const recentTop3Ids = new Set(recentTop3.map((f) => f.id));
+    const restLatest = allNotes
+      .filter((f) => !recentTop3Ids.has(f.id))
       .slice()
       .sort((a, b) => getItemTimestamp(b) - getItemTimestamp(a))
-      .slice(0, 12);
-    void preloadNotePreviews(latest.map((f) => ({ ...f })));
+      .slice(0, 9);
+    const ordered = [...recentTop3, ...restLatest];
+    void preloadNotePreviews(ordered.map((f) => ({ ...f })), allLookupFiles);
   // The key arrives after the first render on a cold start, so it has to trigger a new run too.
-  }, [files, privateKey]);
+  }, [files, folders, privateKey, myId, allLookupFiles]);
 
   const handleOpen = onOpenNote ?? onNoteSelect;
   const triggerContext = (type: 'note' | 'folder', item: { id: string; title?: string | null; parent_id?: string | null }) => {
@@ -181,7 +203,12 @@ export function MobileNotesTab({
     .slice()
     .sort((a, b) => getItemTimestamp(b) - getItemTimestamp(a))
     .slice(0, 3)
-    .map((f) => ({ ...f, previewText: readNotePreview(f.id) }));
+    .map((f) => ({
+      ...f,
+      previewText: isProtectedFile(f as unknown as Record<string, unknown>, allLookupFiles)
+        ? undefined
+        : readNotePreview(f.id),
+    }));
   const recentIds = new Set(recentFiles.map((f) => f.id));
 
   const folderSource = folders ?? files.filter((f) => f.type === 'folder');
