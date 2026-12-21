@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Loader2 } from "lucide-react";
 import { ActionButton, SegmentedDigitInput } from "./AuthInputs";
 import { fetchRecoveryVault, FreshSessionRequiredError } from "@/lib/recovery/recoveryApi";
 import { recoverWithKey, recoverWithSecret } from "@/lib/recovery/recoveryFlow";
 import { passkeyEnvelopes } from "@/lib/passkey/passkeyEnvelope";
 import { openVaultWithPasskey, PasskeyCancelledError } from "@/lib/passkey/passkeyFlow";
-import { isWebAuthnAvailable } from "@/lib/passkey/passkeySupport";
+import { isWebAuthnAvailable, subscribeWebAuthnAvailable } from "@/lib/passkey/passkeySupport";
 import { RecoverySecretFormatError } from "@/lib/recovery/recoverySecret";
 import { RecoveryVaultError } from "@/lib/recovery/recoveryVault";
 
@@ -48,7 +48,7 @@ export function PinRecovery({ pepper, token, onRecovered, onBack, onRestartLogin
     const [sessionTooOld, setSessionTooOld] = useState(false);
     // Private key opened with a passkey ("Mit Passkey wiederherstellen"); then no secret is needed.
     const [passkeyKey, setPasskeyKey] = useState<CryptoKey | null>(null);
-    const [webauthn] = useState(() => isWebAuthnAvailable());
+    const webauthn = useSyncExternalStore(subscribeWebAuthnAvailable, isWebAuthnAvailable, () => false);
     const hasPasskey = webauthn && passkeyEnvelopes(vault).length > 0;
     const hasMailSecret = !!vault && vault.includes('"mail-secret"');
 

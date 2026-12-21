@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { unlockVault } from '@/lib/crypto';
 import { getMasterKey } from '@/lib/keyStorage';
 import { deletePasskey, listPasskeys, type PasskeyList } from '@/lib/passkey/passkeyApi';
 import { PasskeyCancelledError, PasskeyPrfUnsupportedError, registerPasskey } from '@/lib/passkey/passkeyFlow';
-import { isWebAuthnAvailable } from '@/lib/passkey/passkeySupport';
+import { isWebAuthnAvailable, subscribeWebAuthnAvailable } from '@/lib/passkey/passkeySupport';
 import { requestKeyProof } from '@/lib/recovery/keyProof';
 import { fetchRecoveryVault } from '@/lib/recovery/recoveryApi';
 import { SettingsCard, SettingsRow, SettingsSection } from '../ui/SettingsLayout';
@@ -22,7 +22,7 @@ export function PasskeySection({ email: profileEmail }: { email?: string }) {
     const t = useT();
     const locale = useLocale();
     const mail = useMailCode(profileEmail);
-    const [supported] = useState(() => isWebAuthnAvailable());
+    const supported = useSyncExternalStore(subscribeWebAuthnAvailable, isWebAuthnAvailable, () => false);
     const [list, setList] = useState<PasskeyList | null>(null);
     const [mode, setMode] = useState<Mode>('idle');
     const [name, setName] = useState('');

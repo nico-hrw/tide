@@ -17,9 +17,64 @@ export function prfInput(): Uint8Array<ArrayBuffer> {
     return out;
 }
 
+export const PASSKEY_READY_EVENT = 'tide-passkey-ready';
+
 /** WebAuthn API present at all (old browsers and non-secure contexts: false). */
 export function isWebAuthnAvailable(): boolean {
     return typeof window !== 'undefined' && typeof window.PublicKeyCredential === 'function' && !!navigator.credentials;
+}
+
+/**
+ * Subscribes to late WebAuthn availability (e.g. Android WebView injecting Passkeys.SHIM after
+ * React hydration). Zero overhead when WebAuthn is already available.
+ */
+export function subscribeWebAuthnAvailable(onStoreChange: () => void): () => void {
+    if (typeof window === 'undefined' || isWebAuthnAvailable()) {
+        return () => undefined;
+    }
+
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let done = false;
+
+    const cleanup = () => {
+        window.removeEventListener(PASSKEY_READY_EVENT, check);
+        window.removeEventListener('load', check);
+        if (timer !== undefined) {
+            clearInterval(timer);
+            timer = undefined;
+        }
+    };
+
+    const check = () => {
+        if (done || !isWebAuthnAvailable()) return;
+        done = true;
+        cleanup();
+        onStoreChange();
+    };
+
+    window.addEventListener(PASSKEY_READY_EVENT, check);
+    window.addEventListener('load', check);
+
+    const isAndroidWebView =
+        (typeof navigator !== 'undefined' && /TideAndroid/i.test(navigator.userAgent)) ||
+        '_TideNative' in window;
+
+    if (isAndroidWebView) {
+        let attempts = 0;
+        timer = setInterval(() => {
+            attempts++;
+            check();
+            if (!done && attempts >= 50 && timer !== undefined) {
+                clearInterval(timer);
+                timer = undefined;
+            }
+        }, 100);
+    }
+
+    return () => {
+        done = true;
+        cleanup();
+    };
 }
 
 interface PrfOutputs {

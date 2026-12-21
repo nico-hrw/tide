@@ -97,6 +97,7 @@ if(typeof window.PublicKeyCredential!=='function'){
 window.PublicKeyCredential=function(){};}
 window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable=function(){return Promise.resolve(true)};
 window.PublicKeyCredential.isConditionalMediationAvailable=function(){return Promise.resolve(false)};
+window.dispatchEvent(new Event('tide-passkey-ready'));
 })();"""
     }
 }

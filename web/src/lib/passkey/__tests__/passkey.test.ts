@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const webCrypto = globalThis.crypto;
 if (typeof window !== 'undefined' && (!window.crypto || !window.crypto.subtle)) {
@@ -18,7 +18,7 @@ vi.mock('../passkeyApi', () => api);
 vi.mock('@/lib/recovery/keyProof', () => ({ requestKeyProof: (...a: unknown[]) => proofMock(...(a as [])) }));
 
 import { buildPasskeyEnvelope, openPasskeyEnvelope, PasskeyEnvelopeError, passkeyEnvelopes, withPasskeyEnvelope } from '../passkeyEnvelope';
-import { isWebAuthnAvailable, prfMaybeEnabled, prfResult } from '../passkeySupport';
+import { isWebAuthnAvailable, PASSKEY_READY_EVENT, prfMaybeEnabled, prfResult, subscribeWebAuthnAvailable } from '../passkeySupport';
 import { assertionToJSON, bytesToB64url, b64urlToBytes, creationToJSON } from '../webauthnJson';
 import { PasskeyPrfUnsupportedError, registerPasskey, signInWithPasskey } from '../passkeyFlow';
 
@@ -93,9 +93,61 @@ describe('passkey envelope', () => {
 });
 
 describe('feature detection and JSON', () => {
+    const origPublicKeyCredential = window.PublicKeyCredential;
+    const origCredentials = navigator.credentials;
+
+    afterEach(() => {
+        vi.useRealTimers();
+        Object.defineProperty(window, 'PublicKeyCredential', { value: origPublicKeyCredential, configurable: true, writable: true });
+        Object.defineProperty(navigator, 'credentials', { value: origCredentials, configurable: true });
+        delete (window as unknown as Record<string, unknown>)._TideNative;
+    });
+
     it('reports WebAuthn as unavailable without PublicKeyCredential', () => {
         Object.defineProperty(window, 'PublicKeyCredential', { value: undefined, configurable: true, writable: true });
         expect(isWebAuthnAvailable()).toBe(false);
+    });
+
+    it('returns a no-op unsubscribe when WebAuthn is already available', () => {
+        installCredentials(() => null, () => null);
+        const onChange = vi.fn();
+        const unsubscribe = subscribeWebAuthnAvailable(onChange);
+        window.dispatchEvent(new Event(PASSKEY_READY_EVENT));
+        expect(onChange).not.toHaveBeenCalled();
+        unsubscribe();
+    });
+
+    it('notifies once when PublicKeyCredential is injected and ready event fires', () => {
+        Object.defineProperty(window, 'PublicKeyCredential', { value: undefined, configurable: true, writable: true });
+        const onChange = vi.fn();
+        const unsubscribe = subscribeWebAuthnAvailable(onChange);
+
+        window.dispatchEvent(new Event(PASSKEY_READY_EVENT));
+        expect(onChange).not.toHaveBeenCalled();
+
+        installCredentials(() => null, () => null);
+        window.dispatchEvent(new Event(PASSKEY_READY_EVENT));
+        window.dispatchEvent(new Event('load'));
+        expect(onChange).toHaveBeenCalledTimes(1);
+        unsubscribe();
+    });
+
+    it('polls and notifies once when _TideNative is present and PublicKeyCredential appears', () => {
+        vi.useFakeTimers();
+        Object.defineProperty(window, 'PublicKeyCredential', { value: undefined, configurable: true, writable: true });
+        (window as unknown as Record<string, unknown>)._TideNative = {};
+
+        const onChange = vi.fn();
+        const unsubscribe = subscribeWebAuthnAvailable(onChange);
+
+        vi.advanceTimersByTime(100);
+        expect(onChange).not.toHaveBeenCalled();
+
+        installCredentials(() => null, () => null);
+        vi.advanceTimersByTime(100);
+        vi.advanceTimersByTime(500);
+        expect(onChange).toHaveBeenCalledTimes(1);
+        unsubscribe();
     });
 
     it('reads PRF results and the explicit "no PRF" signal', () => {
