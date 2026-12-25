@@ -142,6 +142,7 @@ export interface EventsSlice {
     visibleCalendarRange?: { start: string; end: string } | null;
     calendarHolidaysEnabled: boolean;
     calendarHolidayPackage: CalendarHolidayPackage;
+    calendarShowDescription: boolean;
     /** Tag ids whose colour replaces the main tag colour when used as a secondary tag. */
     calendarTagColorOverrideIds: string[];
 
@@ -159,6 +160,7 @@ export interface EventsSlice {
     setVisibleCalendarRange: (range: { start: string; end: string } | null) => void;
     setCalendarHolidaysEnabled: (enabled: boolean) => void;
     setCalendarHolidayPackage: (pkg: CalendarHolidayPackage) => void;
+    setCalendarShowDescription: (show: boolean) => void;
     groupOverlappingEvents: (parentId: string) => void;
 }
 

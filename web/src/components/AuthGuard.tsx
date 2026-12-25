@@ -8,7 +8,7 @@ import { getMasterKey } from "@/lib/keyStorage";
 import { apiFetch, clearAllSessionData } from "@/lib/api";
 import { getLastMirroredAt, mirrorRead } from "@/lib/offline/store";
 
-const PUBLIC_PATHS = ["/", "/auth", "/verify"];
+const PUBLIC_PATHS = ["/", "/auth", "/verify", "/authorize"];
 
 const isPublic = (path: string) => {
   const clean = normalizePath(path);

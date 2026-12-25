@@ -16,6 +16,16 @@ import { PasskeyLoginButton } from "@/components/Auth/PasskeyLoginButton";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function getSafeNextPath(): string {
+    if (typeof window !== "undefined") {
+        const next = new URLSearchParams(window.location.search).get("next");
+        if (next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\")) {
+            return next;
+        }
+    }
+    return getHomePath();
+}
+
 const SAMPLE_EMAILS = [
     "max.mustermann@tum.de",
     "sophie.schmidt@lmu.de",
@@ -169,7 +179,7 @@ function AuthContent() {
             if (!sessionToken) return;
             const masterKey = await getMasterKey();
             if (!cancelled && masterKey) {
-                router.push(getHomePath());
+                router.push(getSafeNextPath());
             }
         };
         void checkAutoLogin();
@@ -194,7 +204,7 @@ function AuthContent() {
                         localStorage.setItem("tide_user_email", signal.email);
                         if (signal.publicKey) localStorage.setItem("tide_user_public_key", signal.publicKey);
                         if (signal.userId) localStorage.setItem("tide_user_id", signal.userId);
-                        router.push(getHomePath());
+                        router.push(getSafeNextPath());
                     }
                 } catch (err) {
                     console.error("Multi-tab auth signal error:", err);
@@ -342,7 +352,7 @@ function AuthContent() {
         if (data.token) localStorage.setItem("tide_session_token", data.token);
 
         setStatus("success");
-        router.push(getHomePath());
+        router.push(getSafeNextPath());
     };
 
     // ─── Step 4: Register Flow ───────────────────────────────────────────────
@@ -507,7 +517,7 @@ function AuthContent() {
                     localStorage.setItem("tide_session_token", data.token);
                 }
 
-                router.push(getHomePath());
+                router.push(getSafeNextPath());
             } else {
                 setErrorMessage("Unvollständige Antwort vom Dev-Login-Server.");
             }

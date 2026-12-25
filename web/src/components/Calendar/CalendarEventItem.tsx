@@ -197,6 +197,7 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
     const { highlight, isHighlighted } = useHighlight();
     const activeParentId = useDataStore(state => state.activeParentId);
     const activeSafes = useDataStore(state => state.activeSafes);
+    const calendarShowDescription = useDataStore(state => state.calendarShowDescription);
     const eventIsExternal = isFromOtherWorkspace(event, activeSafes ?? []);
     const setActiveParentId = useDataStore(state => state.setActiveParentId);
     const myId = useDataStore(state => state.myId) || (typeof window !== 'undefined' ? (localStorage.getItem("tide_user_id") || sessionStorage.getItem("tide_user_id") || "") : "");
@@ -784,8 +785,8 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
                     </div>
                 )}
 
-                {/* Description - shown if there's space and text exists */}
-                {event.description && durationMinutes > 60 && (
+                {/* Description - shown if enabled, there's space and text exists */}
+                {calendarShowDescription && event.description && durationMinutes > 60 && (
                     // Takes the remaining height and fades out at the bottom instead of being cut off.
                     <div
                         className={`text-[11px] opacity-80 leading-tight mt-0.5 flex-1 min-h-0 overflow-hidden pointer-events-none font-medium ${isCancelled ? 'line-through opacity-60' : ''}`}

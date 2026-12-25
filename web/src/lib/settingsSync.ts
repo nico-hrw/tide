@@ -30,6 +30,7 @@ export interface ServerNotesSettings {
 export interface ServerCalendarSettings {
     scroll_mode?: CalendarScrollMode; overlap_mode?: CalendarOverlapMode; color_palette?: CalendarColorPalette;
     week_starts_on?: WeekStart; holidays_enabled?: boolean; holiday_package?: CalendarHolidayPackage;
+    show_description?: boolean;
 }
 
 export interface ServerExtensionsSettings {
@@ -137,6 +138,7 @@ export function applyServerSettings(settings: ServerSettings, options?: { preser
             if (c.week_starts_on !== undefined) store.setWeekStartsOn(c.week_starts_on);
             if (c.holidays_enabled !== undefined) store.setCalendarHolidaysEnabled(c.holidays_enabled);
             if (c.holiday_package !== undefined) store.setCalendarHolidayPackage(c.holiday_package);
+            if (typeof c.show_description === 'boolean') store.setCalendarShowDescription(c.show_description);
         }
         const ext = settings.extensions;
         if (ext) {

@@ -105,6 +105,10 @@ export const createEventsSlice: DataStoreSlice<EventsSlice> = (set, get) => ({
                   'tide_calendar_holiday_package'
               ) as CalendarHolidayPackage) || 'DE')
             : 'DE',
+    calendarShowDescription:
+        typeof window !== 'undefined'
+            ? localStorage.getItem('tide_calendar_show_description') === 'true'
+            : false,
 
     calendarTagColorOverrideIds: loadTagColorOverrideIds(),
 
@@ -232,6 +236,18 @@ export const createEventsSlice: DataStoreSlice<EventsSlice> = (set, get) => ({
             return { calendarHolidayPackage: pkg };
         });
         pushSettingsPatch({ calendar: { holiday_package: pkg } });
+    },
+
+    setCalendarShowDescription: (show: boolean) => {
+        try {
+            if (typeof window !== 'undefined') {
+                localStorage.setItem('tide_calendar_show_description', String(show));
+            }
+        } catch (e) {
+            console.warn('Failed to persist calendar show description', e);
+        }
+        set({ calendarShowDescription: show });
+        pushSettingsPatch({ calendar: { show_description: show } });
     },
 
     groupOverlappingEvents: async (parentId: string) => {

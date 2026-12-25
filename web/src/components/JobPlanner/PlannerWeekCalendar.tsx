@@ -33,7 +33,7 @@ export default function PlannerWeekCalendar({
     onEventClick,
     onCreateEvent,
 }: PlannerWeekCalendarProps) {
-    const { calendarColorPalette, notes } = useDataStore();
+    const { calendarColorPalette, calendarShowDescription, notes } = useDataStore();
     const showWeekends = useJobPlannerStore((s) => s.showWeekends);
 
     const { matchesPlanner } = useJobEventMatcher();
@@ -336,7 +336,7 @@ export default function PlannerWeekCalendar({
                                                         <p className="font-semibold text-xs leading-tight truncate">
                                                             {ev.title || 'Termin'}
                                                         </p>
-                                                        {ev.description && (
+                                                        {calendarShowDescription && ev.description && (
                                                             <p className="text-[11px] opacity-85 truncate mt-0.5 font-medium">
                                                                 {ev.description}
                                                             </p>

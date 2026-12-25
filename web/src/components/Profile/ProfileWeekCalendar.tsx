@@ -248,6 +248,7 @@ export default function ProfileWeekCalendar({
     isOwnProfile = false,
 }: ProfileWeekCalendarProps) {
     const calendarColorPalette = useDataStore((s) => s.calendarColorPalette);
+    const calendarShowDescription = useDataStore((s) => s.calendarShowDescription);
 
     const [currentDate, setCurrentDate] = useState(() => new Date());
     const [currentTime, setCurrentTime] = useState(() => new Date());
@@ -671,7 +672,7 @@ export default function ProfileWeekCalendar({
                                                         <p className="font-semibold text-xs leading-tight truncate">
                                                             {ev.title}
                                                         </p>
-                                                        {!isShort && ev.description && (
+                                                        {calendarShowDescription && !isShort && ev.description && (
                                                             <p className="text-[11px] opacity-85 truncate mt-0.5 font-medium">
                                                                 {ev.description}
                                                             </p>

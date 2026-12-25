@@ -113,6 +113,7 @@ type UserSettingsPayload struct {
 		WeekStartsOn    int    `json:"week_starts_on"`
 		HolidaysEnabled bool   `json:"holidays_enabled"`
 		HolidayPackage  string `json:"holiday_package"`
+		ShowDescription bool   `json:"show_description"`
 	} `json:"calendar"`
 	Extensions ExtensionsSettings `json:"extensions"`
 	Presence   struct {
@@ -129,6 +130,7 @@ func defaultUserSettingsPayload() UserSettingsPayload {
 	p.Notes.DateDetectionMode, p.Notes.EventMentionStyle, p.Notes.EventMentionPreview = "auto", "calendar", "hover"
 	p.Notes.JournalWorkspaces = []string{"main"}
 	p.Calendar.ScrollMode, p.Calendar.OverlapMode, p.Calendar.ColorPalette, p.Calendar.WeekStartsOn, p.Calendar.HolidayPackage = "infinite", "stack", "classic-tide", 1, "DE"
+	p.Calendar.ShowDescription = false
 	p.Extensions.Enabled = []string{}
 	si := &p.Extensions.SmartIsland
 	si.ExpandOnNotification, si.NotificationDurationSeconds, si.MessagePreviewMode, si.FileShareDisplay, si.ShowNoteSharedText = true, 6, "preview", "card", true

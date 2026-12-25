@@ -21,6 +21,7 @@ export function CalendarPage({ groups, onCreateGroup }: CalendarPageProps) {
         calendarColorPalette, setCalendarColorPalette, calendarOverlapMode, setCalendarOverlapMode,
         calendarScrollMode, setCalendarScrollMode, weekStartsOn, setWeekStartsOn,
         calendarHolidaysEnabled, setCalendarHolidaysEnabled, calendarHolidayPackage, setCalendarHolidayPackage,
+        calendarShowDescription, setCalendarShowDescription,
     } = useDataStore();
     const [importOpen, setImportOpen] = useState(false);
 
@@ -50,6 +51,13 @@ export function CalendarPage({ groups, onCreateGroup }: CalendarPageProps) {
                                     { value: 'stack', label: t('cal.overlapSide') },
                                     { value: 'overlap', label: t('cal.overlapLayered') },
                                 ]}
+                            />
+                        </SettingsRow>
+                        <SettingsRow title={t('cal.showDescription')} description={t('cal.showDescriptionDesc')}>
+                            <Toggle
+                                checked={calendarShowDescription}
+                                onChange={setCalendarShowDescription}
+                                label={t('cal.showDescription')}
                             />
                         </SettingsRow>
                     </SettingsCard>

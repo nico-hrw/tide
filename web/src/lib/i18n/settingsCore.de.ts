@@ -271,6 +271,8 @@ export const settingsCoreDe = {
     'cal.overlapDesc': 'Wie sie sich im Raster anordnen.',
     'cal.overlapSide': 'Nebeneinander',
     'cal.overlapLayered': 'Überlappend',
+    'cal.showDescription': 'Beschreibung anzeigen',
+    'cal.showDescriptionDesc': 'Zeigt die Terminbeschreibung direkt in der Kalenderansicht an.',
     'cal.colors': 'Terminfarben',
     'cal.colorsHint': 'Farben und Füllung der Termin-Karten.',
     'cal.eventColors': 'Farbpalette der Termine',

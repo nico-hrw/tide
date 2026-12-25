@@ -443,6 +443,9 @@ func main() {
 			pushHandler.RegisterRoutes(r)
 		})
 		r.Route("/api-tokens", apiTokenHandler.RegisterRoutes)
+		oauthHandler := api.NewOAuthHandler(sqliteStore)
+		r.With(api.AuthMiddleware).Post("/oauth/authorize", oauthHandler.Authorize)
+		r.With(api.RateLimitMiddleware(authLimiter)).Post("/oauth/token", oauthHandler.ExchangeToken)
 		r.Route("/ai", func(r chi.Router) {
 			r.Use(api.RateLimitMiddleware(apiLimiter))
 			api.NewAIHandler(sqliteStore, blobStore, broker).RegisterSessionRoutes(r)

@@ -273,6 +273,8 @@ export const settingsCoreEn: Record<keyof typeof settingsCoreDe, string> = {
     'cal.overlapDesc': 'How they are arranged in the grid.',
     'cal.overlapSide': 'Side by side',
     'cal.overlapLayered': 'Overlapping',
+    'cal.showDescription': 'Show description',
+    'cal.showDescriptionDesc': 'Displays the event description directly on calendar event cards.',
     'cal.colors': 'Event colors',
     'cal.colorsHint': 'Colors and fill of the event cards.',
     'cal.eventColors': 'Event color palette',

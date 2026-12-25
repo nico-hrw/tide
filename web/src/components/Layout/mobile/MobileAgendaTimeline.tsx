@@ -126,6 +126,7 @@ function TimelineEventItem({
 
   const isTask = !!(ev.is_task || ev.linkedTaskId);
   const tasks = useDataStore(state => state.tasks);
+  const calendarShowDescription = useDataStore(state => state.calendarShowDescription);
   const linkedTask = ev.linkedTaskId ? tasks?.find(t => t.id === ev.linkedTaskId) : undefined;
   const isCompleted = linkedTask ? !!linkedTask.isCompleted : !!ev.is_completed;
   const isCancelled = !!ev.is_cancelled;
@@ -195,7 +196,7 @@ function TimelineEventItem({
             </div>
           </div>
           {!isShort && <StatusBadges isActive={info.isActive} remStr={info.remStr} durStr={info.durStr} ink={pal.ink} />}
-          {!isShort && ev.description && (
+          {calendarShowDescription && !isShort && ev.description && (
             <p className="text-[11px] mt-0.5 line-clamp-1 leading-relaxed" style={{ color: pal.ink }}>{ev.description}</p>
           )}
         </button>
@@ -258,7 +259,7 @@ function TimelineEventItem({
                 </div>
               </div>
               <StatusBadges isActive={info.isActive} remStr={info.remStr} durStr={info.durStr} ink={pal.ink} />
-              {ev.description && (
+              {calendarShowDescription && ev.description && (
                 <p className="text-xs mt-1.5 line-clamp-1 leading-relaxed" style={{ color: pal.ink }}>{ev.description}</p>
               )}
             </div>
