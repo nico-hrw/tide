@@ -32,12 +32,15 @@ interface SocialState {
     contacts: SocialContact[];
     pendingRequests: ContactRequest[];
     sentRequests: Record<string, boolean>; // track locally sent requests
+    unreadMessageCount: number;
     isFetching: boolean;
     myStatus: UserStatus;
     partnerStatuses: Record<string, UserStatus>;
 
     setMyStatus: (status: UserStatus) => Promise<void>;
     updatePartnerStatus: (userId: string, status: UserStatus) => void;
+    incrementUnreadMessages: () => void;
+    clearUnreadMessages: () => void;
     fetchContacts: () => Promise<void>;
     fetchPendingRequests: () => Promise<void>;
     sendRequest: (targetUserId: string) => Promise<boolean>;
@@ -55,9 +58,13 @@ export const useSocialStore = create<SocialState>((set, get) => ({
     contacts: [],
     pendingRequests: [],
     sentRequests: {},
+    unreadMessageCount: 0,
     isFetching: false,
     myStatus: (typeof window !== 'undefined' ? (localStorage.getItem('tide_user_status') as UserStatus) || 'online' : 'online'),
     partnerStatuses: {},
+
+    incrementUnreadMessages: () => set((s) => ({ unreadMessageCount: s.unreadMessageCount + 1 })),
+    clearUnreadMessages: () => set({ unreadMessageCount: 0 }),
 
     setMyStatus: async (status: UserStatus) => {
         set({ myStatus: status });

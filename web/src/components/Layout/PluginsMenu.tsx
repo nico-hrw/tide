@@ -54,7 +54,9 @@ export default function PluginsMenu({ variant = 'pill', activeTabId, enabledExte
 
     const go = (fn: () => void) => () => { setOpen(false); fn(); };
     const entries: Entry[] = [
-        { key: 'planner', title: 'Job & Uni', hint: 'Vorlesungen, Prüfungen, Jobs', tone: 'praktikum', icon: <GraduationCap size={17} />, tabId: 'job_planner', onSelect: go(() => onTabSelect('job_planner', 'job_planner')) },
+        ...(enabledExtensions.includes('job_planner')
+            ? [{ key: 'planner', title: 'Job & Uni', hint: 'Vorlesungen, Prüfungen, Jobs', tone: 'praktikum' as const, icon: <GraduationCap size={17} />, tabId: 'job_planner', onSelect: go(() => onTabSelect('job_planner', 'job_planner')) }]
+            : []),
         { key: 'calendar', title: 'Kalender', hint: 'Termine und Wochenansicht', tone: 'studium', icon: <Calendar size={17} />, tabId: 'calendar', onSelect: go(() => onTabSelect('calendar', 'calendar')) },
         { key: 'todos', title: 'Todos', hint: 'Aufgaben im Blick', tone: 'social', icon: <ListTodo size={17} />, tabId: 'todos', onSelect: go(() => onTabSelect('todos', 'todos')) },
         ...(enabledExtensions.includes('mail')

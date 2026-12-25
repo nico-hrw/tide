@@ -16,7 +16,7 @@ export interface ExtensionDef {
 
 export const EXTENSION_CATALOG: readonly ExtensionDef[] = [
     { id: 'todos', group: 'productivity', hasPage: false },
-    { id: 'job_planner', group: 'productivity', hasPage: true },
+    { id: 'job_planner', group: 'productivity', hasPage: true, maintenance: true },
     { id: 'varsheet', group: 'productivity', hasPage: false },
     { id: 'dropdowns', group: 'productivity', hasPage: true },
     { id: 'smart_island', group: 'smart', hasPage: true },

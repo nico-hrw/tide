@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { BookOpen, FileText, Folder, Home, Layers, LayoutGrid } from 'lucide-react';
+import { BookOpen, FileText, Folder, Home, Layers, Users } from 'lucide-react';
 import DT from '@/lib/designTokens';
 import {
     CandyCaneIcon,
@@ -17,6 +17,8 @@ interface SidebarRailViewProps {
     journalFolder?: DecryptedFile;
     orderedItems: DecryptedFile[];
     onOpenHome?: () => void;
+    onOpenSocial?: () => void;
+    hasSocialNotification?: boolean;
     onExpandRail?: () => void;
     onSelectFile: (fileId: string, title: string) => void;
 }
@@ -32,6 +34,8 @@ export default function SidebarRailView({
     journalFolder,
     orderedItems,
     onOpenHome,
+    onOpenSocial,
+    hasSocialNotification,
     onExpandRail,
     onSelectFile,
 }: SidebarRailViewProps) {
@@ -66,23 +70,28 @@ export default function SidebarRailView({
 
                 <motion.button
                     type="button"
-                    onClick={onExpandRail}
-                    title="Plugins"
-                    aria-label="Plugins"
+                    onClick={onOpenSocial ?? onExpandRail}
+                    title="Social"
+                    aria-label="Social"
+                    aria-current={activeTabId === 'social' ? 'page' : undefined}
                     whileHover={{ scale: 1.07 }}
                     whileTap={{ scale: 0.94 }}
                     transition={DT.motion.springSnappy}
                     className={`${RAIL_BTN} ${
-                        activeTabId === 'mail'
+                        activeTabId === 'social'
                             ? 'bg-t2-sub text-t2-ink'
                             : 'text-t2-ink-2 hover:bg-t2-hover hover:text-t2-ink'
                     }`}
                 >
-                    {isChristmas ? (
-                        <CookieIcon size={17} />
-                    ) : (
-                        <LayoutGrid size={17} aria-hidden="true" />
-                    )}
+                    <span className="relative flex items-center justify-center">
+                        <Users size={17} aria-hidden="true" />
+                        {hasSocialNotification && (
+                            <span
+                                className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-black dark:bg-white ring-1 ring-[var(--sidebar-bg)]"
+                                aria-label="Neue Benachrichtigungen"
+                            />
+                        )}
+                    </span>
                 </motion.button>
 
                 <motion.button

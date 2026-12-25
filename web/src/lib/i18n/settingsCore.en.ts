@@ -259,6 +259,8 @@ export const settingsCoreEn: Record<keyof typeof settingsCoreDe, string> = {
     'look.layoutHint': 'Navigation and type.',
     'look.tablet': 'Use tablet mode',
     'look.tabletDesc': 'Shows folders and notes clearly on the home screen (default on iPad). Applies to this device only; other devices on the same account keep their own choice.',
+    'look.sidebarJournal': 'Journal in sidebar',
+    'look.sidebarJournalDesc': 'Shows the Journal folder in the sidebar.',
     'look.fontSize': 'Font size',
     'look.fontSizeDesc': 'Scales text across the interface.',
     'look.fontMedium': 'Medium',

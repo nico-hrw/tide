@@ -6,13 +6,13 @@ import DT from "@/lib/designTokens";
 import SidebarIsland from "./sidebar/SidebarIsland";
 import SidebarRailView from "./sidebar/SidebarRailView";
 import AvatarMenu from "./AvatarMenu";
-import PluginsMenu from "./PluginsMenu";
 import { useDataStore } from "@/store/useDataStore";
+import { useSocialStore } from "@/store/useSocialStore";
 import { apiFetch } from "@/lib/api";
 import SecuritySettingsModal from "@/components/Security/SecuritySettingsModal";
 import { askPin } from "@/lib/dialogHost";
 import { ItemSecuritySettings, isItemUnlocked } from "@/lib/pinSecurity";
-import { Check, Home } from "lucide-react";
+import { Check, Home, Users } from "lucide-react";
 import { GingerbreadHouseIcon, useIsChristmasTheme } from "@/components/Theme/ChristmasDecorations";
 import type { DecryptedFile, ContextMenuEvent, DropIndicator, SidebarProps } from "./sidebar/types";
 
@@ -204,13 +204,23 @@ export default function Sidebar({
     const userProfile = propProfile || sidebarUserProfile;
     const activeSafes = useDataStore((s) => s.activeSafes);
     const journalWorkspaces = useDataStore((s) => s.journalWorkspaces);
+    const showSidebarJournal = useDataStore((s) => s.showSidebarJournal);
+    const pendingRequests = useSocialStore((s) => s.pendingRequests);
+    const unreadMessageCount = useSocialStore((s) => s.unreadMessageCount);
+    const fetchPendingRequests = useSocialStore((s) => s.fetchPendingRequests);
+    const clearUnreadMessages = useSocialStore((s) => s.clearUnreadMessages);
+    const hasSocialNotification = pendingRequests.length > 0 || unreadMessageCount > 0;
+
+    useEffect(() => {
+        void fetchPendingRequests();
+    }, [fetchPendingRequests]);
 
     const journalFolder = useMemo(
         () => files.find((f) => f.type === 'folder' && (f.metadata?.journalRole === 'root' || (f.parent_id === null && f.title === 'Journal'))),
         [files]
     );
     const showJournal = Boolean(
-        journalFolder && activeSafes.some((s) => journalWorkspaces.includes(s === 'Standard' ? 'main' : s))
+        showSidebarJournal && journalFolder && activeSafes.some((s) => journalWorkspaces.includes(s === 'Standard' ? 'main' : s))
     );
 
     const safeFilteredFiles = useMemo(() => {
@@ -371,7 +381,7 @@ export default function Sidebar({
                         isOpen={isAvatarMenuOpen}
                         setOpen={setIsAvatarMenuOpen}
                         menuRef={avatarMenuRef}
-                        onOpenSocial={onOpenSocial}
+                        onOpenMail={() => onTabSelect?.('mail', 'mail')}
                         onOpenSettings={onOpenSettings}
                         onOpenTrash={onOpenTrash}
                         onLogout={onLogout}
@@ -410,6 +420,11 @@ export default function Sidebar({
                             journalFolder={showJournal ? journalFolder : undefined}
                             orderedItems={orderedItems}
                             onOpenHome={onOpenHome}
+                            onOpenSocial={() => {
+                                clearUnreadMessages();
+                                onOpenSocial?.();
+                            }}
+                            hasSocialNotification={hasSocialNotification}
                             onExpandRail={onExpandRail}
                             onSelectFile={handleProtectedSelect}
                         />
@@ -441,15 +456,30 @@ export default function Sidebar({
                                     <span className="flex-1 truncate">Home</span>
                                 </button>
                             )}
-                            <PluginsMenu
-                                variant="row"
-                                activeTabId={activeTabId ?? ''}
-                                enabledExtensions={enabledExtensions}
-                                onTabSelect={(id, type) => onTabSelect?.(id, type)}
-                                onOpenSocial={onOpenSocial}
-                                onOpenSettings={onOpenSettings}
-                                onOpenVariables={() => useDataStore.getState().setVariablesModalOpen(true)}
-                            />
+                            {onOpenSocial && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        clearUnreadMessages();
+                                        onOpenSocial();
+                                    }}
+                                    aria-current={activeTabId === 'social' ? 'page' : undefined}
+                                    className={`flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-left text-[14px] transition-colors cursor-pointer select-none ${
+                                        activeTabId === 'social' ? 'bg-t2-sub font-semibold text-t2-ink' : 'text-t2-ink-2 hover:bg-t2-hover'
+                                    }`}
+                                >
+                                    <span className="relative shrink-0 flex items-center justify-center">
+                                        <Users size={16} className={activeTabId === 'social' ? 'text-t2-ink' : 'text-t2-ink-3'} aria-hidden="true" />
+                                        {hasSocialNotification && (
+                                            <span
+                                                className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-black dark:bg-white ring-1 ring-[var(--sidebar-bg)]"
+                                                aria-label="Neue Benachrichtigungen"
+                                            />
+                                        )}
+                                    </span>
+                                    <span className="flex-1 truncate">Social</span>
+                                </button>
+                            )}
                         </nav>
                         <div className={`transition-opacity duration-300 ${isBubbleTraversing ? 'opacity-20 pointer-events-none' : 'opacity-100'}`}>
                             <SidebarQuickNotes

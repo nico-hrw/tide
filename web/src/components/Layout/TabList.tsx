@@ -470,6 +470,7 @@ export default function TabList({
                         isOpen={isAvatarMenuOpen}
                         setOpen={setIsAvatarMenuOpen}
                         menuRef={avatarMenuRef}
+                        onOpenMail={() => onTabSelect('mail', 'mail')}
                         onOpenSocial={onOpenSocial}
                         onOpenSettings={onOpenSettings}
                         onOpenTrash={onOpenTrash}

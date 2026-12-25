@@ -207,6 +207,9 @@ export interface UiSlice {
     setNavigationMode: (mode: NavigationMode) => void;
     setPaperPattern: (pattern: PaperPattern) => void;
     setShowPageBreaks: (show: boolean) => void;
+    /** Shows the Journal folder in the sidebar (default off). */
+    showSidebarJournal: boolean;
+    setShowSidebarJournal: (show: boolean) => void;
     /** Numbers headings and sub-headings (1, 1.1, 1.1.1) by CSS counters; the text is not changed. */
     headingNumbering: boolean;
     /** Show the title field and the "+ Tag" row at the top of a note (this device only). */

@@ -344,12 +344,14 @@ export function DashboardDesktopContent(props: DashboardDesktopContentProps) {
                     )}
                 </div>
 
-                <JobsWorkspace
-                    isActive={activeTabId === "job_planner" || activeTabId === "exams"}
-                    onCreateGroup={handleCreateEventGroup}
-                    onOpenCalendar={() => handleTabSelect("calendar", "calendar")}
-                    onOpenSettings={(tab?: SettingsModalTab) => setSettingsModalOpen(true, tab || "extensions")}
-                />
+                {(!enabledExtensions || enabledExtensions.includes("job_planner")) && (
+                    <JobsWorkspace
+                        isActive={activeTabId === "job_planner" || activeTabId === "exams"}
+                        onCreateGroup={handleCreateEventGroup}
+                        onOpenCalendar={() => handleTabSelect("calendar", "calendar")}
+                        onOpenSettings={(tab?: SettingsModalTab) => setSettingsModalOpen(true, tab || "extensions")}
+                    />
+                )}
 
                 <div className={`absolute inset-0 z-10 bg-t2-sub overflow-y-auto ${activeTabId === "todos" ? "block" : "hidden"}`}>
                     {activeTabId === "todos" && (!enabledExtensions || enabledExtensions.includes("todos")) && (
@@ -358,7 +360,7 @@ export function DashboardDesktopContent(props: DashboardDesktopContentProps) {
                 </div>
 
                 <div className={`absolute inset-0 z-10 bg-t2-sub overflow-hidden ${activeTabId === "mail" ? "block" : "hidden"}`}>
-                    {activeTabId === "mail" && (!enabledExtensions || enabledExtensions.includes("mail")) && (
+                    {activeTabId === "mail" && (
                         <MailWorkspace isActive={activeTabId === "mail"} />
                     )}
                 </div>

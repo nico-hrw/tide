@@ -13,7 +13,7 @@ const NAV_MODE_STORAGE_KEY = 'tide_navigation_mode';
 export function AppearancePage() {
     const t = useT();
     const td = useTDynamic();
-    const { themePreference, setThemePreference, appPalette, setAppPalette, theme, language, setLanguage, navigationMode, setNavigationMode } = useDataStore();
+    const { themePreference, setThemePreference, appPalette, setAppPalette, theme, language, setLanguage, navigationMode, setNavigationMode, showSidebarJournal, setShowSidebarJournal } = useDataStore();
 
     const toggleNavigation = (folders: boolean) => {
         const next = folders ? 'folders' : 'sidebar';
@@ -108,6 +108,9 @@ export function AppearancePage() {
                     <SettingsCard>
                         <SettingsRow title={t('look.tablet')} description={t('look.tabletDesc')}>
                             <Toggle checked={navigationMode === 'folders'} onChange={toggleNavigation} label={t('look.tablet')} />
+                        </SettingsRow>
+                        <SettingsRow title={t('look.sidebarJournal')} description={t('look.sidebarJournalDesc')}>
+                            <Toggle checked={showSidebarJournal} onChange={setShowSidebarJournal} label={t('look.sidebarJournal')} />
                         </SettingsRow>
                         <SettingsRow title={t('look.fontSize')} description={t('look.fontSizeDesc')} soon>
                             <SelectField label={t('look.fontSize')} value="medium" onChange={() => undefined} disabled options={[{ value: 'medium', label: t('look.fontMedium') }]} />

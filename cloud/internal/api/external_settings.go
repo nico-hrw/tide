@@ -87,10 +87,11 @@ type ExtensionsSettings struct {
 type UserSettingsPayload struct {
 	Profile    ProfileSettings `json:"profile"`
 	Appearance struct {
-		Theme          string `json:"theme"`
-		AppPalette     string `json:"app_palette"`
-		Language       string `json:"language"`
-		NavigationMode string `json:"navigation_mode"`
+		Theme              string `json:"theme"`
+		AppPalette         string `json:"app_palette"`
+		Language           string `json:"language"`
+		NavigationMode     string `json:"navigation_mode"`
+		ShowSidebarJournal bool   `json:"show_sidebar_journal"`
 	} `json:"appearance"`
 	Notes struct {
 		NoteLayout          string   `json:"note_layout"`
@@ -125,6 +126,7 @@ func defaultUserSettingsPayload() UserSettingsPayload {
 	var p UserSettingsPayload
 	p.Profile = ProfileSettings{AvatarStyle: "notionists", Discoverable: true}
 	p.Appearance.Theme, p.Appearance.AppPalette, p.Appearance.Language, p.Appearance.NavigationMode = "system", "tide", "en", "sidebar"
+	p.Appearance.ShowSidebarJournal = false
 	p.Notes.NoteLayout, p.Notes.NoteMargin, p.Notes.PaperPattern, p.Notes.ShowPageBreaks, p.Notes.AnimatedEmoji = "normal", "normal", "blanko", true, true
 	p.Notes.GraphAnimation = true
 	p.Notes.DateDetectionMode, p.Notes.EventMentionStyle, p.Notes.EventMentionPreview = "auto", "calendar", "hover"

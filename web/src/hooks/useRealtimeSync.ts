@@ -113,6 +113,7 @@ export function useRealtimeSync({
                                 }
 
                                 if (!isSystemMessage) {
+                                    useSocialStore.getState().incrementUnreadMessages();
                                     const {
                                         messagePreviewMode,
                                         fileShareDisplay,

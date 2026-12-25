@@ -17,6 +17,7 @@ export interface ServerProfileSettings {
 
 export interface ServerAppearanceSettings {
     theme?: ThemePreference; app_palette?: AppPalette; language?: AppLanguage; navigation_mode?: NavigationMode;
+    show_sidebar_journal?: boolean;
 }
 
 export interface ServerNotesSettings {
@@ -113,6 +114,7 @@ export function applyServerSettings(settings: ServerSettings, options?: { preser
             if (a.app_palette !== undefined) store.setAppPalette(a.app_palette);
             if (a.language !== undefined) store.setLanguage(a.language);
             if (a.navigation_mode !== undefined) store.setNavigationMode(a.navigation_mode);
+            if (typeof a.show_sidebar_journal === 'boolean') store.setShowSidebarJournal(a.show_sidebar_journal);
         }
         const n = settings.notes;
         if (n) {
@@ -143,8 +145,9 @@ export function applyServerSettings(settings: ServerSettings, options?: { preser
         const ext = settings.extensions;
         if (ext) {
             if (Array.isArray(ext.enabled) && (!options?.preserveEmptyExtensions || ext.enabled.length > 0)) {
-                useDataStore.setState({ enabledExtensions: ext.enabled });
-                safeSetStorage('tide_enabled_extensions', JSON.stringify(ext.enabled));
+                const filteredExtensions = ext.enabled.filter((id) => id !== 'job_planner');
+                useDataStore.setState({ enabledExtensions: filteredExtensions });
+                safeSetStorage('tide_enabled_extensions', JSON.stringify(filteredExtensions));
             }
             if (ext.smart_island) {
                 const si = ext.smart_island;

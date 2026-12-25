@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { Users, Settings, Trash2, LogOut } from 'lucide-react';
+import { Mail, Settings, Trash2, LogOut } from 'lucide-react';
 import Avatar from '../Profile/Avatar';
 import { useSocialStore } from '@/store/useSocialStore';
 
@@ -18,6 +18,7 @@ export interface AvatarMenuProps {
     isOpen?: boolean;
     setOpen: React.Dispatch<React.SetStateAction<boolean>>;
     menuRef: React.RefObject<HTMLDivElement | null>;
+    onOpenMail?: () => void;
     onOpenSocial?: () => void;
     onOpenSettings?: () => void;
     onOpenTrash?: () => void;
@@ -28,12 +29,11 @@ export interface AvatarMenuProps {
     placement?: 'left' | 'right';
 }
 
-/** Profile picture with the status badge and the account menu (status, social, settings, trash, sign out). */
+/** Profile picture with the status badge and the account menu (status, mails, settings, trash, sign out). */
 export default function AvatarMenu({
-    userProfile, myId, isOpen, setOpen, menuRef, onOpenSocial, onOpenSettings, onOpenTrash, onLogout,
+    userProfile, myId, isOpen, setOpen, menuRef, onOpenMail, onOpenSettings, onOpenTrash, onLogout,
     size = 56, placement = 'right',
 }: AvatarMenuProps) {
-    const pendingRequests = useSocialStore((s) => s.pendingRequests);
     const myStatus = useSocialStore((s) => s.myStatus);
     const setMyStatus = useSocialStore((s) => s.setMyStatus);
     const dot = Math.max(10, Math.round(size / 4));
@@ -73,9 +73,6 @@ export default function AvatarMenu({
                     }`}
                     title={myStatus === 'online' ? 'Online' : myStatus === 'away' ? 'Abwesend' : 'Offline'}
                 />
-                {pendingRequests.length > 0 && (
-                    <span style={{ width: dot, height: dot }} className="absolute top-0 right-0 bg-red-500 border-2 border-t2-surface rounded-full z-10" />
-                )}
             </button>
 
             {isOpen && (
@@ -90,20 +87,10 @@ export default function AvatarMenu({
                         </div>
                     </div>
                     <div className="py-1 px-1">
-                        {onOpenSocial && (
-                            <button onClick={() => { setOpen(false); onOpenSocial(); }} className={`${item} justify-between`}>
-                                <div className="flex items-center gap-3">
-                                    <div className="relative">
-                                        <Users size={14} className="text-t2-ink-3" />
-                                        {pendingRequests.length > 0 && <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full" />}
-                                    </div>
-                                    <span>Social</span>
-                                </div>
-                                {pendingRequests.length > 0 && (
-                                    <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-red-500 text-white shrink-0 leading-none">
-                                        {pendingRequests.length}
-                                    </span>
-                                )}
+                        {onOpenMail && (
+                            <button onClick={() => { setOpen(false); onOpenMail(); }} className={item}>
+                                <Mail size={14} className="text-t2-ink-3" />
+                                <span>Mails</span>
                             </button>
                         )}
                         {onOpenSettings && (

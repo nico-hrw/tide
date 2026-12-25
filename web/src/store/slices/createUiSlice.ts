@@ -17,7 +17,6 @@ import type {
 const DEFAULT_ENABLED_EXTENSIONS: string[] = [
     'smart_island',
     'smart_date_detection',
-    'job_planner',
     'todos',
     'debug',
     'file_support',
@@ -55,7 +54,9 @@ function getInitialExtensions(): string[] {
         const stored = localStorage.getItem('tide_enabled_extensions');
         if (!stored) return DEFAULT_ENABLED_EXTENSIONS;
         const parsed = JSON.parse(stored);
-        return Array.isArray(parsed) ? parsed : DEFAULT_ENABLED_EXTENSIONS;
+        return Array.isArray(parsed)
+            ? parsed.filter((id): id is string => typeof id === 'string' && id !== 'job_planner')
+            : DEFAULT_ENABLED_EXTENSIONS;
     } catch {
         return DEFAULT_ENABLED_EXTENSIONS;
     }
@@ -195,6 +196,19 @@ export const createUiSlice: DataStoreSlice<UiSlice> = (set, get) => ({
     setShowNoteTags: (on: boolean) => {
         try { localStorage.setItem('tide_note_show_tags', String(on)); } catch { /* ignore */ }
         set({ showNoteTags: on });
+    },
+    showSidebarJournal:
+        typeof window !== 'undefined'
+            ? localStorage.getItem('tide_show_sidebar_journal') === 'true'
+            : false,
+    setShowSidebarJournal: (show: boolean) => {
+        try {
+            if (typeof window !== 'undefined') {
+                localStorage.setItem('tide_show_sidebar_journal', String(show));
+            }
+        } catch { /* ignore */ }
+        set({ showSidebarJournal: show });
+        pushSettingsPatch({ appearance: { show_sidebar_journal: show } });
     },
     setHeadingNumbering: (on: boolean) =>
         set(() => {

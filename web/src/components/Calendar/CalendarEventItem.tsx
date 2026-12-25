@@ -390,7 +390,7 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
     const effectStyle = !isCancelled ? getEffectStyle(event.effect) : undefined;
 
     const isTimePoint = durationMinutes === 0;
-    const isShortEvent = !isTimePoint && durationMinutes < 50;
+    const isShortEvent = !isTimePoint && durationMinutes < 60;
     const minRenderedMinutes = isTimePoint ? 0 : Math.max(durationMinutes, 5);
 
     // resizeHeightMV holds MINUTES; the card needs a CSS length (a bare number would be read as px).
@@ -590,7 +590,7 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
                     setIsLinkingMode(false);
                 }
             }}
-            className={`event-item group absolute ${isCancelled ? 'tide-cancelled ' : ''}${isTimePoint ? 'px-1.5 py-0 overflow-visible rounded-sm' : isShortEvent ? 'px-2.5 py-0 overflow-hidden' : durationMinutes < 75 ? 'px-3 py-1.5 overflow-hidden' : 'px-3.5 py-3 overflow-hidden'} cursor-pointer ${isDragging || isResizing ? 'shadow-none scale-[1.01] z-[100]' : 'shadow-none hover:z-[70] z-[60]'} ${isHighlightedEvent ? 'ring-2 ring-t2-accent z-[80]' : ''} ${popoverOpen && !isDragging && !isResizing ? 'outline outline-2 outline-offset-[-2px] outline-t2-ink hover:outline-t2-ink z-[85]' : ''} ${!isDragging && !isResizing ? 'hover:outline hover:outline-2 hover:outline-offset-[-2px] hover:outline-[var(--ev-edge)]' : ''} ${isCompleted ? 'opacity-50' : ''} ${isCancelled ? 'opacity-40 grayscale pointer-events-auto' : ''} ${(isDragging || isResizing) && isMagnified ? 'opacity-20' : ''} font-medium transition-[opacity,transform,filter] duration-150 hover:brightness-[0.93] ${isActiveParent ? 'opacity-20 backdrop-blur-sm pointer-events-none' : ''} ${isMiddleDay ? 'z-0 pointer-events-none opacity-30' : ''} ${shouldGlow ? 'event-shimmer' : ''}`}
+            className={`event-item group absolute ${isCancelled ? 'tide-cancelled ' : ''}${isTimePoint ? 'px-1.5 py-0 overflow-visible rounded-sm' : isShortEvent ? 'px-2.5 py-0 overflow-hidden' : durationMinutes < 80 ? 'px-3 py-1 overflow-hidden' : 'px-3.5 py-2 overflow-hidden'} cursor-pointer ${isDragging || isResizing ? 'shadow-none scale-[1.01] z-[100]' : 'shadow-none hover:z-[70] z-[60]'} ${isHighlightedEvent ? 'ring-2 ring-t2-accent z-[80]' : ''} ${popoverOpen && !isDragging && !isResizing ? 'outline outline-2 outline-offset-[-2px] outline-t2-ink hover:outline-t2-ink z-[85]' : ''} ${!isDragging && !isResizing ? 'hover:outline hover:outline-2 hover:outline-offset-[-2px] hover:outline-[var(--ev-edge)]' : ''} ${isCompleted ? 'opacity-50' : ''} ${isCancelled ? 'opacity-40 grayscale pointer-events-auto' : ''} ${(isDragging || isResizing) && isMagnified ? 'opacity-20' : ''} font-medium transition-[opacity,transform,filter] duration-150 hover:brightness-[0.93] ${isActiveParent ? 'opacity-20 backdrop-blur-sm pointer-events-none' : ''} ${isMiddleDay ? 'z-0 pointer-events-none opacity-30' : ''} ${shouldGlow ? 'event-shimmer' : ''}`}
             onClick={(e) => {
                 e.stopPropagation();
 
@@ -744,7 +744,7 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
                 </div>
 
                 {/* Shared Attribution Pill */}
-                {isShared && durationMinutes >= 35 && (
+                {isShared && durationMinutes >= 90 && (
                     <div className="mt-1 mb-0.5 flex items-center relative z-[90]">
                         <span 
                             className="inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-t2-hover  border border-t2-line  text-current opacity-90 truncate max-w-full"
@@ -757,7 +757,7 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
                 )}
 
                 {/* Sub-titles (Tags) - Feature Requirement */}
-                {displayBadges.length > 0 && durationMinutes >= 50 && (
+                {displayBadges.length > 0 && durationMinutes >= 90 && (
                     // A single, never-wrapping row that fades out on the right when there are more tags than space.
                     <div
                         className="flex flex-nowrap gap-1 mt-0.5 mb-0.5 relative z-[90] shrink-0 overflow-hidden"
@@ -802,8 +802,8 @@ const CalendarEventItemBase: React.FC<CalendarEventItemProps> = ({
                 )}
 
                 {/* Time of a larger event: bottom right */}
-                {durationMinutes >= 35 && (
-                    <div className="mt-auto pt-0.5 text-right text-[11px] leading-[16px] font-semibold opacity-60 tabular-nums shrink-0 pointer-events-none">
+                {!isShortEvent && (
+                    <div className="mt-auto text-right text-[11px] leading-[14px] font-semibold opacity-60 tabular-nums shrink-0 pointer-events-none">
                         {format(start, "HH:mm")} – {format(end, "HH:mm")}
                     </div>
                 )}
