@@ -18,8 +18,8 @@ function start(at = T0): TrackerState {
 }
 
 describe('workspaceLabel', () => {
-    it('maps main to Standard and joins several workspaces', () => {
-        expect(workspaceLabel(['main'])).toBe('Standard');
+    it('maps main to Home and joins several workspaces', () => {
+        expect(workspaceLabel(['main'])).toBe('Home');
         expect(workspaceLabel(['Studium', 'Privat'])).toBe('Studium + Privat');
         expect(workspaceLabel([])).toBeNull();
     });

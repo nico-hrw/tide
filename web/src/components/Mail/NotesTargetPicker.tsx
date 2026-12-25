@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDataStore } from '@/store/useDataStore';
+import { workspaceDisplayName } from '@/lib/workspaceBadge';
 import type { DataItem } from '@/store/slices/types';
 
 const select = 'rounded-lg border border-t2-line bg-t2-sub px-2 py-1 text-xs text-t2-ink outline-none focus:border-t2-ink-3';
@@ -51,7 +52,7 @@ export default function NotesTargetPicker({ value, onChange }: {
                 onChange={(e) => onChange({ safe: e.target.value, folder_id: '' })}
             >
                 <option value="">Workspace wählen …</option>
-                {safes.map((s) => (<option key={s} value={s}>{s}</option>))}
+                {safes.map((s) => (<option key={s} value={s}>{workspaceDisplayName(s)}</option>))}
             </select>
             <select
                 aria-label="Notizordner"

@@ -7,7 +7,7 @@ import { useDataStore } from '@/store/useDataStore';
 import { normalizeSafe, todoSafe } from '@/lib/todoSafes';
 import { WORKSPACE_ICON_PRESETS, workspaceBadgeText } from '@/lib/workspaceBadge';
 
-const label = (s: string) => (s === 'main' ? 'Standard' : s);
+const label = (s: string) => (s === 'main' ? 'Home' : s);
 
 /**
  * Workspaces: the list with what each one holds, which ones are shown, the default for new items,
@@ -51,7 +51,7 @@ export function WorkspacesPage() {
             setMessage(`„${label(safe)}“ enthält noch ${inUse} Todos oder Termine. Verschiebe sie zuerst in einen anderen Workspace.`);
             return;
         }
-        if (window.confirm(`Workspace „${label(safe)}“ löschen? Seine Notizen wandern nach Standard.`)) {
+        if (window.confirm(`Workspace „${label(safe)}“ löschen? Seine Notizen wandern nach Home.`)) {
             deleteSafe(safe);
             setMessage(null);
         }

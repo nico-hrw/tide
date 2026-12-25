@@ -4,7 +4,7 @@ import { useDataStore } from "@/store/useDataStore";
 import { normalizeSafe } from "@/lib/todoSafes";
 
 const MAX_RESULTS = 8;
-const label = (s: string) => (s === 'main' ? 'Standard' : s);
+const label = (s: string) => (s === 'main' ? 'Home' : s);
 const NON_NOTE_TYPES = new Set(['event', 'task', 'todo', 'index', 'views', 'calendar_shares', 'canvas-asset']);
 
 /**

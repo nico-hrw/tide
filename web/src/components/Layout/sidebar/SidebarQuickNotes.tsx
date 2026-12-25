@@ -84,7 +84,7 @@ const SidebarQuickNotes: React.FC<QuickNotesProps> = ({ className, compact = fal
     const [isCreatingSafe, setIsCreatingSafe] = useState(false);
     const [newSafeName, setNewSafeName] = useState('');
 
-    const displayName = (s: string) => (s === 'main' ? 'Standard' : s);
+    const displayName = (s: string) => (s === 'main' ? 'Home' : s);
     const safeLabel =
         activeSafes.length === 1
             ? displayName(activeSafes[0])
@@ -167,7 +167,7 @@ const SidebarQuickNotes: React.FC<QuickNotesProps> = ({ className, compact = fal
                         }
                         // Native dialog until the app has its own confirm for workspaces.
                         // eslint-disable-next-line no-alert
-                        if (window.confirm(`Workspace „${displayName(ctxMenu.safe)}“ löschen? Seine Notizen wandern nach Standard.`)) deleteSafe(ctxMenu.safe);
+                        if (window.confirm(`Workspace „${displayName(ctxMenu.safe)}“ löschen? Seine Notizen wandern nach Home.`)) deleteSafe(ctxMenu.safe);
                     }}
                 />
             )}
@@ -217,7 +217,7 @@ const SidebarQuickNotes: React.FC<QuickNotesProps> = ({ className, compact = fal
                                                 setIsOpen(false);
                                             }}
                                             className="flex items-center gap-2 flex-1 text-left truncate cursor-pointer min-w-0"
-                                            title={`Zu "${safe}" wechseln`}
+                                            title={`Zu "${displayName(safe)}" wechseln`}
                                         >
                                             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold" style={{ background: workspaceTone(safe).bg, color: workspaceTone(safe).ink }} aria-hidden="true">{workspaceBadgeText(safe, safeIcons)}</span>
                                             <span className="truncate text-xs">{displayName(safe)}</span>

@@ -5,7 +5,7 @@ import { Archive, Layers } from 'lucide-react';
 import { TaskItem, useDataStore } from '@/store/useDataStore';
 import { normalizeSafe, todoSafe } from '@/lib/todoSafes';
 
-const label = (s: string) => (s === 'main' ? 'Standard' : s);
+const label = (s: string) => (s === 'main' ? 'Home' : s);
 
 /**
  * Workspace of a todo or event: one icon. A click opens the list of workspaces; picking one saves it.

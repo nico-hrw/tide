@@ -31,10 +31,10 @@ export interface ResolvePathSuggestionsParams {
     targetSafe?: string;
 }
 
-/** Normalize workspace/safe names (`'standard'` -> `'main'`). */
+/** Normalize workspace/safe names (`'standard'` / `'home'` -> `'main'`). */
 export function normalizeSafeName(safeName?: string | null): string {
     const trimmed = (safeName || 'main').trim();
-    if (!trimmed || trimmed.toLowerCase() === 'standard') {
+    if (!trimmed || trimmed.toLowerCase() === 'standard' || trimmed.toLowerCase() === 'home') {
         return 'main';
     }
     return trimmed;

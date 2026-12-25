@@ -71,15 +71,15 @@ export function CalendarPage({ groups, onCreateGroup }: CalendarPageProps) {
                                 onChange={setCalendarColorPalette}
                                 ariaLabel={t('cal.eventColors')}
                             />
-                            <div className="mt-3 flex flex-wrap gap-2">
+                        </SettingsRow>
+                        <SettingsBlock>
+                            <div className="mb-4 flex flex-wrap gap-2">
                                 {getPaletteCategories(calendarColorPalette).map((cat) => (
                                     <span key={cat.key} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium" style={{ background: cat.bg, color: cat.ink }}>
                                         {cat.name}
                                     </span>
                                 ))}
                             </div>
-                        </SettingsRow>
-                        <SettingsBlock>
                             <CalendarEventPreview palette={calendarColorPalette} overlap={calendarOverlapMode} />
                         </SettingsBlock>
                     </SettingsCard>

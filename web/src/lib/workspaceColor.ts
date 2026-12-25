@@ -7,7 +7,7 @@ export function workspaceTone(name: string): CalendarCategory {
     return CALENDAR_CATEGORIES[Math.abs(h) % CALENDAR_CATEGORIES.length];
 }
 
-/** "main" is shown as "Standard". */
+/** "main" is shown as "Home". */
 export function workspaceLabel(name: string): string {
-    return name === 'main' ? 'Standard' : name;
+    return name === 'main' || name === 'Standard' ? 'Home' : name;
 }

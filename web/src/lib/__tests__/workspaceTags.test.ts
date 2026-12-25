@@ -29,7 +29,7 @@ describe('workspace tags and badges', () => {
     });
 
     it('uses custom icon when configured and falls back to initial letter', () => {
-        expect(workspaceBadgeText('main')).toBe('S');
+        expect(workspaceBadgeText('main')).toBe('H');
         expect(workspaceBadgeText('Uni')).toBe('U');
         expect(workspaceBadgeText('Uni', { Uni: '🎓' })).toBe('🎓');
         expect(workspaceBadgeText('main', { main: '🏠' })).toBe('🏠');

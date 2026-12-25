@@ -110,7 +110,7 @@ export function NotesPage({ noteLayout, onSetNoteLayout }: NotesPageProps) {
                                             onChange={() => toggleJournalWorkspace(ws)}
                                             className="h-4 w-4 shrink-0 cursor-pointer accent-t2-accent"
                                         />
-                                        <span>{ws === 'main' ? 'Standard' : ws}</span>
+                                        <span>{ws === 'main' ? 'Home' : ws}</span>
                                     </label>
                                 ))}
                             </div>

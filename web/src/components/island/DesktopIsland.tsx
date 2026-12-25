@@ -103,7 +103,7 @@ function DesktopPanel({
                 } ${
                     model.expanded ? 'w-[340px] max-w-[calc(100vw-24px)]' : 'h-full w-full'
                 } ${interactive ? 'cursor-pointer' : ''} ${
-                    !model.expanded && interactive ? 'transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97]' : ''
+                    !model.expanded && interactive ? 'transition-transform duration-150 active:scale-[0.97]' : ''
                 }`}
             >
                 <ChristmasSmartIslandSnow />

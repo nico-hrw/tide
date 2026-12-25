@@ -2,7 +2,7 @@
 
 import React from 'react';
 
-const label = (s: string) => (s === 'main' ? 'Standard' : s);
+const label = (s: string) => (s === 'main' ? 'Home' : s);
 
 /**
  * Marks an item that is shown in the active workspaces but belongs to another one. Reads as a

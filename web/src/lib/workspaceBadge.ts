@@ -3,7 +3,7 @@ import { normalizeSafe } from '@/lib/todoSafes';
 export const WORKSPACE_ICON_PRESETS = ['🏠', '🎓', '💼', '🧪', '🌿', '🎨', '⚡', '📚', '🛠️', '🗂️'] as const;
 
 export function workspaceDisplayName(safe: string): string {
-    return safe === 'main' || safe === 'Standard' ? 'Standard' : safe;
+    return safe === 'main' || safe === 'Standard' || safe === 'Home' ? 'Home' : safe;
 }
 
 /**
@@ -14,5 +14,5 @@ export function workspaceBadgeText(safe: string, safeIcons?: Record<string, stri
     const key = normalizeSafe(safe || 'main');
     const custom = safeIcons?.[key]?.trim();
     if (custom) return custom;
-    return workspaceDisplayName(key).charAt(0).toUpperCase() || 'S';
+    return workspaceDisplayName(key).charAt(0).toUpperCase() || 'H';
 }

@@ -11,7 +11,7 @@ export function parseNoteTarget(raw: string): { safe: string | null; folders: st
     if (colon > 0) {
         const name = rest.slice(0, colon).trim();
         if (name) {
-            safe = name.toLowerCase() === 'standard' ? 'main' : name;
+            safe = name.toLowerCase() === 'standard' || name.toLowerCase() === 'home' ? 'main' : name;
             rest = rest.slice(colon + 1).trim();
         }
     }
@@ -23,7 +23,7 @@ export function parseNoteTarget(raw: string): { safe: string | null; folders: st
 
 const normSafe = (s: unknown): string => {
     const v = typeof s === 'string' ? s.trim() : '';
-    return !v || v.toLowerCase() === 'standard' ? 'main' : v;
+    return !v || v.toLowerCase() === 'standard' || v.toLowerCase() === 'home' ? 'main' : v;
 };
 
 /** Sets the workspace of a note or folder, like the mention suggestion does for new notes. */

@@ -20,6 +20,7 @@ import {
 import { FOLDER_PALETTE, getFolderColor } from '../../lib/folderColors';
 import type { CountdownEvent } from '../Layout/MobileHeaderWidgets';
 import { useSafes } from '@/store/useDataStore';
+import { workspaceDisplayName } from '@/lib/workspaceBadge';
 import { Dialog } from '@/components/UI/overlay';
 
 export interface CentralFolderItem {
@@ -84,7 +85,7 @@ export function CentralFolderView({
 
   const safeLabel =
     activeSafes.length === 1
-      ? activeSafes[0]
+      ? workspaceDisplayName(activeSafes[0])
       : activeSafes.length > 1
       ? `${activeSafes.length} Workspaces`
       : 'Kein Workspace';
@@ -376,13 +377,13 @@ export function CentralFolderView({
                             setIsSafeDropdownOpen(false);
                           }}
                           className="flex items-center gap-2 flex-1 text-left truncate cursor-pointer min-w-0"
-                          title={`Zu "${safe}" wechseln`}
+                          title={`Zu "${workspaceDisplayName(safe)}" wechseln`}
                         >
                           <Archive
                             size={13}
                             className={isActive ? 'text-t2-accent' : 'text-t2-ink-3 group-hover:text-t2-ink-2 '}
                           />
-                          <span className="truncate text-xs">{safe}</span>
+                          <span className="truncate text-xs">{workspaceDisplayName(safe)}</span>
                           {isActive && (
                             <span className="ml-1 text-[11px] px-1.5 py-0.5 rounded bg-t2-sub  text-t2-accent  font-normal shrink-0">
                               aktiv

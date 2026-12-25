@@ -47,10 +47,10 @@ export function createTrackerState(at: number, visible: boolean, totals: Record<
     return { label: null, visible, stintStart: null, day: dayKey(at), totals };
 }
 
-/** Maps the active workspace ids to a label: "main" shows as "Standard", several are joined. */
+/** Maps the active workspace ids to a label: "main" shows as "Home", several are joined. */
 export function workspaceLabel(activeSafes: readonly string[]): string | null {
     const names = activeSafes
-        .map((s) => (s === 'main' ? 'Standard' : s))
+        .map((s) => (s === 'main' || s === 'Standard' ? 'Home' : s))
         .filter((s) => s.trim().length > 0);
     return names.length > 0 ? names.join(' + ') : null;
 }

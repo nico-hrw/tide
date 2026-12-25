@@ -1,6 +1,6 @@
-/** Workspace id normalisation: the legacy name "Standard" is "main". */
+/** Workspace id normalisation: the legacy names "Standard" / "Home" map to "main". */
 export function normalizeSafe(s: string): string {
-    return s === 'Standard' ? 'main' : s;
+    return s === 'Standard' || s === 'Home' ? 'main' : s;
 }
 
 /** The workspace a todo belongs to. */

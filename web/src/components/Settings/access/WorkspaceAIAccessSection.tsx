@@ -94,7 +94,7 @@ export function WorkspaceAIAccessSection({ onKeysChanged }: { onKeysChanged?: (k
                                 ) : (
                                     <Shield className="h-4 w-4 text-t2-ink-3" />
                                 )}
-                                <span className="font-medium text-t2-ink">{ws === "main" ? "Standard (main)" : ws}</span>
+                                <span className="font-medium text-t2-ink">{ws === "main" ? "Home (main)" : ws}</span>
                                 <StatusPill tone={enabled ? "on" : "off"}>{enabled ? "KI-Zugriff aktiv" : "Geschützt"}</StatusPill>
                             </div>
                             <Button

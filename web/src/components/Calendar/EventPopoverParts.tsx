@@ -56,7 +56,7 @@ export function AllDaySwitch({ allDay, timeLabel, disabled, onAllDay, onTime }: 
     );
 }
 
-const workspaceLabel = (s: string) => (s === "main" ? "Standard" : s);
+const workspaceLabel = (s: string) => (s === "main" ? "Home" : s);
 const LIST = "absolute right-0 z-[600] min-w-[12rem] rounded-xl border border-t2-line bg-t2-surface p-1 shadow-lg";
 const OPTION = "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold text-t2-ink hover:bg-t2-hover cursor-pointer";
 

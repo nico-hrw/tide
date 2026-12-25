@@ -131,7 +131,7 @@ export const createSafesSlice: DataStoreSlice<SafesSlice> = (set, get) => ({
     toggleSafe: (safe: string) => {
         const trimmed = safe.trim();
         if (!trimmed) return;
-        const normalized = trimmed === 'Standard' ? 'main' : trimmed;
+        const normalized = trimmed === 'Standard' || trimmed === 'Home' ? 'main' : trimmed;
         const current = get().activeSafes;
         let next: string[];
         if (current.includes(normalized)) {
@@ -157,7 +157,7 @@ export const createSafesSlice: DataStoreSlice<SafesSlice> = (set, get) => ({
     createSafe: (name: string) => {
         const trimmed = name.trim();
         if (!trimmed) return;
-        const normalized = trimmed === 'Standard' ? 'main' : trimmed;
+        const normalized = trimmed === 'Standard' || trimmed === 'Home' ? 'main' : trimmed;
         const current = get().availableSafes;
         if (current.includes(normalized)) return;
         const next = [...current, normalized];
@@ -174,7 +174,7 @@ export const createSafesSlice: DataStoreSlice<SafesSlice> = (set, get) => ({
 
     deleteSafe: (name: string) => {
         const trimmed = name.trim();
-        const normalized = trimmed === 'Standard' ? 'main' : trimmed;
+        const normalized = trimmed === 'Standard' || trimmed === 'Home' ? 'main' : trimmed;
         if (!normalized || normalized === 'main') return; // Protect default safe
         const state = get();
         const nextAvailable = state.availableSafes.filter((s) => s !== normalized);
